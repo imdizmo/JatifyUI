@@ -32,6 +32,7 @@ namespace Jatify.UI
         internal float Block;                                  // for the stats card
         internal bool OnSkills => _onSkills;
         private readonly RectTransform _root, _doll;
+        internal RectTransform Root => _root;   // Minimal: the Character key shows and hides it
         private readonly SkillsList _skills;
         private bool _onSkills;
         internal static bool ForceSkills; // dev

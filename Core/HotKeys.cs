@@ -9,12 +9,13 @@ namespace Jatify.UI
     // Never while you type, in a menu, the console or the big map.
     internal static class HotKeys
     {
-        internal static ConfigEntry<KeyboardShortcut> Tracker, Ping, QuickStack, Restock, Merge, Sort, PutAll, PutSimilar, TakeAll, TakeSimilar, ChestSort;
+        internal static ConfigEntry<KeyboardShortcut> Tracker, Ping, CharacterWindow, QuickStack, Restock, Merge, Sort, PutAll, PutSimilar, TakeAll, TakeSimilar, ChestSort;
 
         internal static void Bind(ConfigFile c)
         {
             Tracker = c.Bind("Keys", "Tracker", new KeyboardShortcut(KeyCode.U), "Folds the achievement tracker to its header and back (was Y, which EpicLoot's Spirit Animal uses).");
             Ping = c.Bind("Keys", "PingAtCrosshair", new KeyboardShortcut(KeyCode.Mouse2, KeyCode.LeftAlt), "Pings the spot under the crosshair for everyone, without opening the map.");
+            CharacterWindow = c.Bind("Keys", "CharacterWindow", new KeyboardShortcut(KeyCode.K), "Minimal look: opens and closes the Character window (Tab opens the Bag and Crafting).");
             QuickStack = c.Bind("Keys", "QuickStack", new KeyboardShortcut(KeyCode.P), "Puts what nearby chests already hold into them (Chest Range), inventory open or closed.");
             Restock = c.Bind("Keys", "Restock", new KeyboardShortcut(KeyCode.L), "Tops up your stacks from nearby chests, inventory open or closed.");
             Merge = c.Bind("Keys", "Merge", new KeyboardShortcut(KeyCode.None), "Merges split stacks in your inventory.");
@@ -45,6 +46,7 @@ namespace Jatify.UI
         {
             var p = Player.m_localPlayer; if (p == null || !Free()) return;
             if (Down(Ping) && !InventoryGui.IsVisible()) PingAhead();
+            if (Down(CharacterWindow) && Cfg.Minimal) InventoryStyle.ToggleCharacter();
             if (Down(QuickStack)) { int n = InvActions.ToChests(p); ActionToast.Show(n > 0 ? $"Stacked {n} into nearby chests" : "Nothing to stack nearby", n > 0); }
             if (Down(Restock)) { int n = InvActions.Restock(p); ActionToast.Show(n > 0 ? $"Restocked {n} from nearby chests" : "Nothing to restock nearby", n > 0); }
             if (Down(Merge)) ActionToast.Show(InvActions.Merge(p) ? "Merged your stacks" : "Nothing to merge");

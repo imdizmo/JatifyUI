@@ -72,7 +72,7 @@ namespace Jatify.UI
                 RectTransform Win(string n) { var (wl, wf) = Kit.Box(_frame, n, Theme.C(t.glass), Theme.C(t.line2), 14); wl.raycastTarget = true; Knots.Corners(wl, wf, 14, Theme.C(t.accent)); wl.rectTransform.SetAsFirstSibling(); return wl.rectTransform; }
                 _bagPanel = Win("jatify-bag"); _charPanel = Win("jatify-character-window");
                 var ct = _charTitle = Kit.Text(_frame, "CharTitle", "", Fonts.Norse, 22f, Theme.C(t.text)); ct.alignment = TextAlignmentOptions.Center; ct.rectTransform.At(70, 0, CharW - 140, 52); ct.overflowMode = TextOverflowModes.Ellipsis;   // the player's name, centred (user), clear of the PvP switch (PlaceFrame)
-                Kit.Img(_frame, "CharHeadLine", null, Theme.C(t.glassLine)).rectTransform.At(3, 52, CharW - 6, 1);   // inside the border (2 px sprite margin + the 1 px line)
+                _charLine = Kit.Img(_frame, "CharHeadLine", null, Theme.C(t.glassLine)).gameObject; ((RectTransform)_charLine.transform).At(3, 52, CharW - 6, 1);   // inside the border (2 px sprite margin + the 1 px line)
             }
             var head = Kit.Node(_frame, "jatify-header").At(min ? BagX : 0, 0, min ? BagW : 850, 52);
             var hl = Kit.Img(_frame, "HeadLine", null, Theme.C(t.glassLine)); hl.rectTransform.At((min ? BagX : 0) + 3, 52, (min ? BagW : 850) - 6, 1);   // inside the border
@@ -260,6 +260,13 @@ namespace Jatify.UI
                 _l.Rect(b, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f); r.anchoredPosition = new Vector2(cx, 2f); r.sizeDelta = new Vector2(w, 56f); });
                 lt.rectTransform.At(0, 0, w, 56); lt.alignment = TextAlignmentOptions.Center;
                 var hit = Kit.Img(b, "jatify-hit", null, Color.clear); _l.Own(hit); hit.rectTransform.Fill(); hit.raycastTarget = true;   // the icons are off and the tile is a 2 px line: without this nothing took the click
+                var tb = b.GetComponent<Button>();
+                if (tb != null)
+                {   // hover: the label brightens (the icons that carried Valheim's hover tint are off)
+                    var (tg0, tr0, tc0) = (tb.targetGraphic, tb.transition, tb.colors); var bt = tb; var lbl = lt;
+                    var cb = ColorBlock.defaultColorBlock; cb.normalColor = Color.white; cb.highlightedColor = cb.selectedColor = new Color(1.6f, 1.6f, 1.6f, 1f); cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f); cb.colorMultiplier = 1f;
+                    _l.Do(() => { bt.targetGraphic = lbl; bt.transition = Selectable.Transition.ColorTint; bt.colors = cb; }, () => { if (bt != null) { bt.targetGraphic = tg0; bt.transition = tr0; bt.colors = tc0; } });
+                }
                 var sh = Fonts.Shadowed(Fonts.Medium); if (sh != null) lt.fontSharedMaterial = sh;   // readable on the bare scene
                 var tile = b.Find("jatify-tile") as RectTransform;
                 if (tile != null)
@@ -664,16 +671,29 @@ namespace Jatify.UI
         // padding + 300 equipment column, top 32 + 56 header; crafting at (1044, 204).
         private static readonly Vector3[] _c = new Vector3[4];
         internal static bool HideCrafting;   // dev (user: "hide the whole crafting panel for a moment"); off by default
+        // Minimal (user): Tab opens the Bag and Crafting; the Character key (K) opens Character with the Bag, or toggles
+        // Character while the inventory is open
+        private static bool _charShown, _craftShown = true, _wasOpen, _viaKey;
+        internal static void ToggleCharacter()
+        {
+            var g = InventoryGui.instance; if (g == null) return;
+            if (!InventoryGui.IsVisible()) { _viaKey = true; g.Show(null); } else _charShown = !_charShown;
+        }
+
         internal static void Layout()
         {
-            if (_for == null || !InventoryGui.IsVisible() || Root.Canvas == null) return;
+            bool open = InventoryGui.IsVisible();
+            if (open && !_wasOpen) { _charShown = _viaKey; _craftShown = !_viaKey; _viaKey = false; }
+            _wasOpen = open;
+            if (_for == null || !open || Root.Canvas == null) return;
+            if (Cfg.Minimal) ShowCharacter(_charShown);
             PlaceGrid();
             PlaceFrame();
             bool chest = _for.m_container != null && _for.m_container.gameObject.activeInHierarchy;
             if (Cfg.Minimal) Place(_for.m_crafting, 1050f, 102f);   // Minimal: its panel at 1036, 88, level with the inventory (the tabs are at the top of the screen)
             else Place(_for.m_crafting, 1044f, 204f);
             ChestPanel.Layout();
-            if (_craftFade != null) { bool off = chest || HideCrafting; _craftFade.alpha = off ? 0f : 1f; _craftFade.blocksRaycasts = !off; _craftFade.interactable = !off; }
+            if (_craftFade != null) { bool off = chest || HideCrafting || Cfg.Minimal && !_craftShown; _craftFade.alpha = off ? 0f : 1f; _craftFade.blocksRaycasts = !off; _craftFade.interactable = !off; }
             if (Cfg.Minimal) PlaceBy(_for.m_info, _for.m_info.Find("jatify-panel") as RectTransform, (1920f - 670f) / 2f, 8f);   // the tab row, panel-less, top centre where the compass sits (hidden while the inventory is open)
             else Place(_for.m_info, 1080f, 39f); // inside the design's 670 x 140 character panel at (1030, 32); vanilla's name sits above its box
         }
@@ -718,7 +738,12 @@ namespace Jatify.UI
         // Character (0..266) and Bag (282..850), the grid 16 px further right for the Bag window's padding
         private const float MinDx = -16f, MinDy = 56f, MinGridDx = 30f, CharW = 280f, BagX = 296f;
         private static float BagW => 2f * 19f + 8f * Pitch - Gap;   // the grid and 19 px each side   // 20 px around the equipment, 18 around the grid
-        private static RectTransform _charPanel, _bagPanel; private static TextMeshProUGUI _charTitle;
+        private static RectTransform _charPanel, _bagPanel; private static TextMeshProUGUI _charTitle; private static GameObject _charLine;
+        private static void ShowCharacter(bool on)
+        {
+            foreach (var go in new[] { _charPanel?.gameObject, _charTitle?.gameObject, _charLine, _eq?.Root?.gameObject })
+                if (go != null && go.activeSelf != on) go.SetActive(on);
+        }
         private static float CharH => StatsTop - 32f + Equipment.ExtraRowsBelow(_azuExtras.Count) + 8f - 49f;   // 20 px under the hand slots (the figure starts where the tab row was)
 
         // moves `mover` so that `by`'s top-left lands on the design point (a panel drawn inside it, not its own rect)
@@ -758,7 +783,7 @@ namespace Jatify.UI
             ChestPanel.Restore();
             _eq?.Destroy(); _eq = null; _tabs.Clear(); _tabOn = null; _badge = null; _badgeShown = -1;
             _trash?.Destroy(); _trash = null; _stats?.Destroy(); _stats = null;
-            _off.Clear(); _ours.Clear(); _frame = null; _charPanel = _bagPanel = null; _charTitle = null; _beltLine = null; _beltLabels.Clear(); _for = null; _armor = _weight = null; _weightFill = null;
+            _off.Clear(); _ours.Clear(); _frame = null; _charPanel = _bagPanel = null; _charTitle = null; _charLine = null; _beltLine = null; _beltLabels.Clear(); _for = null; _armor = _weight = null; _weightFill = null;
         }
     }
 
