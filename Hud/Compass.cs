@@ -39,6 +39,7 @@ namespace Jatify.UI
             _root = Kit.Node(parent, "Compass");
             _root.anchorMin = _root.anchorMax = _root.pivot = new Vector2(0.5f, 1f);
             _root.anchoredPosition = new Vector2(0f, min ? -6f : -12f); _root.sizeDelta = new Vector2(W, 62f);
+            Layout.Apply("compass", _root);
             var mask = _root.gameObject.AddComponent<RectMask2D>(); mask.softness = new Vector2Int(min ? 86 : 70, 0);
             if (!min) { var band = Kit.Panel(_root, "Band", new Color(0.05f, 0.05f, 0.06f, 0.32f), 10); band.rectTransform.At(0, 14, W, 34); } // contrast against bright sky
             var line = Kit.Img(_root, "Line", null, new Color(1f, 1f, 1f, min ? 0.5f : 0.75f)); line.rectTransform.At(0, 30, W, 1);

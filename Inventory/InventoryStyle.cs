@@ -714,22 +714,29 @@ namespace Jatify.UI
             // closing: the windows stay where they are (Valheim's animation slid the inventory up and Crafting right) and fade
             if (_fade != null) _fade.alpha = Mathf.MoveTowards(_fade.alpha, open ? 1f : 0f, Time.unscaledDeltaTime / 0.12f);
             if (_for == null || !open && (_fade == null || _fade.alpha <= 0f) || Root.Canvas == null) return;
+            // Layout mode moves and scales these after we place them: back to their own scale first, so we place them true
+            if (Cfg.Minimal) foreach (var m in new[] { _for.m_player, _for.m_crafting, _for.m_info, Pages.Host }) if (m != null && m.localScale.x != 1f) m.localScale = Vector3.one;
             if (Cfg.Minimal) { ShowCharacter(_charShown); ShowBag(_bagShown); }
             PlaceGrid();
             PlaceFrame();
             bool chest = _for.m_container != null && _for.m_container.gameObject.activeInHierarchy;
             if (Cfg.Minimal) Place(_for.m_crafting, 1050f, 102f);   // Minimal: its panel at 1036, 88, level with the inventory (the tabs are at the top of the screen)
+            if (Cfg.Minimal)
+            {   // Layout mode: Character and bag (the player panel moves, our frame is what shows), Crafting (its panel shows)
+                Jatify.UI.Layout.Apply("inventory", _frame, 1f, holder: false, mover: _for.m_player);
+                Jatify.UI.Layout.Apply("crafting", _for.m_crafting.Find("jatify-panel") as RectTransform, 1f, holder: false, ownFade: true, mover: _for.m_crafting);
+            }
             else Place(_for.m_crafting, 1044f, 204f);
             ChestPanel.Layout();
-            if (_craftFade != null) { bool off = chest || HideCrafting || Cfg.Minimal && (!_bagShown || Pages.Open != null); _craftFade.alpha = off ? 0f : 1f; _craftFade.blocksRaycasts = !off; _craftFade.interactable = !off; }
+            if (_craftFade != null) { bool off = chest || HideCrafting || Cfg.Minimal && (!_bagShown || Pages.Open != null); _craftFade.alpha = off ? 0f : Jatify.UI.Layout.Alpha("crafting"); _craftFade.blocksRaycasts = !off; _craftFade.interactable = !off; }
             var page = Cfg.Minimal ? Pages.Host : null;
             if (page != null)
             {   // Minimal: a page's own window, in Crafting's place, and with the Bag set (Tab)
                 bool on = Pages.Open != null && _bagShown && !chest;
                 if (page.gameObject.activeSelf != on) page.gameObject.SetActive(on);
-                if (on) Place(page, 1036f, 88f);
+                if (on) { Place(page, 1036f, 88f); Jatify.UI.Layout.Apply("pages", page, 1f, holder: false); }
             }
-            if (Cfg.Minimal) PlaceBy(_for.m_info, _for.m_info.Find("jatify-panel") as RectTransform, (1920f - 670f) / 2f, 8f);   // the tab row, panel-less, top centre where the compass sits (hidden while the inventory is open)
+            if (Cfg.Minimal) { PlaceBy(_for.m_info, _for.m_info.Find("jatify-panel") as RectTransform, (1920f - 670f) / 2f, 8f); Jatify.UI.Layout.Apply("tabs", _for.m_info.Find("jatify-panel") as RectTransform, 1f, holder: false, mover: _for.m_info); }   // the tab row, panel-less, top centre where the compass sits (hidden while the inventory is open)
             else Place(_for.m_info, 1080f, 39f); // inside the design's 670 x 140 character panel at (1030, 32); vanilla's name sits above its box
         }
 

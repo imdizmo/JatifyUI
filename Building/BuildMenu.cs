@@ -166,6 +166,7 @@ namespace Jatify.UI
             var (win, wfill) = Kit.Box(_root, "Window", Theme.C(t.glass), Theme.C(t.line2), 14); win.raycastTarget = true;
             Knots.Corners(win, wfill, 14, Theme.C(t.accent));
             var w = win.rectTransform.At(X0, Y0, W, H);
+            Layout.Apply("build", w);
             Collect(me);
             // head: title, Can build now
             var title = Kit.Text(w, "Title", "Build", Fonts.Norse, 22f, Color.white); title.rectTransform.At(ColX, 16, 300, 30); title.alignment = TextAlignmentOptions.MidlineLeft;

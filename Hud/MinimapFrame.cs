@@ -29,6 +29,7 @@ namespace Jatify.UI
             _root = line.rectTransform;
             _root.anchorMin = _root.anchorMax = _root.pivot = new Vector2(1f, 1f);
             _root.anchoredPosition = new Vector2(-28f, min ? -26f : -24f); _root.sizeDelta = new Vector2(W, Pad + Map + 6 + 18 + 4 + 18 + Pad);
+            Layout.Apply("minimap", _root);
             _hole = Kit.Node(_root, "MapArea").At(Pad, Pad, Map, Map);  // where Valheim's map image is placed
             float y = Pad + Map + 6;
             _biome = Kit.Text(_root, "Biome", "", Fonts.Bold, 13f, Theme.C(t.text)); _biome.rectTransform.At(Pad, y, 110, 18); _biome.alignment = TextAlignmentOptions.MidlineLeft;

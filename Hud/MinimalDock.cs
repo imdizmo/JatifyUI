@@ -80,6 +80,7 @@ namespace Jatify.UI
             _powerCd.type = Image.Type.Filled; _powerCd.fillMethod = Image.FillMethod.Radial360; _powerCd.fillOrigin = (int)Image.Origin360.Top; _powerCd.fillClockwise = false;
             var pk = Kit.Text(_power, "Key", "F", Fonts.Mono, 10f, new Color(1f, 1f, 1f, 0.72f)); pk.alignment = TextAlignmentOptions.Center; pk.rectTransform.At(19f, 38f, 34f, 12f);
             Abilities = Kit.Node(Root, "Abilities");
+            Layout.Apply("vitals", _vitals); Layout.Apply("hotbar", _hotbar); Layout.Apply("tools", _tools); Layout.Apply("food", _food);   // meads, power, abilities: after the hotbar's end (Tick)
         }
 
         // a slim bar: a dark track and its fill, no label
@@ -154,13 +155,14 @@ namespace Jatify.UI
                 for (int i = 0; i < _meadSlots.Length; i++) { _meadSlots[i].Rt.gameObject.SetActive(i < meads); _meadSlots[i].Rt.At(i * (MiniW + MiniGap), 0f, MiniW, 50f); }
                 _power.At(x + meads * (MiniW + MiniGap) + 6f, MiniY, 60f, 50f);
                 Abilities.At(x + meads * (MiniW + MiniGap) + 6f + 66f, MiniY, 3 * 46f, 50f);
+                Layout.Apply("meads", _meads); Layout.Apply("power", _power); if (Epic.On) Layout.Apply("abilities", Abilities);
             }
 
             bool alt = AltHeld || ZInput.GetKey(KeyCode.LeftAlt, false) || ZInput.GetKey(KeyCode.RightAlt, false);
             bool tools = (alt || invOpen) && rows;   // inventory open: shown, to drop onto
             if (_tools.gameObject.activeSelf != tools) _tools.gameObject.SetActive(tools);
             if (tools) for (int i = 0; i < 4; i++) { var it = inv.GetItemAt(i, s0 + 1); _tool[i].Set(it); _tool[i].Key(Key(1, i)); _tool[i].Proxy.X = i; _tool[i].Proxy.Y = s0 + 1; }
-            if (tools != _up) { _up = tools; _vitals.At(HotX, tools ? VitUp : VitDown, VitW, VitH); }
+            if (tools != _up) { _up = tools; _vitals.At(HotX, tools ? VitUp : VitDown, VitW, VitH); Layout.Apply("vitals", _vitals); }
             if (_vitals.gameObject.activeSelf == invOpen) _vitals.gameObject.SetActive(!invOpen);   // inventory open: the bars are for dropping onto; the vitals would sit under the crafting window
 
             p.GetGuardianPowerHUD(out var se, out var cd);

@@ -258,6 +258,7 @@ namespace Jatify.UI
             StartMenu.Restore();
             ConfigPage.Open?.Close();
             Root.Destroy();
+            Layout.Unload();
             Fonts.Unload();
             Knots.Unload();
             Kit.Unload();

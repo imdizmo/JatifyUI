@@ -46,6 +46,7 @@ namespace Jatify.UI.Deeds
                 _banners = Kit.Node(parent, "Banners");
                 _banners.anchorMin = _banners.anchorMax = _banners.pivot = new Vector2(0.5f, 1f);
                 _banners.anchoredPosition = new Vector2(0f, -96f); _banners.sizeDelta = new Vector2(560f, 420f);
+                Layout.Apply("tracker", _tracker); Layout.Apply("banners", _banners);
                 return;
             }
             var head = Kit.Node(_tracker, "Header").At(0, 0, 300, 26);

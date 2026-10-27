@@ -23,6 +23,7 @@ namespace Jatify.UI
             _t = t;
             _root = Kit.Node(parent, "MountFrame").At(X, Top, W, H);
             _group = _root.gameObject.AddComponent<CanvasGroup>(); _group.blocksRaycasts = false; _group.alpha = 0f;
+            Layout.Apply("mount", _root);   // its slide-in stays inside Layout's holder
             var (box, _) = Kit.Box(_root, "Frame", new Color(0.078f, 0.078f, 0.086f, 0.82f), new Color(1f, 1f, 1f, 0.16f), 12); box.rectTransform.Fill();
             // portrait: 56 px, a 2 px green ring
             var po = Kit.Node(_root, "Portrait").At(12f, 12f, 56f, 56f);

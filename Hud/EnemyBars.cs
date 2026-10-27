@@ -69,7 +69,7 @@ namespace Jatify.UI
             var health = tr.Find("Health") as RectTransform; if (health == null) return;
             var hp = _l.Own(Kit.Text(health, HpName, "", Fonts.Mono, 11f, new Color(1f, 1f, 1f, 0.78f))); hp.alignment = TextAlignmentOptions.MidlineRight; Mat(hp, Fonts.Edged(Fonts.Mono));
             var hr = hp.rectTransform; hr.anchorMin = hr.anchorMax = new Vector2(1f, 0f); hr.pivot = new Vector2(1f, 1f); hr.anchoredPosition = new Vector2(0f, -6f); hr.sizeDelta = new Vector2(200f, 14f);
-            _l.Added(tpl.AddComponent<PlateFx>());
+            _l.Added(tpl.AddComponent<PlateFx>()); _l.Added(tpl.AddComponent<BossPlace>());   // Minimal boss bar: Layout mode can move it
         }
 
         // the health bar's fill and track in flat colours (Minimal)
@@ -270,6 +270,9 @@ namespace Jatify.UI
     // On every nameplate Valheim copies from our templates: keeps the knots either side of the name as wide as it, shows
     // "cur / max" (creatures: alerted or hovered; bosses: always), the boss's trophy, the boss bar's slow red pulse.
     // Nothing allocates per frame: the HP text is rewritten only when a number changes.
+    // Valheim places a boss bar once, when it makes it: Layout mode's place (if any) goes on then, and on changes (Reapply)
+    internal sealed class BossPlace : MonoBehaviour { private void Start() => Layout.Apply("boss", (RectTransform)transform, holder: false); }
+
     internal sealed class PlateFx : MonoBehaviour
     {
         private TMP_Text _name, _hp, _letter; private RectTransform _kl, _kr; private Image _glow, _pic, _hpBack;
