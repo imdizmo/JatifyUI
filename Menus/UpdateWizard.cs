@@ -4,21 +4,38 @@ using UnityEngine.UI;
 
 namespace Jatify.UI
 {
-    // Once, for a player updating from 0.2.0 (Cfg.Updated): keep their UI, switch to Minimal, or set up their own (Layout mode
-    // is not there yet: that path lands on Minimal with a note). Over the title screen; it closes only through a choice
-    // ("Keep my UI" is the safe one), never by Esc or a click outside.
+    // The look is per character (kept in its save as "jatify.look"). A character loaded without one gets this once, in the
+    // world: keep the UI as it was (Classic), switch to Minimal, or set up their own (Layout mode is not there yet: that path
+    // lands on Minimal with a note). Until they choose, the look is Classic for a player updating from 0.2.0 and Minimal on a
+    // fresh install. It closes only through a choice ("Keep my UI" is the safe one), never by Esc or a click outside, and holds
+    // the cursor and game input while open (Typing).
     internal static class UpdateWizard
     {
         internal enum Path { Keep, Minimal, Own }
+        internal const string Key = "jatify.look";
         private static RectTransform _root;
+        private static Player _for; private static bool _pending;   // the loaded character, and whether it has no look yet
         internal static bool Visible => _root != null;
 
-        // the title screen, once: Plugin.Update calls it every frame (cheap until it shows)
+        // every frame (cheap): a character loaded gets its look, or the wizard; leaving the world closes it
         internal static void Tick()
         {
-            if (Visible || Cfg.WizardDone == null || Cfg.WizardDone.Value || !Cfg.Updated || FejdStartup.instance == null || Root.Canvas == null) return;
+            var p = Player.m_localPlayer;
+            if (p == _for) return;
+            _for = p; _pending = false; Close();
+            if (p == null) return;
+            if (p.m_customData.TryGetValue(Key, out var v) && System.Enum.TryParse(v, out Cfg.LookKind k)) { if (Cfg.Look.Value != k) Cfg.Look.Value = k; return; }
+            _pending = true;
+            var start = Cfg.Updated ? Cfg.LookKind.Classic : Cfg.LookKind.Minimal;
+            if (Cfg.Look.Value != start) Cfg.Look.Value = start;
             ShowIf(Plugin.Headless);
         }
+
+        // dev and tests: treat the loaded character as just loaded
+        internal static void Reload() { _for = null; Tick(); }
+
+        // Look changed (settings page, a choice here): the loaded character keeps it; not while its first choice is pending
+        internal static void Remember() { var p = Player.m_localPlayer; if (p != null && p == _for && !_pending) p.m_customData[Key] = Cfg.Look.Value.ToString(); }
 
         internal static void ShowIf(bool headless)
         {
@@ -64,10 +81,9 @@ namespace Jatify.UI
         // the choice: the look (its slot keys follow through Look's SettingChanged), the wizard done; "Own" shows its note first
         internal static void Choose(Path p)
         {
-            var was = Cfg.Look.Value;
+            _pending = false;
             Cfg.Look.Value = p == Path.Keep ? Cfg.LookKind.Classic : Cfg.LookKind.Minimal;
-            if (p != Path.Keep && was == Cfg.Look.Value) SpecialRows.ApplyLookKeys(Cfg.Look.Value);   // no change, no SettingChanged: Minimal's keys anyway ("Keep" never touches keys)
-            Cfg.WizardDone.Value = true;
+            Remember();   // also when the look did not change (no SettingChanged then)
             Log.Info($"update wizard: {p}");
             if (p == Path.Own && _root != null) { Buttons(_root.Find("Card") as RectTransform, Plugin.Instance.ThemeData, true); return; }
             Close();

@@ -2,7 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Jatify UI gets a second look, Minimal, which is the default for new players; players updating from 0.2.0 choose once between keeping their UI, Minimal, or setting up their own.
+**Goal:** Jatify UI gets a second look, Minimal, which is the default for new players; the look is per character, and each character chooses once (in the world, on its first load) between keeping its UI, Minimal, or setting up its own.
+
+**Changed during the build (user):** the look is per character (`jatify.look` in the character's save), the wizard shows in the world on a character's first load instead of once on the title screen, and each look has its own key set (`Keys`, `Keys (Minimal)`) instead of `ApplyLookKeys` rebinding one set. `Cfg.WizardDone` is gone.
 
 **Architecture:** One setting, `Cfg.Look` (`Classic` | `Minimal`), read wherever a piece is built. The HUD, enemy bars and inventory windows build their Minimal variant from the same parts with different geometry and styling; changing the setting rebuilds through the existing restyle path (`Root.Restyle`), so a live switch and an unload stay clean. The Food / Tools / Meads rows stay real inventory rows. A look decides how many cells of each row are shown, and items in cells it hides move to the bag, then the hold, then the player's feet.
 

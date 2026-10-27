@@ -17,7 +17,6 @@ namespace Jatify.UI
         internal static ConfigEntry<Clock> RealClock;
         internal enum LookKind { Classic, Minimal }
         internal static ConfigEntry<LookKind> Look;
-        internal static ConfigEntry<bool> WizardDone;
         internal static bool Minimal => Look != null && Look.Value == LookKind.Minimal;
         internal const string Hidden = "jatify.hidden";   // a ConfigDescription tag: kept in the file, not shown on the settings page
 
@@ -36,8 +35,7 @@ namespace Jatify.UI
         internal static void Bind(ConfigFile c)
         {
             Detect(c);
-            Look = c.Bind("General", "Look", Updated ? LookKind.Classic : LookKind.Minimal, "Minimal: the clean default. Classic: Jatify UI's look before 0.3.0.");
-            WizardDone = c.Bind("General", "UpdateWizardDone", !Updated, new ConfigDescription("The one-time choice after updating from 0.2.0 was made.", null, Hidden));
+            Look = c.Bind("General", "Look", Updated ? LookKind.Classic : LookKind.Minimal, "The current character's look (each character keeps its own). Minimal: the clean default. Classic: Jatify UI's look before 0.3.0.");
             JatifyCursor = c.Bind("HUD", "JatifyCursor", true, "The Jatify mouse cursor instead of the system one.");
             CursorSize = c.Bind("HUD", "CursorSize", 96, new ConfigDescription("Cursor size in pixels.", new AcceptableValueList<int>(32, 48, 64, 96)));
             SlotBackdrops = c.Bind("HUD", "ActionBarPanels", true, "The glass panel behind the 1-8 bar and the tools bar; off: the slots stand on their own.");

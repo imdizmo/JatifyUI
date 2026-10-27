@@ -62,10 +62,14 @@ namespace Jatify.UI
 
         // keys for the reserved slots: food Z / X / C (its quick slots), meads Shift + Z / X / C (V is auto pickup), tools Alt + Z X C V B N
         // (its action slots; user: our quick slots are the tools); a key uses the item there (eat, drink, equip) as a right click would
-        internal static BepInEx.Configuration.ConfigEntry<BepInEx.Configuration.KeyboardShortcut>[,] Keys;
+        // two sets, one per look ("Keys" for Classic, "Keys (Minimal)"): a character's look picks the set, nothing is ever rebound,
+        // so a player's own bindings survive switching characters and looks
+        private static BepInEx.Configuration.ConfigEntry<BepInEx.Configuration.KeyboardShortcut>[,] ClassicKeys, MinimalKeys;
+        internal static BepInEx.Configuration.ConfigEntry<BepInEx.Configuration.KeyboardShortcut>[,] Keys => Cfg.Minimal && MinimalKeys != null ? MinimalKeys : ClassicKeys;
+        internal static BepInEx.Configuration.ConfigEntry<BepInEx.Configuration.KeyboardShortcut>[,] KeysFor(Cfg.LookKind look) => look == Cfg.LookKind.Minimal ? MinimalKeys : ClassicKeys;
         internal static void BindKeys(BepInEx.Configuration.ConfigFile c)
         {
-            Keys = new BepInEx.Configuration.ConfigEntry<BepInEx.Configuration.KeyboardShortcut>[Count, Width];
+            var Keys = ClassicKeys = new BepInEx.Configuration.ConfigEntry<BepInEx.Configuration.KeyboardShortcut>[Count, Width];
             KeyCode[] row = KeyRow;
             string[] rows = { "Food", "Tool", "Mead" };
             for (int r = 0; r < Count; r++)
@@ -83,6 +87,10 @@ namespace Jatify.UI
             // meads on V / B / N (a default for an hour; V is Valheim's auto pickup) move to Shift + Z / X / C
             bool vbn = true; for (int i = 0; i < 3; i++) { var k = Keys[2, i].Value; vbn &= k.MainKey == row[i + 3] && !k.Modifiers.Any(); }
             if (vbn) for (int i = 0; i < 3; i++) Keys[2, i].Value = Def(2, i);
+            MinimalKeys = new BepInEx.Configuration.ConfigEntry<BepInEx.Configuration.KeyboardShortcut>[Count, Width];
+            for (int r = 0; r < Count; r++)
+                for (int i = 0; i < Width; i++)
+                    MinimalKeys[r, i] = c.Bind("Keys (Minimal)", $"{rows[r]}Slot{i + 1}", MinDef(r, i), $"Minimal look: uses the item in {rows[r].ToLowerInvariant()} slot {i + 1}.");
         }
 
         private static readonly KeyCode[] KeyRow = { KeyCode.Z, KeyCode.X, KeyCode.C, KeyCode.V, KeyCode.B, KeyCode.N };
@@ -97,13 +105,6 @@ namespace Jatify.UI
             r == 2 ? new BepInEx.Configuration.KeyboardShortcut(KeyRow[i]) :
             r == 0 ? new BepInEx.Configuration.KeyboardShortcut(KeyRow[i], KeyCode.LeftShift) : new BepInEx.Configuration.KeyboardShortcut(KeyRow[i], KeyCode.LeftAlt);
 
-        // the slot keys for a look; only when the look changes (settings page, update wizard), never on load, so a player's
-        // own bindings survive restarts
-        internal static void ApplyLookKeys(Cfg.LookKind look)
-        {
-            if (Keys == null) return;
-            for (int r = 0; r < Count; r++) for (int i = 0; i < Width; i++) Keys[r, i].Value = look == Cfg.LookKind.Minimal ? MinDef(r, i) : Def(r, i);
-        }
 
         internal static void TickKeys()
         {

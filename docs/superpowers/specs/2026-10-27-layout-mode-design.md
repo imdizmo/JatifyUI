@@ -51,8 +51,10 @@ Minimal is the default for new players. The boards are a loose match (user): the
 pixel values; notable departures are shown to the user before they ship.
 The Hearth and Vanilla variants on the same artifact are not part of this programme.
 
-**Players who already have the mod** see the first-run wizard once after updating, with three paths (user): keep their
-UI as it is (today's look stays available for them), switch to Minimal, or follow the wizard to set up their own.
+**The look is per character** (user: "It is per character"). Each character's choice is kept in its save; a character
+loaded without one gets the wizard once, in the world, with three paths (user): keep the UI as it is (today's look stays
+available), switch to Minimal, or follow the wizard to set up their own. Each look has its own set of slot keys, so
+switching characters never rebinds anything.
 
 **The Food, Tools and Meads rows** (settled in the design preview with the user): Minimal shows 3 food slots left of the
 hotbar (Shift + Z / X / C), 3 mead slots right of it (Z / X / C), and 4 tool slots above it (Alt + Z / X / C / V) that show
