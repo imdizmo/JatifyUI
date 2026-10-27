@@ -205,6 +205,9 @@ namespace Jatify.UI
                     _badge = Kit.Text(br, "T", "", Fonts.Mono, 10f, new Color(0.02f, 0.08f, 0.05f)); _badge.alignment = TextAlignmentOptions.Center; _badge.rectTransform.Fill();
                 }
             }
+            if (Cfg.Minimal) MinimalTabs(info, line.rectTransform, laid, t);
+            else
+            {
             const float Row = 626f, TabGap = 8f;   // the header's inner width
             float need = TabGap * (laid.Count - 1); foreach (var e in laid) need += e.w;
             float extra = laid.Count > 0 ? Mathf.Max(0f, Row - need) / laid.Count : 0f, x0 = -Mathf.Min(Row, need + extra * laid.Count) / 2f;
@@ -214,6 +217,7 @@ namespace Jatify.UI
                 _l.Rect(b, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f); r.anchoredPosition = new Vector2(cx, -22f); r.sizeDelta = new Vector2(w, 62f); });
                 lt.rectTransform.At(0, 40, w, 16);
             }
+            }
             // settings gear, top right (design): opens the Jatify UI settings page
             var (gb, gf) = Kit.Box(info, "jatify-gear", Theme.C(t.raised), Theme.C(t.glassLine), 8); _l.Own(gb);
             gb.rectTransform.anchorMin = gb.rectTransform.anchorMax = gb.rectTransform.pivot = new Vector2(0.5f, 0.5f);
@@ -221,6 +225,31 @@ namespace Jatify.UI
             var gi = Kit.IconImg(gb.rectTransform, "repair32", Theme.C(t.dim), 18f); gi.rectTransform.At(7, 7, 18, 18);
             gb.raycastTarget = true; var gbtn = gb.gameObject.AddComponent<Button>(); gbtn.targetGraphic = gf;
             gbtn.onClick.AddListener(() => { InventoryGui.instance?.Hide(); ConfigPage.Show(Root.Canvas.transform, t, false); });
+            if (Cfg.Minimal) gb.rectTransform.anchoredPosition = new Vector2(335f - 12f - 16f, 2f);   // the tab row's right end
+        }
+
+        // Minimal: one slim row of text tabs (no tiles or icons), 670 x 56; the open one in the accent with a 2 px underline (PaintTabs);
+        // the character name hidden, the settings gear at the row's right end
+        private static void MinimalTabs(RectTransform info, RectTransform panel, List<(RectTransform b, TextMeshProUGUI lt, float w)> laid, ThemeData t)
+        {
+            panel.sizeDelta = new Vector2(670f, 56f);
+            _l.Hide(info.Find("TitlePanel")?.gameObject);
+            float x = -335f + 32f;
+            foreach (var (b, lt, _) in laid)
+            {
+                foreach (var icn in new[] { "Icon", "Checked", "Image" }) _l.Off(b.Find(icn)?.GetComponent<Graphic>());
+                lt.fontSize = 13f; float w = Kit.W(lt) + 2f, cx = x + w / 2f; x += w + 14f;   // 14 apart: seven tabs and the gear fit in 670
+                _l.Rect(b, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f); r.anchoredPosition = new Vector2(cx, 2f); r.sizeDelta = new Vector2(w, 56f); });
+                lt.rectTransform.At(0, 0, w, 56); lt.alignment = TextAlignmentOptions.Center;
+                var tile = b.Find("jatify-tile") as RectTransform;
+                if (tile != null)
+                {   // the tile becomes the underline: 2 px, 10 px above the row's bottom; its fill unseen
+                    var img = tile.GetComponent<Image>(); img.sprite = null; img.type = Image.Type.Simple;
+                    tile.anchorMin = new Vector2(0f, 0f); tile.anchorMax = new Vector2(1f, 0f); tile.pivot = new Vector2(0.5f, 0f); tile.anchoredPosition = new Vector2(0f, 10f); tile.sizeDelta = new Vector2(0f, 2f);
+                    var f = tile.Find("Fill")?.GetComponent<Image>(); if (f != null) f.enabled = false;
+                }
+            }
+            _tabOn = null;
         }
 
         private static TextMeshProUGUI _badge; private static int _badgeShown = -1;
@@ -242,8 +271,9 @@ namespace Jatify.UI
             {
                 if (!line) continue;
                 bool a = n == on;
-                line.color = Theme.C(a ? t.accent : t.glassLine); fill.color = Theme.C(a ? t.accentSoft : t.raised);
-                var lt = line.transform.parent.Find("jatify-label")?.GetComponent<TMP_Text>(); if (lt) lt.color = a ? Color.white : Theme.C(t.dim);
+                if (Cfg.Minimal) { line.color = a ? Theme.C(t.accent) : Color.clear; }   // the underline
+                else { line.color = Theme.C(a ? t.accent : t.glassLine); fill.color = Theme.C(a ? t.accentSoft : t.raised); }
+                var lt = line.transform.parent.Find("jatify-label")?.GetComponent<TMP_Text>(); if (lt) lt.color = a ? (Cfg.Minimal ? Theme.C(t.accent) : Color.white) : Theme.C(t.dim);
             }
         }
 
@@ -565,6 +595,12 @@ namespace Jatify.UI
             foreach (Transform c in _for.m_playerGrid.m_gridRoot)
             {
                 var el = c.GetComponent<InventoryElement>(); var lk = c.Find("jatify-lock")?.GetComponent<Image>();
+                if (el != null && !azu && el.Position.y >= SpecialRows.Start && el.Position.y < SpecialRows.Start + SpecialRows.Count)
+                {   // a reserved cell this look hides (Minimal: food 3, tools 4, meads 3): unseen, and empty (SpecialRows.EvictClosed)
+                    bool open = SpecialRows.Open(el.Position.y - SpecialRows.Start, el.Position.x);
+                    if (c.gameObject.activeSelf != open) c.gameObject.SetActive(open);
+                    if (!open) continue;
+                }
                 if (el != null && azu && el.Position.y >= SpecialRows.Start && lk == null) { AzuCell(c, el, inv, origin); continue; }   // cells it added later (more slots), never styled: still ours to hide
                 if (el == null || lk == null) continue;
                 bool isLocked = InvActions.Locked(el.Position.x, el.Position.y), ownLock = !azu || InvActions.Locks.Contains(el.Position.y * 128 + el.Position.x);   // AzuEPI's favourites: its border shows them, not our padlock
@@ -605,10 +641,12 @@ namespace Jatify.UI
             PlaceGrid();
             PlaceFrame();
             bool chest = _for.m_container != null && _for.m_container.gameObject.activeInHierarchy;
-            Place(_for.m_crafting, 1044f, 204f);
+            if (Cfg.Minimal) Place(_for.m_crafting, 1050f, 158f);   // Minimal: its panel at 1036, 144, under the tab row
+            else Place(_for.m_crafting, 1044f, 204f);
             ChestPanel.Layout();
             if (_craftFade != null) { _craftFade.alpha = chest ? 0f : 1f; _craftFade.blocksRaycasts = !chest; _craftFade.interactable = !chest; }
-            Place(_for.m_info, 1080f, 39f); // inside the design's 670 x 140 character panel at (1030, 32); vanilla's name sits above its box
+            if (Cfg.Minimal) PlaceBy(_for.m_info, _for.m_info.Find("jatify-panel") as RectTransform, 1036f, 88f);   // the slim tab row, top of the crafting window
+            else Place(_for.m_info, 1080f, 39f); // inside the design's 670 x 140 character panel at (1030, 32); vanilla's name sits above its box
         }
 
         // the first action-bar cell's top-left to 445, 123 (design)
@@ -619,7 +657,8 @@ namespace Jatify.UI
                 var el = c.GetComponent<InventoryElement>();
                 if (el == null || el.Position.x != 0 || el.Position.y != 0) continue;
                 var canvas = (RectTransform)Root.Canvas.transform;
-                var target = canvas.TransformPoint(new Vector3(445f - canvas.rect.width / 2f, canvas.rect.height / 2f - 123f, 0f));
+                float gx = Cfg.Minimal ? 445f + MinDx : 445f, gy = Cfg.Minimal ? 123f + MinDy : 123f;
+                var target = canvas.TransformPoint(new Vector3(gx - canvas.rect.width / 2f, canvas.rect.height / 2f - gy, 0f));
                 ((RectTransform)c).GetWorldCorners(_c);
                 _for.m_player.position += target - _c[1];
                 return;
@@ -635,7 +674,19 @@ namespace Jatify.UI
             _frame.sizeDelta = new Vector2(850f, FrameH);
             float k = canvas.lossyScale.x / _frame.parent.lossyScale.x;
             if (Mathf.Abs(_frame.localScale.x - k) > 0.0001f) _frame.localScale = new Vector3(k, k, 1f);
-            _frame.position = canvas.TransformPoint(new Vector3(160f - canvas.rect.width / 2f, canvas.rect.height / 2f - 32f, 0f));
+            float fx = Cfg.Minimal ? 160f + MinDx : 160f, fy = Cfg.Minimal ? 32f + MinDy : 32f;
+            _frame.position = canvas.TransformPoint(new Vector3(fx - canvas.rect.width / 2f, canvas.rect.height / 2f - fy, 0f));
+        }
+        // Minimal: the inventory window at 144, 88 instead of 160, 32 (everything in it moves along)
+        private const float MinDx = -16f, MinDy = 56f;
+
+        // moves `mover` so that `by`'s top-left lands on the design point (a panel drawn inside it, not its own rect)
+        private static void PlaceBy(RectTransform mover, RectTransform by, float x, float y)
+        {
+            if (mover == null) return; if (by == null) { Place(mover, x, y); return; }
+            var canvas = (RectTransform)Root.Canvas.transform;
+            var target = canvas.TransformPoint(new Vector3(x - canvas.rect.width / 2f, canvas.rect.height / 2f - y, 0f));
+            by.GetWorldCorners(_c); mover.position += target - _c[1];
         }
 
         private static void Place(RectTransform rt, float x, float y)

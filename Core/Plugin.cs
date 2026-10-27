@@ -40,7 +40,7 @@ namespace Jatify.UI
             Cfg.Detect(Config);   // before the first Bind writes the file
             ExtraRows.Bind(Config);
             Cfg.Bind(Config); Knots.Bind();
-            Cfg.Look.SettingChanged += (_, __) => { SpecialRows.ApplyLookKeys(Cfg.Look.Value); if (_theme != null) Root.Restyle(_theme.D); };   // a new look rebuilds through the restyle path, as a theme edit does
+            Cfg.Look.SettingChanged += (_, __) => { SpecialRows.ApplyLookKeys(Cfg.Look.Value); if (_theme != null) Root.Restyle(_theme.D); if (_invStyled) { _invStyled = false; InventoryStyle.Restore(); CraftingStyle.Restore(); } };   // the inventory restyles on its next frame open (now, if it is)   // a new look rebuilds through the restyle path, as a theme edit does
             HotKeys.Bind(Config);
             SpecialRows.BindKeys(Config);
             Windows.MainMenu = Config.Bind("HUD", "TitleScreen", true, "The title screen's character and world panels in Jatify's style.");
