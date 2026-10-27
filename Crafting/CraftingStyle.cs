@@ -50,7 +50,8 @@ namespace Jatify.UI
             _stationChip.anchorMin = _stationChip.anchorMax = new Vector2(0.5f, 1f); _stationChip.pivot = new Vector2(0.5f, 0.5f); _stationChip.anchoredPosition = new Vector2(0f, -14f); _stationChip.sizeDelta = new Vector2(400f, 30f);   // same centre line as the title
             _stationIcon = Kit.Img(_stationChip, "Icon", null, Color.white, false); _stationIcon.preserveAspect = true;
             _station = Kit.Text(_stationChip, "Level", "", Fonts.Mono, 11.5f, Theme.C(t.mute)); _station.alignment = TextAlignmentOptions.MidlineLeft;
-            _knotL = Kit.Ornament(_stationChip, "jatify-knot-l", Theme.C(t.accent), 100f, 24f, false); _knotR = Kit.Ornament(_stationChip, "jatify-knot-r", Theme.C(t.accent), 100f, 24f, true);   // design .htitle, sized in Tick
+            _knotL = Kit.Ornament(_stationChip, "jatify-knot-l", Theme.C(t.accent), 100f, 24f, false); _knotR = Kit.Ornament(_stationChip, "jatify-knot-r", Theme.C(t.accent), 100f, 24f, true);
+            if (Cfg.Minimal) { _knotL.gameObject.SetActive(false); _knotR.gameObject.SetActive(false); }   // Minimal: no accents (user)   // design .htitle, sized in Tick
             _stationShown = null; _levelShown = -1; _stationInit = false;
             _l.Rect(Find<RectTransform>(c, "RecipeList"), r => { r.anchoredPosition = new Vector2(4f, -196f); r.sizeDelta = new Vector2(236f, 590f); });
             _l.Rect(Find<RectTransform>(c, "Decription"), r => { r.anchoredPosition = new Vector2(-4f, -196f); r.sizeDelta = new Vector2(386f, 590f); });

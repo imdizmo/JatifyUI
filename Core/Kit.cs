@@ -130,6 +130,22 @@ namespace Jatify.UI
             return t;
         }
 
+        // rounded at the bottom only, the top edge flat and flush (a tab hanging under a panel: Minimal's lips)
+        internal static Sprite RoundedBottom(int r)
+        {
+            r = Mathf.Clamp(r, 2, 32);
+            if (_roundB.TryGetValue(r, out var s) && s != null) return s;
+            int n = r * 2 + 4; float lo = r + 2f, hi = n - r - 2f;
+            s = Make("jatify-roundb-" + r, n, (fx, fy) =>
+            {
+                float dx = Mathf.Max(lo - fx, 0f, fx - hi), dy = Mathf.Max(lo - fy, 0f);   // texture y 0 is the bottom: only the bottom corners round
+                return dy > 0f ? Mathf.Sqrt(dx * dx + dy * dy) - r : dx - r;
+            }, new Vector4(r + 2, r + 2, r + 2, r + 2));
+            _roundB[r] = s;
+            return s;
+        }
+        private static readonly System.Collections.Generic.Dictionary<int, Sprite> _roundB = new System.Collections.Generic.Dictionary<int, Sprite>();
+
         internal static Sprite Rounded(int r)
         {
             r = Mathf.Clamp(r, 2, 32);

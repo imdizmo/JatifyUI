@@ -69,7 +69,7 @@ namespace Jatify.UI
                 line.gameObject.SetActive(false);
                 RectTransform Win(string n) { var (wl, wf) = Kit.Box(_frame, n, Theme.C(t.glass), Theme.C(t.line2), 14); wl.raycastTarget = true; Knots.Corners(wl, wf, 14, Theme.C(t.accent)); wl.rectTransform.SetAsFirstSibling(); return wl.rectTransform; }
                 _bagPanel = Win("jatify-bag"); _charPanel = Win("jatify-character-window");
-                var ct = Kit.Text(_frame, "CharTitle", "Character", Fonts.Norse, 22f, Theme.C(t.text)); ct.alignment = TextAlignmentOptions.MidlineLeft; ct.rectTransform.At(18, 0, 200, 52);
+                var ct = _charTitle = Kit.Text(_frame, "CharTitle", "", Fonts.Norse, 22f, Theme.C(t.text)); ct.alignment = TextAlignmentOptions.Center; ct.rectTransform.At(70, 0, CharW - 140, 52); ct.overflowMode = TextOverflowModes.Ellipsis;   // the player's name, centred (user), clear of the PvP switch (PlaceFrame)
                 Kit.Img(_frame, "CharHeadLine", null, Theme.C(t.glassLine)).rectTransform.At(0, 52, CharW, 1);
             }
             var head = Kit.Node(_frame, "jatify-header").At(min ? BagX : 0, 0, min ? BagW : 850, 52);
@@ -243,6 +243,12 @@ namespace Jatify.UI
         {
             panel.sizeDelta = new Vector2(670f, 56f);
             panel.GetComponent<Image>().enabled = false; foreach (Transform c in panel) c.gameObject.SetActive(false);   // no panel: text on the scene, like the compass it replaces
+            // a soft dark backdrop behind it (user: "a little shadow and backdrop gradient"): a stretched glow, darkest at the middle
+            // full width, darkest at the top edge and fading out downwards (user: towards the bottom, not the sides)
+            var back = Kit.Img(info, "jatify-tabs-backdrop", Kit.VGradient(new Color(0f, 0f, 0f, 0.7f), new Color(0f, 0f, 0f, 0.35f), new Color(0f, 0f, 0f, 0f)), Color.white, false); _l.Own(back);
+            var br = back.rectTransform; br.anchorMin = br.anchorMax = br.pivot = new Vector2(0.5f, 0.5f);
+            br.anchoredPosition = panel.anchoredPosition + new Vector2(0f, -14f); br.sizeDelta = new Vector2(3840f, 128f);   // the row sits 8..64 from the top: this runs from above the screen to ~100
+            back.transform.SetSiblingIndex(panel.GetSiblingIndex() + 1);
             _l.Hide(info.Find("TitlePanel")?.gameObject);
             float x = -335f + 32f;
             foreach (var (b, lt, _) in laid)
@@ -647,7 +653,7 @@ namespace Jatify.UI
                 _weightFill.rectTransform.anchorMax = new Vector2(k, 1f);
                 _weightFill.color = Theme.C(k > 1f - 0.001f ? _t.health : k > 0.85f ? _t.ember : _t.stamina);
             }
-            _stats?.Place(!BeltColumns && _eq != null && !_eq.OnSkills, StatsTop - 32f + Equipment.ExtraRowsBelow(_azuExtras.Count));   // under other mods' slots (AzuEPI)
+            _stats?.Place(!Cfg.Minimal && !BeltColumns && _eq != null && !_eq.OnSkills, StatsTop - 32f + Equipment.ExtraRowsBelow(_azuExtras.Count));   // Minimal: no stats / resistances / effects card   // under other mods' slots (AzuEPI)
             _stats?.Tick(p, _eq != null ? _eq.Block : 0f);
         }
 
@@ -695,13 +701,19 @@ namespace Jatify.UI
             if (Mathf.Abs(_frame.localScale.x - k) > 0.0001f) _frame.localScale = new Vector3(k, k, 1f);
             float fx = Cfg.Minimal ? 160f + MinDx : 160f, fy = Cfg.Minimal ? 32f + MinDy : 32f;
             _frame.position = canvas.TransformPoint(new Vector3(fx - canvas.rect.width / 2f, canvas.rect.height / 2f - fy, 0f));
-            if (_charPanel != null) _charPanel.At(0f, 0f, CharW, FrameH);
+            if (_charPanel != null)
+            {
+                _charPanel.At(0f, 0f, CharW, CharH);
+                _eq?.PlaceLips(CharH - 3f - 67f);   // the tabs hang from its bottom edge, flush (equipment root: frame y 67)
+                var p = Player.m_localPlayer; if (_charTitle != null && p != null && _charTitle.text.Length == 0) _charTitle.text = p.GetPlayerName();
+            }
             if (_bagPanel != null) _bagPanel.At(BagX, 0f, BagW, TrashTop + 60f - 32f);   // the Bag window ends under the trash
         }
         // Minimal: the inventory window at 144, 88 instead of 160, 32 (everything in it moves along); split in two windows,
         // Character (0..266) and Bag (282..850), the grid 16 px further right for the Bag window's padding
-        private const float MinDx = -16f, MinDy = 56f, MinGridDx = 16f, CharW = 266f, BagX = 282f, BagW = 568f;
-        private static RectTransform _charPanel, _bagPanel;
+        private const float MinDx = -16f, MinDy = 56f, MinGridDx = 30f, CharW = 280f, BagX = 296f, BagW = 566f;   // 20 px around the equipment, 18 around the grid
+        private static RectTransform _charPanel, _bagPanel; private static TextMeshProUGUI _charTitle;
+        private static float CharH => StatsTop - 32f + Equipment.ExtraRowsBelow(_azuExtras.Count) + 8f - 49f;   // 20 px under the hand slots (the figure starts where the tab row was)
 
         // moves `mover` so that `by`'s top-left lands on the design point (a panel drawn inside it, not its own rect)
         private static void PlaceBy(RectTransform mover, RectTransform by, float x, float y)
@@ -740,7 +752,7 @@ namespace Jatify.UI
             ChestPanel.Restore();
             _eq?.Destroy(); _eq = null; _tabs.Clear(); _tabOn = null; _badge = null; _badgeShown = -1;
             _trash?.Destroy(); _trash = null; _stats?.Destroy(); _stats = null;
-            _off.Clear(); _ours.Clear(); _frame = null; _charPanel = _bagPanel = null; _beltLine = null; _beltLabels.Clear(); _for = null; _armor = _weight = null; _weightFill = null;
+            _off.Clear(); _ours.Clear(); _frame = null; _charPanel = _bagPanel = null; _charTitle = null; _beltLine = null; _beltLabels.Clear(); _for = null; _armor = _weight = null; _weightFill = null;
         }
     }
 

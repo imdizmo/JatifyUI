@@ -16,7 +16,7 @@ namespace Jatify.UI
     internal static class Knots
     {
         internal const float CornerKnot = 22f, CornerSmall = 3f, EdgeReach = 0.62f, Shield = 14f, Trinity = 11f, DialogKnot = 18f;
-        private static bool Show => Cfg.Knotwork == null || Cfg.Knotwork.Value;
+        private static bool Show => (Cfg.Knotwork == null || Cfg.Knotwork.Value) && !Cfg.Minimal;   // Minimal: no accents (user)
 
         private sealed class Box { internal Image Line, Fill; internal int R; }
         private sealed class Swap { internal GameObject Orn; internal Graphic Plain; }
@@ -31,6 +31,7 @@ namespace Jatify.UI
         {
             if (Cfg.Knotwork == null) return;
             Cfg.Knotwork.SettingChanged -= OnSetting; Cfg.Knotwork.SettingChanged += OnSetting;
+            if (Cfg.Look != null) { Cfg.Look.SettingChanged -= OnSetting; Cfg.Look.SettingChanged += OnSetting; }
         }
         private static void OnSetting(object s, System.EventArgs e) => Apply();
 
@@ -223,6 +224,7 @@ namespace Jatify.UI
         internal static void Unload()
         {
             if (Cfg.Knotwork != null) Cfg.Knotwork.SettingChanged -= OnSetting;
+            if (Cfg.Look != null) Cfg.Look.SettingChanged -= OnSetting;
             Changed = null;
             foreach (var w in _swaps) if (w.Plain != null) w.Plain.enabled = true;
             foreach (var b in _boxes) Corners(b, false);

@@ -41,10 +41,11 @@ namespace Jatify.UI
         private void Tabs(ThemeData t)
         {
             var line = Kit.Img(_root, "TabLine", null, Theme.C(t.glassLine)); line.rectTransform.At(0, 34, 240, 1);
+            if (Cfg.Minimal) line.enabled = false;   // Minimal: the tabs are lips under the window (PlaceLips)
             (_tabChar, _tabCharT, _tabCharI) = Tab("Character", "host_helmet_icon", 0, 105, () => _onSkills = false, t);
             (_tabSkills, _tabSkillsT, _tabSkillsI) = Tab("Skills", "walknut_bw", 109, 71, () => _onSkills = true, t);
             // PvP at the end of the row (design): Valheim's pvp icon and a mini switch; flips vanilla's toggle, which applies it
-            var pvp = Kit.Node(_root, "PvP").At(187, 0, 53, 34);
+            var pvp = Kit.Node(_root, "PvP").At(187, Cfg.Minimal ? -58f : 0f, 53, 34);   // Minimal: in the header row, right of the name
             _pvpIcon = Kit.Img(pvp, "Icon", Kit.Icon("pvp_off"), Color.white, false); _pvpIcon.rectTransform.At(2, 8, 18, 18); _pvpIcon.preserveAspect = true;
             var (sw, swf) = Kit.Box(pvp, "Switch", Theme.C(t.raised2), Theme.C(t.line2), 7); sw.rectTransform.At(25, 10, 26, 14); _pvpSw = swf; _pvpSwLine = sw;
             _pvpKnob = Kit.Img(sw.rectTransform, "Knob", Kit.Circle(), Theme.C(t.dim), false); _pvpKnob.rectTransform.At(3, 3, 8, 8);
@@ -75,12 +76,20 @@ namespace Jatify.UI
         private (Image, TextMeshProUGUI, Image) Tab(string label, string icon, float x, float w, System.Action on, ThemeData t)
         {
             var hit = Kit.Img(_root, label, null, new Color(0, 0, 0, 0)); hit.rectTransform.At(x, 0, w, 34); hit.raycastTarget = true;
+            if (Cfg.Minimal) { hit.sprite = Kit.RoundedBottom(8); hit.type = Image.Type.Sliced; _lips.Add(hit); }   // a lip: flat top flush with the window, rounded bottom; painted in Tick (open: the window's glass)
             bool helm = icon == "host_helmet_icon";
             var ic = Kit.Img(hit.rectTransform, "Icon", Kit.Icon(icon), Color.white, false); ic.preserveAspect = true; ic.rectTransform.At(8, helm ? 10 : 9, helm ? 20 : 16, helm ? 14 : 16);
             var tx = Kit.Text(hit.rectTransform, "T", label, Fonts.Medium, 13f, Theme.C(t.dim)); tx.alignment = TextAlignmentOptions.MidlineLeft; tx.rectTransform.At(helm ? 35 : 31, 0, w - 30, 34);
             var ul = Kit.Panel(hit.rectTransform, "On", Theme.C(t.accent), 1); ul.rectTransform.At(10, 33, w - 20, 2);
             hit.gameObject.AddComponent<Button>().onClick.AddListener(() => on());
             return (ul, tx, ic);
+        }
+        private readonly List<Image> _lips = new List<Image>();
+        // Minimal: the tabs hang under the window's bottom edge (WoW style); y in this panel's coordinates
+        internal void PlaceLips(float y)
+        {
+            float x = 0f;
+            foreach (var l in _lips) { var r = l.rectTransform; if (Mathf.Abs(r.anchoredPosition.y + y) > 0.5f || Mathf.Abs(r.anchoredPosition.x - x) > 0.5f) r.At(x, y, r.sizeDelta.x, 32f); x += r.sizeDelta.x + 2f; }
         }
         private readonly KeyPouch _pouch;
 
@@ -96,7 +105,7 @@ namespace Jatify.UI
             internal KeyPouch(RectTransform doll, ThemeData t, GameObject tooltipPrefab)
             {
                 var (line, fill) = Kit.Box(doll, "Keys", Theme.C(t.raised), Theme.C(t.glassLine), 9);
-                var rt = line.rectTransform.At(ModSlots.RingsOn ? 126 : Azu.Drives ? 52 : 192, 288, 46, 46); line.raycastTarget = true;   // AzuEPI: after the ammo, other mods' slots after it; no rings: after the hands and ammo
+                var rt = line.rectTransform.At(ModSlots.RingsOn ? 126 : Azu.Drives ? 52 : Cfg.Minimal ? 124 : 192, 288, 46, 46); line.raycastTarget = true;   // AzuEPI: after the ammo, other mods' slots after it; no rings: after the hands and ammo
                 _hint = Kit.IconImg(rt, "key", new Color(1f, 1f, 1f, 0.3f), 24f); _hint.rectTransform.At(11, 11, 24, 24);   // our swamp-key drawing (assets/svg/key.svg)
                 _icon = Kit.Img(rt, "Icon", null, Color.white, false); _icon.rectTransform.Fill(8f); _icon.preserveAspect = true; _icon.enabled = false;
                 _count = Kit.Text(rt, "Count", "", Fonts.Mono, 10.5f, Color.white); _count.alignment = TextAlignmentOptions.BottomRight; _count.rectTransform.Fill(5f);
@@ -178,6 +187,10 @@ namespace Jatify.UI
                 {   // AzuEPI (it has the ring slots): no hands either (they show on the action bar and the figure); ammo, the key pouch, then other mods' slots
                     new EqSlot(_doll, "Ammo", Ammo, 0, 288, t, tooltipPrefab, 46f),
                 }
+                : Cfg.Minimal ? new[]
+                {   // Minimal: no hand slots (user); ammo and the key pouch centred under the figure
+                    new EqSlot(_doll, "Ammo", Ammo, 70, 288, t, tooltipPrefab, 46f),
+                }
                 : new[]
                 {   // no rings in this game (vanilla): the hands, then ammo and the key pouch, as before rings came
                     new EqSlot(_doll, "Main hand", Main, 2, 281, t, tooltipPrefab), new EqSlot(_doll, "Off hand", Off, 70, 281, t, tooltipPrefab),
@@ -189,6 +202,11 @@ namespace Jatify.UI
             // the character's name under the figure (user), in the Norse lettering
             _name = Kit.Text(_doll, "Name", "", Fonts.Norse, 18f, Theme.C(t.text)); _name.alignment = TextAlignmentOptions.Center;
             _name.rectTransform.At(40, 236, 160, 24); _name.overflowMode = TextOverflowModes.Ellipsis;
+            if (Cfg.Minimal)
+            {   // Minimal: the name is the window's title; the figure and the skills list start where the tab row was
+                _name.gameObject.SetActive(false);
+                _doll.At(0, 0, 240, 371); _root.Find("Skills")?.GetComponent<RectTransform>()?.At(0, 0, 240, 344);
+            }
             // armour and block live in the stats card now (user)
         }
 
@@ -227,8 +245,13 @@ namespace Jatify.UI
             if (ForceSkills) { _onSkills = true; ForceSkills = false; }
             if (_doll.gameObject.activeSelf == _onSkills) _doll.gameObject.SetActive(!_onSkills);
             _skills.Show(_onSkills, p);
-            _tabChar.enabled = !_onSkills; _tabCharT.color = _onSkills ? Theme.C(_t.dim) : Color.white; _tabCharI.color = new Color(1f, 1f, 1f, _onSkills ? 0.55f : 1f);
-            _tabSkills.enabled = _onSkills; _tabSkillsT.color = _onSkills ? Color.white : Theme.C(_t.dim); _tabSkillsI.color = new Color(1f, 1f, 1f, _onSkills ? 1f : 0.55f);
+            if (_lips.Count == 2)
+            {   // the open lip in the window's glass, the other darker; no underline
+                var open = Theme.C(_t.glass); var shut = new Color(open.r * 0.6f, open.g * 0.6f, open.b * 0.6f, open.a * 0.8f);   // the closed one: the same glass, dimmer
+                _lips[0].color = !_onSkills ? open : shut; _lips[1].color = _onSkills ? open : shut;
+            }
+            _tabChar.enabled = !_onSkills && _lips.Count == 0; _tabCharT.color = _onSkills ? Theme.C(_t.dim) : Color.white; _tabCharI.color = new Color(1f, 1f, 1f, _onSkills ? 0.55f : 1f);
+            _tabSkills.enabled = _onSkills && _lips.Count == 0; _tabSkillsT.color = _onSkills ? Color.white : Theme.C(_t.dim); _tabSkillsI.color = new Color(1f, 1f, 1f, _onSkills ? 1f : 0.55f);
             PaintPvp();
             if (_onSkills) return;
             _render.Tick(p, InventoryGui.IsVisible());
