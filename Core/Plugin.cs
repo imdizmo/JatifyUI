@@ -104,7 +104,7 @@ namespace Jatify.UI
             Safe("server-auto", ServerAuto.Tick);   // the server runs Auto stations nobody has loaded
             if (Headless) return;
             _theme?.Tick(); // applies a changed theme file on the main thread
-            Safe("update-wizard", UpdateWizard.Tick);   // a character loaded: its look, or (first time) the wizard
+            Safe("update-wizard", UpdateWizard.Tick); Safe("layout-mode", LayoutMode.Tick);   // a character loaded: its look, or (first time) the wizard
 #if JATIFY_DEV
             if (!_dumped && InventoryGui.instance != null && Fonts.Medium != null)
             {
@@ -258,7 +258,7 @@ namespace Jatify.UI
             StartMenu.Restore();
             ConfigPage.Open?.Close();
             Root.Destroy();
-            Layout.Unload();
+            LayoutMode.Unload(); Layout.Unload();
             Fonts.Unload();
             Knots.Unload();
             Kit.Unload();
