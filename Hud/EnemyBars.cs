@@ -31,8 +31,8 @@ namespace Jatify.UI
         {
             var e = EnemyHud.instance;
             if (e == null || !On.Value) { if (_for != null) Restore(); return; }
-            if (e == _for) return;
-            Restore(); _for = e;
+            if (e == _for && _lookMin == Cfg.Minimal) return;   // a new look restyles the templates too
+            Restore(); _for = e; _lookMin = Cfg.Minimal;
             var t = Plugin.Instance.ThemeData;
             Style(e.m_baseHud, t, false); Style(e.m_baseHudMount, t, false); Style(e.m_baseHudPlayer, t, false); Style(e.m_baseHudBoss, t, true);
             Creature(e.m_baseHud, t); Boss(e.m_baseHudBoss, t);
@@ -47,9 +47,44 @@ namespace Jatify.UI
         // Valheim's own Aware / Alerted icons stay where they are (it switches them), Aware at the design's 26 px.
         // User: the design's sizes x1.4 (a 24 px name, a 150 x 8 bar, 16 px stars, 12 px numbers).
         // Coordinates are the template's (centre origin, y up): bar 2..10, name centred at 27, icons at 56.
+        private static bool _lookMin;
+
+        // Minimal (design preview): the name plain at 13 px over a 90 x 3 hairline bar; the level stars and Valheim's alert marks stay
+        private static void CreatureMinimal(GameObject tpl)
+        {
+            var tr = tpl.transform;
+            var name = tr.Find("Name")?.GetComponent<TMP_Text>();
+            if (name != null) { _l.Txt(name, Fonts.Medium, 13f, Color.white); Mat(name, Fonts.Shadowed(Fonts.Medium)); _l.Rect(name.rectTransform, r => r.anchoredPosition = new Vector2(r.anchoredPosition.x, 14f)); }
+            Bars(tr, 90f, 3f); Fill(tr, new Color32(0xD9, 0x44, 0x3F, 0xFF), new Color(0f, 0f, 0f, 0.45f));
+            Stars(tr, "level_2", 1, 45f, -6f); Stars(tr, "level_3", 2, 45f, -6f);
+        }
+
+        // Minimal boss bar: the name in Norse 30 px, one 600 x 6 bar, "cur / max" under its right end; no knots, glow, ticks or badge
+        private static void BossMinimal(GameObject tpl)
+        {
+            var tr = tpl.transform;
+            var name = tr.Find("Name")?.GetComponent<TMP_Text>();
+            if (name != null) { _l.Txt(name, Fonts.Norse, 30f, new Color32(0xF4, 0xEF, 0xE6, 0xFF)); Spacing(name, 5f); Mat(name, Fonts.Shadowed(Fonts.Norse)); _l.Rect(name.rectTransform, r => r.anchoredPosition = new Vector2(r.anchoredPosition.x, 24f)); }
+            Bars(tr, 600f, 6f); Fill(tr, new Color32(0xD9, 0x44, 0x3F, 0xFF), new Color(0f, 0f, 0f, 0.42f));
+            var health = tr.Find("Health") as RectTransform; if (health == null) return;
+            var hp = _l.Own(Kit.Text(health, HpName, "", Fonts.Mono, 11f, new Color(1f, 1f, 1f, 0.78f))); hp.alignment = TextAlignmentOptions.MidlineRight; Mat(hp, Fonts.Edged(Fonts.Mono));
+            var hr = hp.rectTransform; hr.anchorMin = hr.anchorMax = new Vector2(1f, 0f); hr.pivot = new Vector2(1f, 1f); hr.anchoredPosition = new Vector2(0f, -6f); hr.sizeDelta = new Vector2(200f, 14f);
+            _l.Added(tpl.AddComponent<PlateFx>());
+        }
+
+        // the health bar's fill and track in flat colours (Minimal)
+        private static void Fill(Transform tr, Color fill, Color track)
+        {
+            var health = tr.Find("Health") as RectTransform; if (health == null) return;
+            _l.Img(health.Find("bkg")?.GetComponent<Image>(), Kit.Rounded(1), track);
+            var fast = health.Find("health_fast")?.GetComponent<GuiBar>();
+            if (fast != null && fast.m_bar != null) _l.Img(fast.m_bar.GetComponent<Image>(), Kit.Rounded(1), fill);
+        }
+
         private static void Creature(GameObject tpl, ThemeData t)
         {
             if (tpl == null) return;
+            if (Cfg.Minimal) { CreatureMinimal(tpl); return; }
             var tr = tpl.transform; float s = NameScale.Value;
             var name = tr.Find("Name")?.GetComponent<TMP_Text>();
             if (name != null)
@@ -78,6 +113,7 @@ namespace Jatify.UI
         private static void Boss(GameObject tpl, ThemeData t)
         {
             if (tpl == null) return;
+            if (Cfg.Minimal) { BossMinimal(tpl); return; }
             var tr = tpl.transform; var red = Theme.C(t.health);
             var name = tr.Find("Name")?.GetComponent<TMP_Text>();
             if (name != null)

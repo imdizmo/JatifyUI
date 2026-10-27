@@ -102,7 +102,11 @@ namespace Jatify.UI
             _hintsR = Hints(_root, true, t, ("LMB", "Attack"), ("RMB", "Block"), ("MMB", "Secondary"), ("Space", "Dodge"));
             _hintsPlace = Hints(_root, true, t, ("LMB", "Place"), ("MMB", "Remove"), ("RMB", "Menu"), ("Wheel", "Rotate"), ("Q / E", "Snap"));
             _invKeys = KeyBar(_root, t, ("LMB", "Move"), ("RMB", "Use / equip"), ("Shift+LMB", "Split stack"), ("Alt+LMB", Azu.Favouriting ? "Favourite" : "Lock slot"), ("Del", "Delete"), ("Shift", "Craft ×5"), ("Ctrl F", "Search"), ("Esc", "Close"));
-            if (Cfg.Minimal) { _min = new MinimalDock(_root, t); _dock.gameObject.SetActive(false); _side.gameObject.SetActive(false); }
+            if (Cfg.Minimal)
+            {
+                _min = new MinimalDock(_root, t); _dock.gameObject.SetActive(false); _side.gameObject.SetActive(false);
+                _buffs.anchoredPosition = new Vector2(-216f, -27f);   // right 222, top 28: the icons end left of the 168 px minimap
+            }
             _chestKeys = KeyBar(_root, t, ("LMB", "Move stack"), ("Shift+LMB", "Split stack"), ("Alt+LMB", "Lock slot"), ("Ctrl Q", "Put similar"), ("Ctrl E", "Take everything"), ("Esc", "Close"));   // design: chest open
         }
 
@@ -209,14 +213,14 @@ namespace Jatify.UI
             for (int i = 0; i < _buffPool.Count; i++) { bool on = i < n; if (_buffPool[i].Root.gameObject.activeSelf != on) _buffPool[i].Root.gameObject.SetActive(on); }
             // WoW style (user): buffs from the top, right to left, 46 px apart, a new row 64 px lower once 420 px is used;
             // debuffs on their own row, frames level with the bottom edge of the minimap (y 260 on screen, this block starts at 24)
-            float x = 0f; int row = 0;
+            float x = 0f, step = _min != null ? 42f : 46f, rowH = _min != null ? 50f : 64f; int row = 0;   // Minimal: 28 px icons 14 apart
             for (int i = bad; i < n; i++)
             {
                 if (x + 40f > 420f) { x = 0f; row++; }
-                _buffPool[i].Root.At(420 - 40 - x, row * 64, 40, 58);
-                x += 46f;
+                _buffPool[i].Root.At(420 - 40 - x, row * rowH, 40, 58);
+                x += step;
             }
-            for (int i = 0; i < bad; i++) _buffPool[i].Root.At(420 - 40 - i * 46, 260 - 24 - 42, 40, 58);
+            for (int i = 0; i < bad; i++) _buffPool[i].Root.At(420 - 40 - i * step, _min != null ? (row + 1) * rowH : 260 - 24 - 42, 40, 58);
         }
 
         // Ailments, as BuffMeDaddy (and the admin hammer) sort them: wet, cold, freezing, burning, poison, smoked...
@@ -600,9 +604,10 @@ namespace Jatify.UI
             private readonly ThemeData _t;
             private int _shown = int.MinValue, _leftPct = -2, _frame = -1; private bool _warn;
 
+            private readonly bool _bare;   // Minimal: the icon and its time only, no frame or pill
             internal Buff(Transform parent, ThemeData t)
             {
-                _t = t;
+                _t = t; _bare = Cfg.Minimal;
                 Root = Kit.Node(parent, "Buff");
                 Image fill; (_line, fill) = Kit.Box(Root, "Frame", C(t.glass), C(t.line2), 8);
                 _line.rectTransform.At(-1, 0, 42, 42);
@@ -612,7 +617,13 @@ namespace Jatify.UI
                 _icon = Kit.Img(_line.rectTransform, "Icon", null, Color.white, false); _icon.rectTransform.At(4, 4, 34, 34); _icon.preserveAspect = true;
                 _pill = Kit.Panel(Root, "Pill", new Color(0.078f, 0.078f, 0.086f, 0.86f), 8f); _pill.rectTransform.At(0, 45, 40, 16); _pill.enabled = false;   // design .timer: 16 tall, rgba(20,20,22,.86)
                 _time = Kit.Text(_pill.rectTransform, "Time", "", Fonts.Mono, 10.5f, Color.white); _time.alignment = TextAlignmentOptions.Center; _time.rectTransform.Fill();
+                if (_bare)
+                {
+                    _line.color = Color.clear; fill.color = Color.clear; _pill.color = Color.clear;
+                    _icon.rectTransform.At(7, 1, 28, 28); Mat(_time);
+                }
             }
+            private static void Mat(TextMeshProUGUI x) { var m = Fonts.Edged(Fonts.Mono); if (m != null) x.fontSharedMaterial = m; }   // readable over the sky without a pill
 
             // left: the share of a food still to go (0..1), -1 for an effect
             internal void Set(Sprite icon, float secondsLeft, bool low, bool bad, float left = -1f)
@@ -624,7 +635,7 @@ namespace Jatify.UI
                 {
                     _shown = shownKey; _time.text = s < 0 ? "" : s >= 60 ? Mathf.CeilToInt(s / 60f) + "m" : s + "s";
                     _pill.enabled = s >= 0;
-                    if (s >= 0) { float w = Mathf.Ceil(Kit.W(_time)) + 12f; _pill.rectTransform.At(20f - w / 2f, 45f, w, 16f); }   // centred under the 40 px icon
+                    if (s >= 0) { float w = Mathf.Ceil(Kit.W(_time)) + 12f; _pill.rectTransform.At(20f - w / 2f, _bare ? 30f : 45f, w, 16f); }   // centred under the 40 px icon
                 }
                 bool warn = s >= 0 && s <= 120;
                 if (warn != _warn) { _warn = warn; _time.color = warn ? C(_t.ember) : Color.white; }
@@ -635,7 +646,7 @@ namespace Jatify.UI
                     if (pct > 0) _left.anchorMax = new Vector2(1f, pct / 100f);
                 }
                 int frame = bad ? 0 : low ? 1 : left >= 0f ? 2 : 3;
-                if (frame != _frame)
+                if (!_bare && frame != _frame)
                 {
                     _frame = frame; var e = C(_t.ember);
                     _line.color = frame == 0 ? C(_t.health) : frame == 1 ? e : frame == 2 ? new Color(e.r, e.g, e.b, 0.55f) : C(_t.line2);   // design .eicon.food: ember .55

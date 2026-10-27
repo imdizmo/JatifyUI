@@ -29,6 +29,25 @@ namespace Jatify.UI.Deeds
             _tracker = Kit.Node(parent, "Tracker");
             _tracker.anchorMin = _tracker.anchorMax = _tracker.pivot = new Vector2(0f, 1f);
             _tracker.anchoredPosition = new Vector2(24f, -22f); _tracker.sizeDelta = new Vector2(300f, 400f);
+            if (MinimalBuilt = Cfg.Minimal)
+            {   // Minimal: a dark pill, "Goals", the count and the Tracker key; a click (or the key) unfolds the cards under it
+                _tracker.anchoredPosition = new Vector2(28f, -26f);
+                var pill = Kit.Panel(_tracker, "Header", new Color(0.047f, 0.051f, 0.055f, 0.46f), 17f); pill.raycastTarget = true;
+                pill.gameObject.AddComponent<Button>().onClick.AddListener(() => Cfg.TrackerCollapsed.Value = !Cfg.TrackerCollapsed.Value);
+                var dot = Kit.Img(pill.rectTransform, "Dot", Kit.Circle(), Theme.C(t.accent), false); dot.rectTransform.At(12f, 14f, 6f, 6f);
+                var goals = Kit.Text(pill.rectTransform, "Title", "Goals", Fonts.Medium, 13f, new Color(0.949f, 0.949f, 0.941f)); goals.alignment = TextAlignmentOptions.MidlineLeft;
+                float gw = Kit.W(goals); goals.rectTransform.At(28f, 0f, gw + 2f, 34f);
+                _count = Kit.Text(pill.rectTransform, "N", "", Fonts.Mono, 12f, new Color(0.788f, 0.8f, 0.78f)); _count.alignment = TextAlignmentOptions.MidlineLeft; _count.rectTransform.At(28f + gw + 10f, 0f, 24f, 34f);
+                var k = HudView.Short(HotKeys.Tracker?.Value ?? new BepInEx.Configuration.KeyboardShortcut(KeyCode.U));
+                var (cap, _) = Kit.Box(pill.rectTransform, "Key", new Color(1f, 1f, 1f, 0.1f), new Color(1f, 1f, 1f, 0.1f), 5);
+                var kt = Kit.Text(cap.rectTransform, "K", k, Fonts.Mono, 10.5f, new Color(0.847f, 0.855f, 0.839f)); kt.alignment = TextAlignmentOptions.Center; kt.rectTransform.Fill();
+                float kw = Mathf.Max(20f, Kit.W(kt) + 10f); cap.rectTransform.At(28f + gw + 10f + 18f, 7f, kw, 20f);
+                pill.rectTransform.At(0f, 0f, 28f + gw + 10f + 18f + kw + 8f, 34f);
+                _banners = Kit.Node(parent, "Banners");
+                _banners.anchorMin = _banners.anchorMax = _banners.pivot = new Vector2(0.5f, 1f);
+                _banners.anchoredPosition = new Vector2(0f, -96f); _banners.sizeDelta = new Vector2(560f, 420f);
+                return;
+            }
             var head = Kit.Node(_tracker, "Header").At(0, 0, 300, 26);
             var hit = head.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0); hit.raycastTarget = true;
             head.gameObject.AddComponent<Button>().onClick.AddListener(() => Cfg.TrackerCollapsed.Value = !Cfg.TrackerCollapsed.Value);
@@ -40,6 +59,7 @@ namespace Jatify.UI.Deeds
             _banners.anchoredPosition = new Vector2(0f, -96f); _banners.sizeDelta = new Vector2(560f, 420f);
         }
 
+        internal readonly bool MinimalBuilt;
         // lowest point of the tracker on screen (design px from the top), 0 when hidden: vanilla's top-left messages go under it
         internal static float Bottom;
 
@@ -70,8 +90,8 @@ namespace Jatify.UI.Deeds
             _count.text = list.Count.ToString();
             foreach (var c in _cards) Object.Destroy(c.Root.gameObject);
             _cards.Clear();
-            if (folded) { Bottom = 22f + 26f; return; }
-            float y = 32f;
+            if (folded) { Bottom = MinimalBuilt ? 26f + 34f : 22f + 26f; return; }
+            float y = MinimalBuilt ? 44f : 32f;
             foreach (var d in list) { var c = new Card(_tracker, d, y, _t); _cards.Add(c); y += c.Height + 6f; }
             Bottom = 22f + y;
         }
