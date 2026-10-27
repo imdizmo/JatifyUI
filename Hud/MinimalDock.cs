@@ -9,6 +9,24 @@ namespace Jatify.UI
     // hotbar with its empty slots hidden, food (Shift + Z X C) left of it, meads (Z X C) and the power right of it, and the
     // tools (Alt + Z X C V) above it only while Alt is held, pushing the vitals up. No panels. Built instead of the Classic
     // dock and side bars. Laid out on a 1920 x 260 strip anchored bottom centre: y below is "1080p screen y - 820".
+    // A HUD slot that stands for a player-inventory cell while the inventory is open (Minimal: the window shows no action bar
+    // or Food / Tools / Meads rows): clicks go to Valheim's own grid handlers for that cell, so picking up, dropping, Shift
+    // split, Ctrl move and right-click use all work as on the grid.
+    internal sealed class GridProxy : MonoBehaviour, UnityEngine.EventSystems.IPointerDownHandler
+    {
+        internal int X, Y = -1;
+        public void OnPointerDown(UnityEngine.EventSystems.PointerEventData e)
+        {
+            var g = InventoryGui.instance; if (g == null || !InventoryGui.IsVisible() || Y < 0) return;
+            var grid = g.m_playerGrid; var it = grid.GetInventory().GetItemAt(X, Y); var pos = new Vector2i(X, Y);
+            if (e.button == UnityEngine.EventSystems.PointerEventData.InputButton.Right) { grid.m_onRightClick?.Invoke(grid, it, pos); return; }
+            if (e.button != UnityEngine.EventSystems.PointerEventData.InputButton.Left) return;
+            var mod = ZInput.GetKey(KeyCode.LeftShift) || ZInput.GetKey(KeyCode.RightShift) ? InventoryGrid.Modifier.Split
+                    : ZInput.GetKey(KeyCode.LeftControl) || ZInput.GetKey(KeyCode.RightControl) ? InventoryGrid.Modifier.Move : InventoryGrid.Modifier.Select;
+            grid.m_onSelected?.Invoke(grid, it, pos, mod);
+        }
+    }
+
     internal sealed class MinimalDock
     {
         private const float Top = 820f;                       // the strip's top on a 1080p screen
@@ -77,7 +95,7 @@ namespace Jatify.UI
             if (f.enabled != k > 0f) f.enabled = k > 0f;
         }
 
-        internal void Tick(Player p, Inventory inv)
+        internal void Tick(Player p, Inventory inv, bool invOpen)
         {
             // vitals
             float maxE = p.GetMaxEitr();
@@ -91,7 +109,7 @@ namespace Jatify.UI
 
             // hotbar: filled slots only, packed from the left; the meads and the power follow its end
             int mask = 0;
-            for (int i = 0; i < 8; i++) { var it = inv.GetItemAt(i, 0); _hot[i].Set(it); if (it != null) mask |= 1 << i; }
+            for (int i = 0; i < 8; i++) { var it = inv.GetItemAt(i, 0); _hot[i].Set(it); _hot[i].Proxy.X = i; _hot[i].Proxy.Y = 0; if (it != null || invOpen) mask |= 1 << i; }   // inventory open: every slot, to drop onto
             int shown = 0;
             if (mask != _hotMask)
             {
@@ -104,10 +122,14 @@ namespace Jatify.UI
             bool rows = SpecialRows.On && inv.GetHeight() >= SpecialRows.Start + SpecialRows.Count;
             int s0 = SpecialRows.Start;
             if (_food.gameObject.activeSelf != rows) _food.gameObject.SetActive(rows);
-            for (int i = 0; i < 3; i++) _foods[i].Set(rows ? inv.GetItemAt(i, s0) : null, Key(0, i));
+            for (int i = 0; i < 3; i++) { _foods[i].Set(rows ? inv.GetItemAt(i, s0) : null, Key(0, i), invOpen); _foods[i].Proxy.X = i; _foods[i].Proxy.Y = rows ? s0 : -1; }
             int meads = rows ? 3 : Azu.Drives ? AzuQuickCount(inv) : 0;
             for (int i = 0; i < _meadSlots.Length; i++)
-                if (i < meads) _meadSlots[i].Set(rows ? inv.GetItemAt(i, s0 + 2) : inv.GetItemAt(_azu[i].x, _azu[i].y), rows ? Key(2, i) : _azuKeys[i]);
+                if (i < meads)
+                {
+                    _meadSlots[i].Set(rows ? inv.GetItemAt(i, s0 + 2) : inv.GetItemAt(_azu[i].x, _azu[i].y), rows ? Key(2, i) : _azuKeys[i], invOpen);
+                    _meadSlots[i].Proxy.X = rows ? i : _azu[i].x; _meadSlots[i].Proxy.Y = rows ? s0 + 2 : _azu[i].y;
+                }
             if (meads != _meadCount)
             {
                 _meadCount = meads; int n = 0; for (int i = 0; i < 8; i++) if ((_hotMask & (1 << i)) != 0) n++;
@@ -119,9 +141,9 @@ namespace Jatify.UI
             }
 
             bool alt = AltHeld || ZInput.GetKey(KeyCode.LeftAlt, false) || ZInput.GetKey(KeyCode.RightAlt, false);
-            bool tools = alt && rows;
+            bool tools = (alt || invOpen) && rows;   // inventory open: shown, to drop onto
             if (_tools.gameObject.activeSelf != tools) _tools.gameObject.SetActive(tools);
-            if (tools) for (int i = 0; i < 4; i++) { var it = inv.GetItemAt(i, s0 + 1); _tool[i].Set(it); _tool[i].Key(Key(1, i)); }
+            if (tools) for (int i = 0; i < 4; i++) { var it = inv.GetItemAt(i, s0 + 1); _tool[i].Set(it); _tool[i].Key(Key(1, i)); _tool[i].Proxy.X = i; _tool[i].Proxy.Y = s0 + 1; }
             if (tools != _up) { _up = tools; _vitals.At(HotX, tools ? VitUp : VitDown, VitW, VitH); }
 
             p.GetGuardianPowerHUD(out var se, out var cd);
@@ -152,13 +174,14 @@ namespace Jatify.UI
         // 2 px line only when below 30 %
         private sealed class Cell
         {
-            internal readonly RectTransform Rt;
+            internal readonly RectTransform Rt; internal readonly GridProxy Proxy;
             private readonly Image _ring, _icon, _dur; private readonly RectTransform _durBar;
             private readonly TextMeshProUGUI _key, _count;
             private ItemDrop.ItemData _item; private int _stack = -1, _durPct = -2; private bool _on;
             internal Cell(Transform parent, string key, float s, ThemeData t)
             {
-                Rt = Kit.Panel(parent, "Slot" + key, new Color(0.047f, 0.051f, 0.055f, 0.42f), s > 50f ? 9f : 8f).rectTransform;
+                var tile = Kit.Panel(parent, "Slot" + key, new Color(0.047f, 0.051f, 0.055f, 0.42f), s > 50f ? 9f : 8f); tile.raycastTarget = true;
+                Rt = tile.rectTransform; Proxy = Rt.gameObject.AddComponent<GridProxy>();
                 _ring = Kit.Img(Rt, "Ring", Kit.Ring(s > 50f ? 9 : 8), Theme.C(t.accent)); _ring.rectTransform.Fill(); _ring.enabled = false;
                 float ic = s > 50f ? 38f : 32f;
                 _icon = Kit.Img(Rt, "Icon", null, Color.white, false); _icon.rectTransform.At((s - ic) / 2f, (s - ic) / 2f, ic, ic); _icon.preserveAspect = true; _icon.enabled = false;
@@ -183,19 +206,23 @@ namespace Jatify.UI
         // food, meads: the icon, its count at the right, the key under it; no tile
         private sealed class Mini
         {
-            internal readonly RectTransform Rt;
-            private readonly Image _icon; private readonly TextMeshProUGUI _count, _key;
+            internal readonly RectTransform Rt; internal readonly GridProxy Proxy;
+            private readonly Image _icon, _tile; private readonly TextMeshProUGUI _count, _key;
             private ItemDrop.ItemData _item; private int _stack = -1;
             internal Mini(Transform parent)
             {
                 Rt = Kit.Node(parent, "Slot");
+                _tile = Kit.Panel(Rt, "Tile", new Color(0.047f, 0.051f, 0.055f, 0.42f), 8f); _tile.rectTransform.At(2f, -4f, 42f, 42f); _tile.raycastTarget = true; _tile.color = Color.clear;   // hit area; seen while the inventory is open
+                Proxy = Rt.gameObject.AddComponent<GridProxy>();
                 _icon = Kit.Img(Rt, "Icon", null, Color.white, false); _icon.rectTransform.At(6f, 0f, 34f, 34f); _icon.preserveAspect = true; _icon.enabled = false;
                 _count = Kit.Text(Rt, "Count", "", Fonts.Mono, 10.5f, Color.white); _count.rectTransform.At(36f, 16f, 30f, 14f);
                 _key = Kit.Text(Rt, "Key", "", Fonts.Mono, 10f, new Color(1f, 1f, 1f, 0.72f)); _key.alignment = TextAlignmentOptions.Center; _key.rectTransform.At(-12f, 38f, 70f, 12f);
             }
-            internal void Set(ItemDrop.ItemData it, string key)
+            private bool _open;
+            internal void Set(ItemDrop.ItemData it, string key, bool open)
             {
                 if (_key.text != key) _key.text = key;
+                if (open != _open) { _open = open; _tile.color = open ? new Color(0.047f, 0.051f, 0.055f, 0.42f) : new Color(0f, 0f, 0f, 0f); }
                 if (it != _item) { _item = it; _icon.sprite = it?.GetIcon(); _icon.enabled = it != null; _stack = -1; _key.alpha = it != null ? 0.72f : 0.35f; }
                 int stack = it != null ? it.m_stack : 0;
                 if (stack != _stack) { _stack = stack; _count.text = stack > 1 ? stack.ToString() : ""; }

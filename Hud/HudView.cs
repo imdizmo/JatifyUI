@@ -109,6 +109,7 @@ namespace Jatify.UI
                 if (Epic.On) { _abilities?.Restore(); _abilities = new EpicAbilities(_min.Abilities, t, true); }   // after the power, not in the hidden dock
             }
             _chestKeys = KeyBar(_root, t, ("LMB", "Move stack"), ("Shift+LMB", "Split stack"), ("Alt+LMB", "Lock slot"), ("Ctrl Q", "Put similar"), ("Ctrl E", "Take everything"), ("Esc", "Close"));   // design: chest open
+            if (_min != null) foreach (var kb in new[] { _invKeys, _chestKeys }) { kb.anchorMin = kb.anchorMax = kb.pivot = new Vector2(0.5f, 1f); kb.anchoredPosition = new Vector2(0f, -24f); }   // Minimal: the bars hold the bottom, the key bar goes to the top
         }
 
         // ActionBarPanels (user): the glass panel behind each bar on or off, the slots unchanged; read every tick so a change shows at once
@@ -130,7 +131,7 @@ namespace Jatify.UI
             if (!show) return;
 
             var inv = p.GetInventory();
-            if (_min != null) _min.Tick(p, inv);
+            if (_min != null) _min.Tick(p, inv, InventoryGui.IsVisible());
             else ClassicDock(p, inv);
             _abilities?.Tick();
             TickBuffs(p);
@@ -143,7 +144,8 @@ namespace Jatify.UI
             if (_chestKeys.gameObject.activeSelf != chestOpen) _chestKeys.gameObject.SetActive(chestOpen);
             bool screen = invOpen || StoreGui.IsVisible();   // a full window open: the inventory, or the trader's shop (user: the HUD drew over it)
             foreach (var r in new[] { _hintsL, _buffs, _compass.Root, _flags.Box }) if (r.gameObject.activeSelf == screen) r.gameObject.SetActive(!screen); // the inventory screen has no dock
-            var bottom = _min != null ? _min.Root : _dock; if (bottom.gameObject.activeSelf == screen) bottom.gameObject.SetActive(!screen);
+            var bottom = _min != null ? _min.Root : _dock; bool bottomOn = _min != null ? !StoreGui.IsVisible() : !screen;   // Minimal: the bars stay up with the inventory open (drop items onto them)
+            if (bottom.gameObject.activeSelf != bottomOn) bottom.gameObject.SetActive(bottomOn);
             bool side = _min == null && !screen && !Azu.Drives; if (_side.gameObject.activeSelf != side) _side.gameObject.SetActive(side);   // AzuEPI: no Food / Meads rows to show; Minimal: none
             bool placing = !invOpen && p.InPlaceMode();   // hammer, hoe, cultivator: the corner shows placing keys instead of combat
             if (_hintsR.gameObject.activeSelf != (!screen && !placing)) _hintsR.gameObject.SetActive(!screen && !placing);

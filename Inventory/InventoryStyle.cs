@@ -98,8 +98,8 @@ namespace Jatify.UI
             _eq = new Equipment(_frame, t, grid.m_elementPrefab.GetComponent<UITooltip>()?.m_tooltipPrefab);
             var mask = grid.GetComponent<RectMask2D>();                    // our rows sit outside vanilla's grid rect: do not clip them
             if (mask != null && mask.enabled) _l.Do(() => mask.enabled = false, () => { if (mask != null) mask.enabled = true; });
-            SectionLabel(_frame, "ACTION BAR", "KEYS 1–8", 285, 67, 529, t);
-            _invLabel = SectionLabel(_frame, "INVENTORY", "", 285, 184, 529, t); _countsShown = null;
+            if (!Cfg.Minimal) SectionLabel(_frame, "ACTION BAR", "KEYS 1–8", 285, 67, 529, t);   // Minimal: the action bar is on the HUD, under the window
+            _invLabel = SectionLabel(_frame, "INVENTORY", "", 285, Cfg.Minimal ? 67f : 184f, 529, t); _countsShown = null;
             // Food / Tools / Meads: three columns of six under the equipment (design .belts)
             var beltLine = Kit.Img(_frame, "BeltLine", null, Theme.C(t.glassLine)); _beltLine = beltLine.rectTransform;
             Knots.Divider(beltLine, true, Theme.C(t.accent));   // design .kdiv.shield: the shield knot above Food / Tools / Meads
@@ -283,7 +283,7 @@ namespace Jatify.UI
         internal static Vector2 CellDesign(int x, int y)
         {
             if (y == 0) return new Vector2(x * Pitch, 0f);
-            if (y < SpecialRows.Start) return new Vector2(x * Pitch, 117f + (y - 1) * Pitch);
+            if (y < SpecialRows.Start) return new Vector2(x * Pitch, (Cfg.Minimal ? 0f : 117f) + (y - 1) * Pitch);   // Minimal: the bag in the action bar's place
             int band = y - SpecialRows.Start;
             if (!SpecialRows.On) return new Vector2(x * Pitch, BeltTop - 123f + band * Pitch);   // AzuEPI's equipment / quick cells: rows under the grid, lined up with it
             if (BeltRows) return new Vector2(66f + x * Pitch, BeltTop - 123f + band * Pitch);          // a row under the grid, after its label
@@ -294,7 +294,8 @@ namespace Jatify.UI
         // Food / Tools / Meads (live design): three rows under the inventory grid while they fit above the trash,
         // three columns under the equipment once more rows would make them overlap it.
         private static int InvRows => SpecialRows.Start - 1;                                             // rows under the action bar
-        private static float BeltTop => 240f + InvRows * Pitch - 7f + 30f;                              // screen y of the first belt row
+        private static float BagTop => Cfg.Minimal ? 123f : 240f;   // Minimal: no action bar row in the window, the bag starts where it was
+        private static float BeltTop => BagTop + InvRows * Pitch - 7f + 30f;                              // screen y of the first belt row
         internal static bool BeltRows => BeltTop + SpecialRows.Count * Pitch - 7f <= 852f - 10f;         // short inventories: three rows
         // more rows (user): Food / Tools / Meads as 2 x 3 blocks side by side under the grid, labels above; the
         // panel grows. Columns under the equipment only when even that would leave the screen.
@@ -305,13 +306,13 @@ namespace Jatify.UI
         private static RectTransform _beltLine; private static readonly List<RectTransform> _beltLabels = new List<RectTransform>(); private static int _beltsLaid = -1;
 
         // the panel ends under its lowest part; the trash sits in the 8th column under the last inventory row
-        private static float GridBottom => 240f + InvRows * Pitch - 7f;
+        private static float GridBottom => BagTop + InvRows * Pitch - 7f;
         private static float TrashTop => GridBottom + 30f;                                              // just under the separator line
         // the stats card sits under the hands row (y 505) whenever Food / Tools / Meads are under the grid
         private const float StatsTop = 505f;
         private static bool BeltColumns => !BeltRows && !BeltBlocks;
         private static float StatsH => _stats != null ? _stats.Height : StatsCard.Needed;
-        private static float PanelBottom => BeltRows ? Mathf.Max(BeltTop + SpecialRows.Count * Pitch - 7f, StatsTop + StatsH)
+        private static float PanelBottom => Cfg.Minimal ? Mathf.Max(TrashTop + 60f, StatsTop + StatsH) : BeltRows ? Mathf.Max(BeltTop + SpecialRows.Count * Pitch - 7f, StatsTop + StatsH)
             : BeltBlocks ? Mathf.Max(BlocksBottom, StatsTop + StatsH) : Mathf.Max(943f, TrashTop + 60f);
         private static StatsCard _stats;
         internal static float FrameH => PanelBottom + 18f - 32f;
@@ -435,7 +436,9 @@ namespace Jatify.UI
         {
             if (_beltLine == null || _beltsLaid == SpecialRows.Start) return;
             _beltsLaid = SpecialRows.Start;
-            foreach (var l in _beltLabels) if (l != null && l.gameObject.activeSelf != SpecialRows.On) l.gameObject.SetActive(SpecialRows.On);   // AzuEPI: its cells carry their own names
+            bool belts = SpecialRows.On && !Cfg.Minimal;   // AzuEPI: its cells carry their own names; Minimal: the rows are on the HUD
+            foreach (var l in _beltLabels) if (l != null && l.gameObject.activeSelf != belts) l.gameObject.SetActive(belts);
+            if (_beltLine.gameObject.activeSelf != belts) _beltLine.gameObject.SetActive(belts);
             _trash?.MoveTo(914f - 160f, Azu.Drives ? PanelBottom - 32f - 8f : TrashTop - 32f);   // AzuEPI: its quick slots fill the row under the grid, so the bottom right corner
             if (BeltRows)
             {
@@ -595,6 +598,11 @@ namespace Jatify.UI
             foreach (Transform c in _for.m_playerGrid.m_gridRoot)
             {
                 var el = c.GetComponent<InventoryElement>(); var lk = c.Find("jatify-lock")?.GetComponent<Image>();
+                if (el != null && Cfg.Minimal && (el.Position.y == 0 || !azu && el.Position.y >= SpecialRows.Start && el.Position.y < SpecialRows.Start + SpecialRows.Count))
+                {   // Minimal: the action bar and Food / Tools / Meads are the HUD's bars (they take drops while the window is open)
+                    if (c.gameObject.activeSelf) c.gameObject.SetActive(false);
+                    continue;
+                }
                 if (el != null && !azu && el.Position.y >= SpecialRows.Start && el.Position.y < SpecialRows.Start + SpecialRows.Count)
                 {   // a reserved cell this look hides (Minimal: food 3, tools 4, meads 3): unseen, and empty (SpecialRows.EvictClosed)
                     bool open = SpecialRows.Open(el.Position.y - SpecialRows.Start, el.Position.x);
