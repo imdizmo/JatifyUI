@@ -33,6 +33,7 @@ namespace Jatify.UI
         private readonly MountFrame _mount;
         internal bool RaidShown => _raid != null && _raid.Shown;
         private readonly MinimapFrame _minimap;
+        private readonly MinimalDock _min;   // the Minimal look: its own bottom of the screen instead of the dock and side bars
         private readonly RectTransform _invKeys, _dock;
         private RectTransform _hintsL, _hintsR, _hintsPlace, _side, _chestKeys, _setHints;
         private string _setKey = ""; private float _setNext;
@@ -101,6 +102,7 @@ namespace Jatify.UI
             _hintsR = Hints(_root, true, t, ("LMB", "Attack"), ("RMB", "Block"), ("MMB", "Secondary"), ("Space", "Dodge"));
             _hintsPlace = Hints(_root, true, t, ("LMB", "Place"), ("MMB", "Remove"), ("RMB", "Menu"), ("Wheel", "Rotate"), ("Q / E", "Snap"));
             _invKeys = KeyBar(_root, t, ("LMB", "Move"), ("RMB", "Use / equip"), ("Shift+LMB", "Split stack"), ("Alt+LMB", Azu.Favouriting ? "Favourite" : "Lock slot"), ("Del", "Delete"), ("Shift", "Craft ×5"), ("Ctrl F", "Search"), ("Esc", "Close"));
+            if (Cfg.Minimal) { _min = new MinimalDock(_root, t); _dock.gameObject.SetActive(false); _side.gameObject.SetActive(false); }
             _chestKeys = KeyBar(_root, t, ("LMB", "Move stack"), ("Shift+LMB", "Split stack"), ("Alt+LMB", "Lock slot"), ("Ctrl Q", "Put similar"), ("Ctrl E", "Take everything"), ("Esc", "Close"));   // design: chest open
         }
 
@@ -122,6 +124,31 @@ namespace Jatify.UI
             if (_root.gameObject.activeSelf != show) _root.gameObject.SetActive(show);
             if (!show) return;
 
+            var inv = p.GetInventory();
+            if (_min != null) _min.Tick(p, inv);
+            else ClassicDock(p, inv);
+            _abilities?.Tick();
+            TickBuffs(p);
+            _compass.Tick(); _raid.Tick(); _flags.Tick(); _mount.Tick(p); KeyLabels();
+            _minimap.Tick(p);
+            Ach.Tick();
+            bool invOpen = InventoryGui.IsVisible();
+            bool chestOpen = invOpen && ChestPanel.Open != null;
+            if (_invKeys.gameObject.activeSelf != (invOpen && !chestOpen)) _invKeys.gameObject.SetActive(invOpen && !chestOpen);
+            if (_chestKeys.gameObject.activeSelf != chestOpen) _chestKeys.gameObject.SetActive(chestOpen);
+            bool screen = invOpen || StoreGui.IsVisible();   // a full window open: the inventory, or the trader's shop (user: the HUD drew over it)
+            foreach (var r in new[] { _hintsL, _buffs, _compass.Root, _flags.Box }) if (r.gameObject.activeSelf == screen) r.gameObject.SetActive(!screen); // the inventory screen has no dock
+            var bottom = _min != null ? _min.Root : _dock; if (bottom.gameObject.activeSelf == screen) bottom.gameObject.SetActive(!screen);
+            bool side = _min == null && !screen && !Azu.Drives; if (_side.gameObject.activeSelf != side) _side.gameObject.SetActive(side);   // AzuEPI: no Food / Meads rows to show; Minimal: none
+            bool placing = !invOpen && p.InPlaceMode();   // hammer, hoe, cultivator: the corner shows placing keys instead of combat
+            if (_hintsR.gameObject.activeSelf != (!screen && !placing)) _hintsR.gameObject.SetActive(!screen && !placing);
+            SetHints(!screen && !placing);
+            if (_hintsPlace.gameObject.activeSelf != placing) _hintsPlace.gameObject.SetActive(placing);
+        }
+
+        // the Classic dock and side bars: vitals, hotbar, tools, food and meads, the held item's name, the power
+        private void ClassicDock(Player p, Inventory inv)
+        {
             _hp.Set(p.GetHealth(), p.GetMaxHealth());
             _st.Set(p.GetStamina(), p.GetMaxStamina());
             float maxE = p.GetMaxEitr();
@@ -129,7 +156,6 @@ namespace Jatify.UI
             if (maxE > 0f) _ei.Set(p.GetEitr(), maxE);
             Gauges();
 
-            var inv = p.GetInventory();
             for (int i = 0; i < 8; i++) { var it = inv.GetItemAt(i, 0); _slots[i].Set(it, Ammo(inv, it)); }
             int sr = SpecialRows.Start; bool have = SpecialRows.On && inv.GetHeight() >= sr + SpecialRows.Count;   // AzuEPI: no Food / Tools / Meads rows
             for (int i = 0; i < 6; i++)
@@ -164,23 +190,6 @@ namespace Jatify.UI
                 float max = se.m_cooldown > 0f ? se.m_cooldown : 1f;
                 _powerCd.fillAmount = cd > 0f ? Mathf.Clamp01(cd / max) : 0f;
             }
-
-            _abilities?.Tick();
-            TickBuffs(p);
-            _compass.Tick(); _raid.Tick(); _flags.Tick(); _mount.Tick(p); KeyLabels();
-            _minimap.Tick(p);
-            Ach.Tick();
-            bool invOpen = InventoryGui.IsVisible();
-            bool chestOpen = invOpen && ChestPanel.Open != null;
-            if (_invKeys.gameObject.activeSelf != (invOpen && !chestOpen)) _invKeys.gameObject.SetActive(invOpen && !chestOpen);
-            if (_chestKeys.gameObject.activeSelf != chestOpen) _chestKeys.gameObject.SetActive(chestOpen);
-            bool screen = invOpen || StoreGui.IsVisible();   // a full window open: the inventory, or the trader's shop (user: the HUD drew over it)
-            foreach (var r in new[] { _dock, _hintsL, _buffs, _compass.Root, _flags.Box }) if (r.gameObject.activeSelf == screen) r.gameObject.SetActive(!screen); // the inventory screen has no dock
-            bool side = !screen && !Azu.Drives; if (_side.gameObject.activeSelf != side) _side.gameObject.SetActive(side);   // AzuEPI: no Food / Meads rows to show
-            bool placing = !invOpen && p.InPlaceMode();   // hammer, hoe, cultivator: the corner shows placing keys instead of combat
-            if (_hintsR.gameObject.activeSelf != (!screen && !placing)) _hintsR.gameObject.SetActive(!screen && !placing);
-            SetHints(!screen && !placing);
-            if (_hintsPlace.gameObject.activeSelf != placing) _hintsPlace.gameObject.SetActive(placing);
         }
 
         private void TickBuffs(Player p)
@@ -192,7 +201,7 @@ namespace Jatify.UI
             int n = 0, bad = 0;
             foreach (var se in _effects) { if (se.m_icon == null || !IsDebuff(se)) continue; Pool(n++).Set(se.m_icon, se.m_ttl > 0f ? se.GetRemaningTime() : -1f, false, true); bad++; }
             foreach (var se in _effects) { if (se.m_icon == null || IsDebuff(se)) continue; Pool(n++).Set(se.m_icon, se.m_ttl > 0f ? se.GetRemaningTime() : -1f, false, false); }
-            foreach (var f in foods)
+            if (_min == null) foreach (var f in foods)   // Minimal: food has its own place above the health bar
             {
                 var burn = f.m_item.m_shared.m_foodBurnTime;
                 Pool(n++).Set(f.m_item.GetIcon(), f.m_time, burn > 0f && f.m_time / burn < 0.3f, false, burn > 0f ? f.m_time / burn : -1f);
