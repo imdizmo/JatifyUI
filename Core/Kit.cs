@@ -190,6 +190,16 @@ namespace Jatify.UI
 
         internal static Sprite Circle() => _circle != null ? _circle : _circle = Make("jatify-circle", 64, (fx, fy) => Vector2.Distance(new Vector2(fx, fy), new Vector2(32f, 32f)) - 30f, Vector4.zero);
 
+        // ▾ for folding headings (no shipped font has it): a down-pointing triangle, rotate it -90° for ▸
+        internal static Sprite Caret() => _caret != null ? _caret : _caret = Make("jatify-caret", 32, (fx, fy) =>
+        {
+            var v = new[] { new Vector2(16f, 7f), new Vector2(27f, 24f), new Vector2(5f, 24f) };   // counter-clockwise, y up
+            float d = float.MinValue;
+            for (int i = 0; i < 3; i++) { var a = v[i]; var e = v[(i + 1) % 3] - a; var n = new Vector2(e.y, -e.x).normalized; d = Mathf.Max(d, Vector2.Dot(new Vector2(fx, fy) - a, n)); }
+            return d;
+        }, Vector4.zero);
+        private static Sprite _caret;
+
         // Five-pointed star for item quality (neither shipped font has the glyph).
         internal static Sprite Star() => _star != null ? _star : _star = Make("jatify-star", 32, (fx, fy) =>
         {

@@ -29,6 +29,7 @@ namespace Jatify.UI
         private TextMeshProUGUI _qtyText, _note; private int _queueShown = -1;
         private readonly RectTransform _reqs; private readonly TextMeshProUGUI _reqLabel;
         private string _reqKey;
+        private RectTransform _step, _queue;   // hidden with "MATERIALS" while no recipe is picked
         private static bool M => Cfg.Minimal;   // Minimal: the compact WoW-professions card, 304 wide (12 px padding)
         private static float P => M ? 12f : 14f;
 
@@ -75,11 +76,11 @@ namespace Jatify.UI
             l.Rect(desc.Find("craft_button_panel") as RectTransform, r => { r.anchorMin = new Vector2(0f, 0f); r.anchorMax = new Vector2(1f, 0f); if (M) { r.offsetMin = new Vector2(12f, 40f); r.offsetMax = new Vector2(-97f, 70f); } else { r.offsetMin = new Vector2(14f, 50f); r.offsetMax = new Vector2(-214f, 90f); } });
             if (CraftQueue.On.Value)
             {   // Queue: the selected recipe with the stepper's amount, crafted after what's running
-                var qb = Kit.Node(desc, "jatify-queue"); l.Own(qb);
+                var qb = _queue = Kit.Node(desc, "jatify-queue"); l.Own(qb);
                 qb.anchorMin = qb.anchorMax = qb.pivot = new Vector2(1f, 0f); qb.anchoredPosition = new Vector2(-P, M ? 4f : 6f); qb.sizeDelta = new Vector2(76f, 40f); if (M) qb.localScale = Vector3.one * 0.75f;   // beside the note: Craft keeps the row (user: "Missing materials" was squeezed)
                 Btn(qb, "Queue", 0, 76, () => { var r = _g.InCraftTab() ? Selected() : null; if (r != null) CraftQueue.Add(r, _qty); });
             }
-            var step = Kit.Node(desc, "jatify-stepper"); l.Own(step);
+            var step = _step = Kit.Node(desc, "jatify-stepper"); l.Own(step);
             step.anchorMin = step.anchorMax = step.pivot = new Vector2(1f, 0f); step.anchoredPosition = new Vector2(-P, M ? 40f : 50f); step.sizeDelta = new Vector2(M ? 102f : 192f, 40f); if (M) step.localScale = Vector3.one * 0.75f;   // Minimal: − N + only, 30 tall
             // design: − 1 + Max ↺, 40 tall, the number without a box
             Btn(step, "−", 0, 34, () => SetQty(_qty - 1));
@@ -159,6 +160,8 @@ namespace Jatify.UI
             var name = _g.m_recipeName != null && _g.m_recipeName.enabled ? _g.m_recipeName.text : "";   // nothing selected: Valheim turns them off, its "Placeholder Item" text still in them
             var rec = _g.InCraftTab() ? Selected() : null;
             var key = name + "\n" + text + RecipeView.IsFav(rec);
+            bool any = !string.IsNullOrEmpty(name);
+            foreach (var go in new[] { _reqLabel?.gameObject, _step?.gameObject, _queue?.gameObject }) if (go != null && go.activeSelf != any) go.SetActive(any);
             if (key == _shown) return;
             _shown = key;
             foreach (Transform c in _root) UnityEngine.Object.Destroy(c.gameObject);
@@ -263,6 +266,7 @@ namespace Jatify.UI
             float x = M ? 12f : 18f, w = M ? 280f : 350f, fs = M ? 12.5f : 15f, rh = M ? 18f : 22f;
             var l = Kit.Text(_root, "Label", title, Fonts.Mono, M ? 10f : 12.5f, Theme.C(_t.mute)); l.characterSpacing = 8f; l.rectTransform.At(x, y, 300, 16);
             y += M ? 16f : 22f;
+            if (M) return Pairs(rows, x, y, w, fs, rh);
             foreach (var (label, value) in rows)
             {
                 var a = Kit.Text(_root, "K", label, Fonts.Medium, fs, Theme.C(_t.dim)); a.rectTransform.At(x, y, 200, rh);
@@ -274,6 +278,27 @@ namespace Jatify.UI
                 y += rh + (M ? 2f : 4f);
             }
             return y;
+        }
+
+        // Minimal (user's mock): two label / value pairs a row; a pair too long for half the width takes the whole row
+        private float Pairs(List<(string, string)> rows, float x, float y, float w, float fs, float rh)
+        {
+            float half = (w - 12f) / 2f; int col = 0;
+            foreach (var (label, value) in rows)
+            {
+                int p = value.IndexOf(" (", StringComparison.Ordinal);
+                string main = p > 0 ? value.Substring(0, p) : value, extra = p > 0 ? value.Substring(p + 1) : "";
+                var a = Kit.Text(_root, "K", label, Fonts.Medium, fs, Theme.C(_t.dim));
+                var v = Kit.Text(_root, "V", extra.Length > 0 ? $"{main} <size=11><color=#{ColorUtility.ToHtmlStringRGB(Theme.C(_t.mute))}>{extra}</color></size>" : main, Fonts.Mono, fs, Color.white);
+                v.richText = true; v.alignment = TextAlignmentOptions.MidlineRight;
+                bool wide = Kit.W(a) + Kit.W(v) + 10f > half;
+                if (wide && col == 1) { y += rh + 2f; col = 0; }   // a wide pair starts its own row
+                float cx = x + col * (half + 12f), cw = wide ? w : half;
+                a.rectTransform.At(cx, y, cw, rh); v.rectTransform.At(cx, y, cw, rh);
+                var sep = Kit.Img(_root, "Line", null, new Color(1f, 1f, 1f, 0.05f)); sep.rectTransform.At(cx, y + rh + 1, cw, 1);
+                if (wide || col == 1) { y += rh + 2f; col = 0; } else col = 1;
+            }
+            return col == 1 ? y + rh + 2f : y;
         }
     }
 }

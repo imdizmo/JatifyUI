@@ -109,6 +109,7 @@ namespace Jatify.UI
 
         internal static void Poke() => Apply();
         private static TMP_InputField _field;
+        internal static void SetSearch(string q) { if (_field != null) _field.text = q; else { Query = q; Apply(); } }   // dev: the field's own change event applies it
         internal static void SetQuery(string q) { if (_field != null) _field.text = q; else { Query = q; Apply(); } }
         internal static string FieldInfo() => _field == null ? "null" : $"{_field.name} active {_field.isActiveAndEnabled} interactable {_field.IsInteractable()}";
         internal static void FocusSearch() { if (_field != null) { _field.ActivateInputField(); _field.Select(); } }

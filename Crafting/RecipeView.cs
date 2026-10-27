@@ -93,7 +93,7 @@ namespace Jatify.UI
             if (Cfg.Minimal)
             {
                 float h = Grouped(entries, sel, g);
-                if (entries.Count == 0) { var none = Kit.Text(_content, "None", CraftFilter.ReadyOnly ? "Nothing you can make here yet." : "No recipes here.", Fonts.Medium, 12f, Theme.C(_t.mute)); none.rectTransform.At(8, 8, 180, 40); none.textWrappingMode = TextWrappingModes.Normal; h = 48f; }
+                if (entries.Count == 0) { var none = Kit.Text(_content, "None", CraftFilter.Query.Length > 0 ? "No recipes match." : CraftFilter.ReadyOnly ? "Nothing you can make here yet." : "No recipes here.", Fonts.Medium, 12f, Theme.C(_t.mute)); none.rectTransform.At(8, 8, 180, 40); none.textWrappingMode = TextWrappingModes.Normal; h = 48f; }
                 _content.sizeDelta = new Vector2(0f, h + 6f); return;
             }
             var ready = entries.Where(e => e.Can).ToList(); var missing = entries.Where(e => !e.Can).ToList();
@@ -121,7 +121,7 @@ namespace Jatify.UI
                 var list = entries.Where(e => CraftFilter.CatOf(e.Recipe.m_item.m_itemData) == cat).ToList(); if (list.Count == 0) continue;
                 bool shut = _shut.Contains(cat);
                 var head = Kit.Img(_content, "Cat", null, new Color(0, 0, 0, 0)); head.rectTransform.At(2, y, 190, 22); head.raycastTarget = true;
-                var chev = Kit.IconImg(head.rectTransform, "arrow-up", Theme.C(_t.dim), 9f); chev.rectTransform.At(4, 6.5f, 9, 9); chev.rectTransform.pivot = new Vector2(0.5f, 0.5f); chev.rectTransform.anchoredPosition += new Vector2(4.5f, -4.5f); chev.rectTransform.localEulerAngles = new Vector3(0f, 0f, shut ? -90f : 180f);   // ▸ folded, ▾ open (Mono has no triangles)
+                var chev = Kit.Img(head.rectTransform, "Caret", Kit.Caret(), Theme.C(_t.dim), false); chev.rectTransform.At(4, 6.5f, 9, 9); chev.rectTransform.pivot = new Vector2(0.5f, 0.5f); chev.rectTransform.anchoredPosition += new Vector2(4.5f, -4.5f); chev.rectTransform.localEulerAngles = new Vector3(0f, 0f, shut ? 90f : 0f);   // ▾ open, ▸ folded
                 var ht = Kit.Text(head.rectTransform, "T", cat.ToUpperInvariant(), Fonts.Mono, 10f, Theme.C(_t.dim)); ht.characterSpacing = 8f; ht.rectTransform.At(16, 2, 140, 20); ht.alignment = TextAlignmentOptions.MidlineLeft;
                 var hn = Kit.Text(head.rectTransform, "N", list.Count.ToString(), Fonts.Mono, 10f, Theme.C(_t.mute)); hn.alignment = TextAlignmentOptions.MidlineRight; hn.rectTransform.At(150, 2, 36, 20);
                 var c0 = cat; head.gameObject.AddComponent<Button>().onClick.AddListener(() => Fold(c0));

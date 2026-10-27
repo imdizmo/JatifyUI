@@ -207,7 +207,8 @@ namespace Jatify.UI
                 var vt = _for.m_craftButton.GetComponentInChildren<TMP_Text>();
                 _craftFace.color = can ? Theme.C(_t.accent) : new Color(1f, 1f, 1f, 0.08f);   // disabled: a faint face, readable on the card
                 _craftText.color = can ? new Color(0.02f, 0.08f, 0.05f) : Theme.C(_t.mute);
-                _craftText.text = can ? (vt != null ? vt.text : "Craft") : "Missing materials";
+                bool picked = _for.m_recipeName != null && _for.m_recipeName.enabled;   // Valheim turns the name off when nothing is picked
+                _craftText.text = can ? (vt != null ? vt.text : "Craft") : picked ? "Missing materials" : "Pick a recipe";
             }
             if (_progress != null && _progress.isActiveAndEnabled)
             {   // GuiBar keeps the width it had at Awake: give it the button's
