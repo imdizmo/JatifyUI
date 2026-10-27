@@ -57,13 +57,14 @@ namespace Jatify.UI
             _overlay.gameObject.AddComponent<GraphicRaycaster>();
             foreach (var p in Layout.Pieces) p.Sample?.Invoke(true);
             Layout.ReapplyAll();   // hidden and faint pieces show as ghosts
+            new LayoutPanel(_overlay, Plugin.Instance.ThemeData);
             Log.Info("layout mode: on");
         }
 
         internal static void Exit()
         {
             if (!On) return;
-            On = false; Selected = null; ExitFrame = Time.frameCount; PieceCard.Current?.Close();
+            On = false; Selected = null; ExitFrame = Time.frameCount; PieceCard.Current?.Close(); LayoutPanel.Current?.Close();
             foreach (var p in Layout.Pieces) p.Sample?.Invoke(false);
             LayoutStore.Save(); Layout.ReapplyAll();   // ghosts back to their real opacity
             if (_overlay != null) Object.Destroy(_overlay.gameObject);
@@ -72,6 +73,7 @@ namespace Jatify.UI
         }
 
         internal static void Esc() => Exit();
+        internal static bool HasMover(string id) => _movers.TryGetValue(id, out var m) && m.line != null && m.line.gameObject.activeSelf;
 
         // pick a piece (its card opens next frame, or now)
         internal static void Select(string id)
@@ -100,7 +102,7 @@ namespace Jatify.UI
             if (Input.GetKeyDown(KeyCode.Escape)) { Esc(); return; }
             var card = PieceCard.Current;
             if (Selected != null && (card == null || !card.IsFor(Selected))) { card?.Close(); var sp = Find(Selected); if (sp != null) new PieceCard(_overlay, sp, Plugin.Instance.ThemeData); }
-            card = PieceCard.Current; card?.Tick();
+            card = PieceCard.Current; card?.Tick(); LayoutPanel.Current?.Tick();
             if (Selected != null && !(card != null && card.Typing))
             {   // arrow keys: 1 px, Shift 10 px, no snapping
                 float k = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? 10f : 1f;
