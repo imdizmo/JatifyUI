@@ -39,6 +39,7 @@ namespace Jatify.UI
         private readonly RectTransform _vitals, _hotbar, _tools, _food, _meads, _power;
         internal readonly RectTransform Abilities;   // EpicLoot's ability circles, after the power (EpicAbilities builds into it)
         private readonly Image _hp, _st, _ei, _powerIcon, _powerCd;
+        private readonly Image[] _gauge = new Image[3];   // adrenaline (trinkets) and mod gauges: the row under stamina, shared with Eitr
         private readonly TextMeshProUGUI _hpNum;
         private readonly Pip[] _pips = new Pip[3];
         private readonly Cell[] _hot = new Cell[8], _tool = new Cell[4];
@@ -60,6 +61,7 @@ namespace Jatify.UI
             _hp = Bar(_vitals, "Health", 34f, 6f, new Color(0.898f, 0.282f, 0.302f));
             _st = Bar(_vitals, "Stamina", 46f, 4f, new Color(0.961f, 0.725f, 0.259f));
             _ei = Bar(_vitals, "Eitr", 56f, 4f, Theme.C(t.eitr));
+            for (int i = 0; i < _gauge.Length; i++) { _gauge[i] = Bar(_vitals, "Gauge", 56f, 4f, Theme.C(t.ember)); _gauge[i].transform.parent.gameObject.SetActive(false); }
 
             _hotbar = Kit.Node(Root, "Hotbar").At(HotX, HotY, 8 * Hot + 7 * HotGap, Hot);
             for (int i = 0; i < 8; i++) _hot[i] = new Cell(_hotbar, (i + 1).ToString(), Hot, t);
@@ -93,6 +95,20 @@ namespace Jatify.UI
             k = Mathf.Clamp01(k); var r = f.rectTransform;
             if (!Mathf.Approximately(r.anchorMax.x, k)) r.anchorMax = new Vector2(k, 1f);
             if (f.enabled != k > 0f) f.enabled = k > 0f;
+        }
+
+        // HudView.Gauges: the fill of each gauge that's up, in order
+        internal void Gauges(List<float> ks)
+        {
+            bool eitr = _ei.transform.parent.gameObject.activeSelf; int cells = ks.Count + (eitr ? 1 : 0);
+            float gap = 6f, w = cells > 0 ? (VitW - gap * (cells - 1)) / cells : VitW; int c = 0;
+            ((RectTransform)_ei.transform.parent).At(0f, 56f, eitr ? w : VitW, 4f); if (eitr) c = 1;
+            for (int i = 0; i < _gauge.Length; i++)
+            {
+                var track = _gauge[i].transform.parent.gameObject; bool on = i < ks.Count;
+                if (track.activeSelf != on) track.SetActive(on);
+                if (on) { ((RectTransform)track.transform).At(c++ * (w + gap), 56f, w, 4f); Fill(_gauge[i], ks[i]); }
+            }
         }
 
         internal void Tick(Player p, Inventory inv, bool invOpen)

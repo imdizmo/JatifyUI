@@ -131,7 +131,7 @@ namespace Jatify.UI
             if (!show) return;
 
             var inv = p.GetInventory();
-            if (_min != null) _min.Tick(p, inv, InventoryGui.IsVisible());
+            if (_min != null) { _min.Tick(p, inv, InventoryGui.IsVisible()); Gauges(); }   // after Tick: it sets Eitr, which shares the gauges' row
             else ClassicDock(p, inv);
             _abilities?.Tick();
             TickBuffs(p);
@@ -293,17 +293,21 @@ namespace Jatify.UI
             float gap = 8f, w = cells > 0 ? (440f - gap * (cells - 1)) / cells : 440f; int i = 0;
             _ei.Width(47f, eitr && n > 0 ? w : 440f);
             float x0 = eitr ? 47f + w + gap : 47f;
+            var ks = _min != null ? _minKs : null; ks?.Clear();
             foreach (var g in _gaugeSrc)
             {
                 if (!up(g) || i >= _gauges.Length) continue;
                 float k; string txt;
                 if (g.label == "ADRENALINE") { float max = pl.GetMaxAdrenaline(); k = max > 0f ? pl.GetAdrenaline() / max : 0f; txt = Mathf.FloorToInt(pl.GetAdrenaline()).ToString(); }   // from the player: Valheim's bar is off at 0
                 else { var bar = g.bar.transform.Find("bar") as RectTransform; var area = (RectTransform)g.bar.transform; k = bar != null && area.rect.width > 0f ? bar.rect.width / area.rect.width : 0f; txt = g.text != null ? g.text.text : ""; }
+                if (ks != null) { ks.Add(k); i++; continue; }   // Minimal: slim bars in its vitals, no labels
                 var gb = _gauges[i++]; if (!gb.Root.gameObject.activeSelf) gb.Root.gameObject.SetActive(true);
                 gb.Width(x0 + (i - 1) * (w + gap), w); gb.SetRaw(k, txt, g.label);
             }
+            if (ks != null) { _min.Gauges(ks); return; }
             for (; i < _gauges.Length; i++) if (_gauges[i].Root.gameObject.activeSelf) _gauges[i].Root.gameObject.SetActive(false);
         }
+        private readonly List<float> _minKs = new List<float>();
 
         // EpicLoot's set-ability keys (Shield Throw T, ...): it adds them to Valheim's combat hints, which we hide, only
         // while the ability can be used; shown here as keycaps above the right-hand hints, read every half second
