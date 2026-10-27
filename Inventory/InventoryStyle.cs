@@ -12,7 +12,9 @@ namespace Jatify.UI
     // Undo: slots are rebuilt by Valheim from its untouched prefab; panel changes are recorded and put back.
     internal static class InventoryStyle
     {
-        private const float Slot = 60f, Gap = 7f, Header = 52f;   // design: 60 px slots, 7 px apart
+        private const float Header = 52f;
+        private static float Slot => Cfg.Minimal ? 50f : 60f;   // design: 60 px slots, 7 px apart; Minimal: 50, 6 apart (user: smaller)
+        private static float Gap => Cfg.Minimal ? 6f : 7f;
         private static readonly AccessTools.FieldRef<InventoryGrid, int> GridW = AccessTools.FieldRefAccess<InventoryGrid, int>("m_width");
         private static readonly AccessTools.FieldRef<InventoryGui, InventoryGrid> ContainerGrid = AccessTools.FieldRefAccess<InventoryGui, InventoryGrid>("m_containerGrid");
         private static float _chestSpaceWas;
@@ -108,7 +110,7 @@ namespace Jatify.UI
             var mask = grid.GetComponent<RectMask2D>();                    // our rows sit outside vanilla's grid rect: do not clip them
             if (mask != null && mask.enabled) _l.Do(() => mask.enabled = false, () => { if (mask != null) mask.enabled = true; });
             if (!Cfg.Minimal) SectionLabel(_frame, "ACTION BAR", "KEYS 1–8", 285, 67, 529, t);   // Minimal: the action bar is on the HUD, under the window
-            _invLabel = SectionLabel(_frame, "INVENTORY", "", Cfg.Minimal ? 285f + MinGridDx : 285f, Cfg.Minimal ? 67f : 184f, 529, t); _countsShown = null;
+            _invLabel = SectionLabel(_frame, "INVENTORY", "", Cfg.Minimal ? 285f + MinGridDx : 285f, Cfg.Minimal ? 67f : 184f, 8f * Pitch - Gap, t); _countsShown = null;
             // Food / Tools / Meads: three columns of six under the equipment (design .belts)
             var beltLine = Kit.Img(_frame, "BeltLine", null, Theme.C(t.glassLine)); _beltLine = beltLine.rectTransform;
             Knots.Divider(beltLine, true, Theme.C(t.accent));   // design .kdiv.shield: the shield knot above Food / Tools / Meads
@@ -456,7 +458,7 @@ namespace Jatify.UI
             bool belts = SpecialRows.On && !Cfg.Minimal;   // AzuEPI: its cells carry their own names; Minimal: the rows are on the HUD
             foreach (var l in _beltLabels) if (l != null && l.gameObject.activeSelf != belts) l.gameObject.SetActive(belts);
             if (_beltLine.gameObject.activeSelf != belts) _beltLine.gameObject.SetActive(belts);
-            _trash?.MoveTo(914f - 160f + (Cfg.Minimal ? MinGridDx : 0f), Azu.Drives ? PanelBottom - 32f - 8f : TrashTop - 32f);   // AzuEPI: its quick slots fill the row under the grid, so the bottom right corner
+            _trash?.MoveTo(Cfg.Minimal ? 285f + MinGridDx + 8f * Pitch - Gap - 60f : 914f - 160f, Azu.Drives ? PanelBottom - 32f - 8f : TrashTop - 32f);   // AzuEPI: its quick slots fill the row under the grid, so the bottom right corner
             if (BeltRows)
             {
                 _beltLine.At(285, BeltTop - 32f - 15f, 529, 1);
@@ -473,7 +475,7 @@ namespace Jatify.UI
                 for (int i = 0; i < _beltLabels.Count; i++) if (_beltLabels[i] != null) _beltLabels[i].At(19 + i * 90, 494, 60, 14);
             }
         }
-        private const float Pitch = 67f;
+        private static float Pitch => Slot + Gap;
 
         private static RectTransform _frame;
         private static TextMeshProUGUI _invLabel; private static string _countsShown;
@@ -704,14 +706,16 @@ namespace Jatify.UI
             if (_charPanel != null)
             {
                 _charPanel.At(0f, 0f, CharW, CharH);
-                _eq?.PlaceLips(CharH - 3f - 67f);   // the tabs hang from its bottom edge, flush (equipment root: frame y 67)
+                _eq?.PlaceLips(CharH - 3f - 67f);
+                _eq?.PlacePouch(_frame, 285f + MinGridDx, TrashTop - 32f + 7f);   // the key pouch: the Bag window's bottom left, level with the trash   // the tabs hang from its bottom edge, flush (equipment root: frame y 67)
                 var p = Player.m_localPlayer; if (_charTitle != null && p != null && _charTitle.text.Length == 0) _charTitle.text = p.GetPlayerName();
             }
             if (_bagPanel != null) _bagPanel.At(BagX, 0f, BagW, TrashTop + 60f - 32f);   // the Bag window ends under the trash
         }
         // Minimal: the inventory window at 144, 88 instead of 160, 32 (everything in it moves along); split in two windows,
         // Character (0..266) and Bag (282..850), the grid 16 px further right for the Bag window's padding
-        private const float MinDx = -16f, MinDy = 56f, MinGridDx = 30f, CharW = 280f, BagX = 296f, BagW = 566f;   // 20 px around the equipment, 18 around the grid
+        private const float MinDx = -16f, MinDy = 56f, MinGridDx = 30f, CharW = 280f, BagX = 296f;
+        private static float BagW => 2f * 19f + 8f * Pitch - Gap;   // the grid and 19 px each side   // 20 px around the equipment, 18 around the grid
         private static RectTransform _charPanel, _bagPanel; private static TextMeshProUGUI _charTitle;
         private static float CharH => StatsTop - 32f + Equipment.ExtraRowsBelow(_azuExtras.Count) + 8f - 49f;   // 20 px under the hand slots (the figure starts where the tab row was)
 

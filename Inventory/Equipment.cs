@@ -84,6 +84,7 @@ namespace Jatify.UI
             hit.gameObject.AddComponent<Button>().onClick.AddListener(() => on());
             return (ul, tx, ic);
         }
+        internal void PlacePouch(Transform parent, float x, float y) => _pouch.Place(parent, x, y);
         private readonly List<Image> _lips = new List<Image>();
         // Minimal: the tabs hang under the window's bottom edge (WoW style); y in this panel's coordinates
         internal void PlaceLips(float y)
@@ -98,14 +99,14 @@ namespace Jatify.UI
         private sealed class KeyPouch
         {
             private readonly Image _icon, _hint; private readonly TextMeshProUGUI _count;
-            private readonly RectTransform _pop; private readonly TextMeshProUGUI _sub;
+            private readonly RectTransform _pop, _btn; private readonly TextMeshProUGUI _sub;
             private readonly EqSlot[] _cells = new EqSlot[12];
             private string _shown;
 
             internal KeyPouch(RectTransform doll, ThemeData t, GameObject tooltipPrefab)
             {
                 var (line, fill) = Kit.Box(doll, "Keys", Theme.C(t.raised), Theme.C(t.glassLine), 9);
-                var rt = line.rectTransform.At(ModSlots.RingsOn ? 126 : Azu.Drives ? 52 : Cfg.Minimal ? 124 : 192, 288, 46, 46); line.raycastTarget = true;   // AzuEPI: after the ammo, other mods' slots after it; no rings: after the hands and ammo
+                var rt = _btn = line.rectTransform.At(ModSlots.RingsOn ? 126 : Azu.Drives ? 52 : Cfg.Minimal ? 124 : 192, 288, 46, 46); line.raycastTarget = true;   // AzuEPI: after the ammo, other mods' slots after it; no rings: after the hands and ammo
                 _hint = Kit.IconImg(rt, "key", new Color(1f, 1f, 1f, 0.3f), 24f); _hint.rectTransform.At(11, 11, 24, 24);   // our swamp-key drawing (assets/svg/key.svg)
                 _icon = Kit.Img(rt, "Icon", null, Color.white, false); _icon.rectTransform.Fill(8f); _icon.preserveAspect = true; _icon.enabled = false;
                 _count = Kit.Text(rt, "Count", "", Fonts.Mono, 10.5f, Color.white); _count.alignment = TextAlignmentOptions.BottomRight; _count.rectTransform.Fill(5f);
@@ -140,6 +141,13 @@ namespace Jatify.UI
                 for (int i = 0; i < 12; i++) _cells[i] = new EqSlot(_pop, "Key", null, 12 + (i % 4) * 47, 36 + (i / 4) * 47, t, tooltipPrefab, 42f, i % 4, ModSlots.KeyRow + i / 4);
                 var note = Kit.Text(_pop, "Note", "Keys don't use backpack space.", Fonts.Medium, 11f, Theme.C(t.mute)); note.rectTransform.At(12, 178, 190, 16);
                 _pop.gameObject.SetActive(false);
+            }
+
+            // Minimal: the button (and its popup, opening above it) in another window, at x, y there
+            internal void Place(Transform parent, float x, float y)
+            {
+                if (_btn.parent != parent) { _btn.SetParent(parent, false); _pop.SetParent(parent, false); }
+                if (Mathf.Abs(_btn.anchoredPosition.x - x) > 0.5f || Mathf.Abs(_btn.anchoredPosition.y + y) > 0.5f) { _btn.At(x, y, 46, 46); _pop.At(x, y - 200f - 6f, 208, 200); }
             }
 
             internal void Tick(Player p)
@@ -189,7 +197,7 @@ namespace Jatify.UI
                 }
                 : Cfg.Minimal ? new[]
                 {   // Minimal: no hand slots (user); ammo and the key pouch centred under the figure
-                    new EqSlot(_doll, "Ammo", Ammo, 70, 288, t, tooltipPrefab, 46f),
+                    new EqSlot(_doll, "Ammo", Ammo, 97, 288, t, tooltipPrefab, 46f),   // alone: the key pouch is in the Bag window
                 }
                 : new[]
                 {   // no rings in this game (vanilla): the hands, then ammo and the key pouch, as before rings came
