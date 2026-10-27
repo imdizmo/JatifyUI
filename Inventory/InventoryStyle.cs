@@ -18,7 +18,7 @@ namespace Jatify.UI
         private static readonly AccessTools.FieldRef<InventoryGrid, int> GridW = AccessTools.FieldRefAccess<InventoryGrid, int>("m_width");
         private static readonly AccessTools.FieldRef<InventoryGui, InventoryGrid> ContainerGrid = AccessTools.FieldRefAccess<InventoryGui, InventoryGrid>("m_containerGrid");
         private static float _chestSpaceWas;
-        private static CanvasGroup _craftFade;
+        private static CanvasGroup _craftFade, _fade;   // _fade: the whole inventory fades in and out where it stands (not Valheim's slide)
         private static readonly AccessTools.FieldRef<GuiBar, Color> BarColor = AccessTools.FieldRefAccess<GuiBar, Color>("m_originalColor");
         private static ThemeData _t;
         private static InventoryGui _for;
@@ -130,6 +130,8 @@ namespace Jatify.UI
             if (cg != null) { _chestSpaceWas = cg.m_elementSpace; cg.m_elementSpace = Slot + Gap; GridW(cg) = 0; }
             ChestPanel.Build(g, t, _l);
             if (g.m_crafting != null && g.m_crafting.GetComponent<CanvasGroup>() == null) _craftFade = _l.Added(g.m_crafting.gameObject.AddComponent<CanvasGroup>());
+            var inv = g.m_inventoryRoot; if (inv != null) _fade = inv.GetComponent<CanvasGroup>() ?? _l.Added(inv.gameObject.AddComponent<CanvasGroup>());
+            if (_fade != null) { var f0 = _fade; float a0 = f0.alpha; _l.Do(() => { }, () => { if (f0 != null) f0.alpha = a0; }); }
         }
 
         // Vanilla's character panel: the name and the Texts / Skills / Trophies / Achievements buttons and
@@ -671,30 +673,44 @@ namespace Jatify.UI
         // padding + 300 equipment column, top 32 + 56 header; crafting at (1044, 204).
         private static readonly Vector3[] _c = new Vector3[4];
         internal static bool HideCrafting;   // dev (user: "hide the whole crafting panel for a moment"); off by default
-        // Minimal (user): Tab opens the Bag and Crafting; the Character key (K) opens Character with the Bag, or toggles
-        // Character while the inventory is open
-        private static bool _charShown, _craftShown = true, _wasOpen, _viaKey;
+        // Minimal (user): two independent sets. Tab shows / hides the Bag with Crafting, the Character key (K) the Character
+        // window; neither touches the other, and the inventory closes when both are hidden (Esc, Use: everything, as before)
+        private static bool _charShown, _bagShown = true, _wasOpen, _viaKey;
+        internal static bool TabDown;   // Valheim clears the Tab press before it calls Hide: kept from the start of its Update
+        private static readonly List<CanvasGroup> _bagGroups = new List<CanvasGroup>();
+        private static bool _bagApplied = true;
+
+        // Hide from Tab with the Character window up: only the Bag set goes (or comes back, if it was hidden)
+        internal static bool KeepOpen()
+        {
+            if (!Cfg.Minimal || !TabDown || !_charShown || _for == null || _for.IsContainerOpen()) return false;
+            _bagShown = !_bagShown; return true;
+        }
         private static float BagSlide => Cfg.Minimal && !_charShown ? BagX : 0f;   // Character hidden: the Bag takes its place (user)
         internal static void ToggleCharacter()
         {
             var g = InventoryGui.instance; if (g == null) return;
-            if (!InventoryGui.IsVisible()) { _viaKey = true; g.Show(null); } else _charShown = !_charShown;
+            if (!InventoryGui.IsVisible()) { _viaKey = true; g.Show(null); return; }
+            _charShown = !_charShown;
+            if (!_charShown && !_bagShown) g.Hide();
         }
 
         internal static void Layout()
         {
             bool open = InventoryGui.IsVisible();
-            if (open && !_wasOpen) { _charShown = _viaKey; _craftShown = !_viaKey; _viaKey = false; }
+            if (open && !_wasOpen) { _charShown = _viaKey; _bagShown = !_viaKey || _for != null && _for.IsContainerOpen(); _viaKey = false; if (_fade != null) _fade.alpha = 0f; }
             _wasOpen = open;
-            if (_for == null || !open || Root.Canvas == null) return;
-            if (Cfg.Minimal) ShowCharacter(_charShown);
+            // closing: the windows stay where they are (Valheim's animation slid the inventory up and Crafting right) and fade
+            if (_fade != null) _fade.alpha = Mathf.MoveTowards(_fade.alpha, open ? 1f : 0f, Time.unscaledDeltaTime / 0.12f);
+            if (_for == null || !open && (_fade == null || _fade.alpha <= 0f) || Root.Canvas == null) return;
+            if (Cfg.Minimal) { ShowCharacter(_charShown); ShowBag(_bagShown); }
             PlaceGrid();
             PlaceFrame();
             bool chest = _for.m_container != null && _for.m_container.gameObject.activeInHierarchy;
             if (Cfg.Minimal) Place(_for.m_crafting, 1050f, 102f);   // Minimal: its panel at 1036, 88, level with the inventory (the tabs are at the top of the screen)
             else Place(_for.m_crafting, 1044f, 204f);
             ChestPanel.Layout();
-            if (_craftFade != null) { bool off = chest || HideCrafting || Cfg.Minimal && !_craftShown; _craftFade.alpha = off ? 0f : 1f; _craftFade.blocksRaycasts = !off; _craftFade.interactable = !off; }
+            if (_craftFade != null) { bool off = chest || HideCrafting || Cfg.Minimal && !_bagShown; _craftFade.alpha = off ? 0f : 1f; _craftFade.blocksRaycasts = !off; _craftFade.interactable = !off; }
             if (Cfg.Minimal) PlaceBy(_for.m_info, _for.m_info.Find("jatify-panel") as RectTransform, (1920f - 670f) / 2f, 8f);   // the tab row, panel-less, top centre where the compass sits (hidden while the inventory is open)
             else Place(_for.m_info, 1080f, 39f); // inside the design's 670 x 140 character panel at (1030, 32); vanilla's name sits above its box
         }
@@ -740,6 +756,21 @@ namespace Jatify.UI
         private const float MinDx = -16f, MinDy = 56f, MinGridDx = 30f, CharW = 280f, BagX = 296f;
         private static float BagW => 2f * 19f + 8f * Pitch - Gap;   // the grid and 19 px each side   // 20 px around the equipment, 18 around the grid
         private static RectTransform _charPanel, _bagPanel; private static TextMeshProUGUI _charTitle; private static GameObject _charLine;
+        // the Bag set: everything in the player panel and our frame that isn't the Character window, faded out and click-through
+        private static void ShowBag(bool on)
+        {
+            if (on == _bagApplied || _frame == null) return;
+            _bagApplied = on;
+            var skip = new HashSet<Transform> { _frame, _charPanel, _charTitle?.transform, _charLine?.transform, _eq?.Root };
+            foreach (var parent in new[] { _frame.parent, _frame })
+                foreach (Transform c in parent)
+                {
+                    if (skip.Contains(c)) continue;
+                    var cg = c.GetComponent<CanvasGroup>(); if (cg == null) { cg = c.gameObject.AddComponent<CanvasGroup>(); _bagGroups.Add(cg); }
+                    cg.alpha = on ? 1f : 0f; cg.blocksRaycasts = cg.interactable = on;
+                }
+        }
+
         private static void ShowCharacter(bool on)
         {
             foreach (var go in new[] { _charPanel?.gameObject, _charTitle?.gameObject, _charLine, _eq?.Root?.gameObject })
@@ -784,7 +815,8 @@ namespace Jatify.UI
             ChestPanel.Restore();
             _eq?.Destroy(); _eq = null; _tabs.Clear(); _tabOn = null; _badge = null; _badgeShown = -1;
             _trash?.Destroy(); _trash = null; _stats?.Destroy(); _stats = null;
-            _off.Clear(); _ours.Clear(); _frame = null; _charPanel = _bagPanel = null; _charTitle = null; _charLine = null; _beltLine = null; _beltLabels.Clear(); _for = null; _armor = _weight = null; _weightFill = null;
+            _off.Clear(); _ours.Clear(); _frame = null; _charPanel = _bagPanel = null; _charTitle = null; _charLine = null;
+            foreach (var cg in _bagGroups) if (cg != null) Object.Destroy(cg); _bagGroups.Clear(); _bagApplied = true; _beltLine = null; _beltLabels.Clear(); _for = null; _armor = _weight = null; _weightFill = null;
         }
     }
 
@@ -812,4 +844,10 @@ namespace Jatify.UI
             }
         }
     }
+
+    [HarmonyPatch(typeof(InventoryGui), "Update")]
+    internal static class InventoryTabKey { private static void Prefix() => InventoryStyle.TabDown = ZInput.GetButtonDown("Inventory"); }
+
+    [HarmonyPatch(typeof(InventoryGui), nameof(InventoryGui.Hide))]
+    internal static class InventoryKeepCharacter { private static bool Prefix() => !InventoryStyle.KeepOpen(); }
 }
