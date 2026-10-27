@@ -214,7 +214,7 @@ namespace Jatify.UI
             if (Cfg.Minimal)
             {   // Minimal: the name is the window's title; the figure and the skills list start where the tab row was
                 _name.gameObject.SetActive(false);
-                _doll.At(0, 0, 240, 371); _root.Find("Skills")?.GetComponent<RectTransform>()?.At(0, 0, 240, 344);
+                _doll.At(0, 0, 240, 371); _root.Find("Skills")?.GetComponent<RectTransform>()?.At(0, 34, 240, 330); _root.Find("SkillSort")?.GetComponent<RectTransform>()?.At(150, 0, 90, 26);   // the sort chip on its own row above the list (it covered the second skill)
             }
             // armour and block live in the stats card now (user)
         }
