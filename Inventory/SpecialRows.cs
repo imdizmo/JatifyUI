@@ -19,6 +19,23 @@ namespace Jatify.UI
         internal static int Start => On ? ExtraRows.Base + ExtraRows.Extra.Value : Azu.NormalRows;   // first reserved row (AzuEPI: its first equipment row; the bag is above either way)
         internal static bool Is(Inventory inv, int y) => On && IsPlayer(inv) && y >= Start && y < Start + Rows;
         internal static bool IsPlayer(Inventory inv) => inv != null && Player.m_localPlayer != null && inv == Player.m_localPlayer.GetInventory();
+        // how many cells of each row (Food, Tools, Meads) the look shows; the rest stay empty (EvictClosed)
+        private static readonly int[] MinimalShown = { 3, 4, 3 };
+        internal static int Shown(int row) => Cfg.Minimal ? MinimalShown[row] : Width;
+        internal static bool Open(int row, int x) => row >= 0 && row < Count && x >= 0 && x < Shown(row);
+
+        // anything in a cell the look hides goes out through Stow (bag, hold, feet); before Rescue, every half second
+        internal static void EvictClosed(Player p)
+        {
+            var inv = p.GetInventory(); int n = 0;
+            foreach (var it in inv.GetAllItems().ToArray())
+            {
+                int row = it.m_gridPos.y - Start;
+                if (row < 0 || row >= Count || Open(row, it.m_gridPos.x)) continue;
+                Stow.Put(p, inv, it); n++;
+            }
+            if (n > 0) Log.Info($"slots: {n} item(s) moved out of slots this look hides");
+        }
 
         // tools as players mean it, also other mods' (by type and skill, not by name): hammer / hoe / cultivator, pickaxes,
         // axes, the fishing rod, torches. They land in a free Tools slot when picked up or crafted.
@@ -49,12 +66,8 @@ namespace Jatify.UI
         internal static void BindKeys(BepInEx.Configuration.ConfigFile c)
         {
             Keys = new BepInEx.Configuration.ConfigEntry<BepInEx.Configuration.KeyboardShortcut>[Count, Width];
-            KeyCode[] row = { KeyCode.Z, KeyCode.X, KeyCode.C, KeyCode.V, KeyCode.B, KeyCode.N };
+            KeyCode[] row = KeyRow;
             string[] rows = { "Food", "Tool", "Mead" };
-            BepInEx.Configuration.KeyboardShortcut Def(int r, int i) =>
-                r == 0 && i < 3 ? new BepInEx.Configuration.KeyboardShortcut(row[i]) :
-                r == 2 && i < 3 ? new BepInEx.Configuration.KeyboardShortcut(row[i], KeyCode.LeftShift) :
-                r == 1 && i < row.Length ? new BepInEx.Configuration.KeyboardShortcut(row[i], KeyCode.LeftAlt) : new BepInEx.Configuration.KeyboardShortcut(KeyCode.None);
             for (int r = 0; r < Count; r++)
                 for (int i = 0; i < Width; i++)
                     Keys[r, i] = c.Bind("Keys", $"{rows[r]}Slot{i + 1}", Def(r, i), $"Uses the item in {rows[r].ToLowerInvariant()} slot {i + 1}.");
@@ -72,12 +85,32 @@ namespace Jatify.UI
             if (vbn) for (int i = 0; i < 3; i++) Keys[2, i].Value = Def(2, i);
         }
 
+        private static readonly KeyCode[] KeyRow = { KeyCode.Z, KeyCode.X, KeyCode.C, KeyCode.V, KeyCode.B, KeyCode.N };
+        // Classic: food Z / X / C, tools Alt + Z X C V B N, meads Shift + Z / X / C
+        private static BepInEx.Configuration.KeyboardShortcut Def(int r, int i) =>
+            r == 0 && i < 3 ? new BepInEx.Configuration.KeyboardShortcut(KeyRow[i]) :
+            r == 2 && i < 3 ? new BepInEx.Configuration.KeyboardShortcut(KeyRow[i], KeyCode.LeftShift) :
+            r == 1 && i < KeyRow.Length ? new BepInEx.Configuration.KeyboardShortcut(KeyRow[i], KeyCode.LeftAlt) : new BepInEx.Configuration.KeyboardShortcut(KeyCode.None);
+        // Minimal: meads Z / X / C (beside the hotbar), food Shift + Z / X / C, tools Alt + Z X C V (shown while Alt is held)
+        private static BepInEx.Configuration.KeyboardShortcut MinDef(int r, int i) =>
+            i >= MinimalShown[r] ? new BepInEx.Configuration.KeyboardShortcut(KeyCode.None) :
+            r == 2 ? new BepInEx.Configuration.KeyboardShortcut(KeyRow[i]) :
+            r == 0 ? new BepInEx.Configuration.KeyboardShortcut(KeyRow[i], KeyCode.LeftShift) : new BepInEx.Configuration.KeyboardShortcut(KeyRow[i], KeyCode.LeftAlt);
+
+        // the slot keys for a look; only when the look changes (settings page, update wizard), never on load, so a player's
+        // own bindings survive restarts
+        internal static void ApplyLookKeys(Cfg.LookKind look)
+        {
+            if (Keys == null) return;
+            for (int r = 0; r < Count; r++) for (int i = 0; i < Width; i++) Keys[r, i].Value = look == Cfg.LookKind.Minimal ? MinDef(r, i) : Def(r, i);
+        }
+
         internal static void TickKeys()
         {
             var p = Player.m_localPlayer;
             if (!On || Keys == null || p == null || InventoryGui.IsVisible() || Menu.IsVisible() || Chat.instance != null && Chat.instance.HasFocus() || Console.IsVisible() || TextInput.IsVisible() || Minimap.IsOpen()) return;
             for (int r = 0; r < Count; r++)
-                for (int i = 0; i < Width; i++)
+                for (int i = 0; i < Shown(r); i++)
                 {
                     var k = Keys[r, i].Value; if (!Pressed(k)) continue;
                     var it = p.GetInventory().GetItemAt(i, Start + r);
@@ -230,6 +263,7 @@ namespace Jatify.UI
             var p = Player.m_localPlayer; if (p == null || Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + 0.5f;
             Park(p);
+            if (Ready(p)) SpecialRows.EvictClosed(p);
             if (Ready(p) && ExtraRows.Rescue(p.GetInventory()) > 0) Changed(p.GetInventory());   // items a reserved row does not take go to the bag as soon as there is room
         }
     }
@@ -262,7 +296,7 @@ namespace Jatify.UI
             if (Adding != null && SpecialRows.IsPlayer(__instance) && SpecialRows.On && SpecialRows.IsTool(Adding))
             {   // a tool picked up or crafted: a free Tools slot first
                 int ty = SpecialRows.Start + 1;
-                for (int x = 0; x < SpecialRows.Width; x++) if (__instance.GetItemAt(x, ty) == null && !InvActions.Locked(x, ty)) { __result = new Vector2i(x, ty); return; }
+                for (int x = 0; x < SpecialRows.Shown(1); x++) if (__instance.GetItemAt(x, ty) == null && !InvActions.Locked(x, ty)) { __result = new Vector2i(x, ty); return; }
             }
             if (Pickup != null && Pickup.Value == Order.UnderHotbar && me != null && __instance == me.GetInventory())
             {
@@ -344,7 +378,7 @@ namespace Jatify.UI
             __result = false; return false;
         }
 
-        private static bool Fits(Inventory inv, int x, int y, ItemDrop.ItemData it) => !SpecialRows.Is(inv, y) || (x < SpecialRows.Width && SpecialRows.Accepts(y - SpecialRows.Start, it));
+        private static bool Fits(Inventory inv, int x, int y, ItemDrop.ItemData it) => !SpecialRows.Is(inv, y) || (SpecialRows.Open(y - SpecialRows.Start, x) && SpecialRows.Accepts(y - SpecialRows.Start, it));
     }
 
     [HarmonyPatch(typeof(Inventory), nameof(Inventory.MoveItemToThis), typeof(Inventory), typeof(ItemDrop.ItemData), typeof(int), typeof(int), typeof(int))]
@@ -353,7 +387,7 @@ namespace Jatify.UI
         private static bool Prefix(Inventory __instance, ItemDrop.ItemData item, int x, int y, ref bool __result)
         {
             if (!SpecialRows.Is(__instance, y)) return true;
-            if (x < SpecialRows.Width && SpecialRows.Accepts(y - SpecialRows.Start, item)) return true;
+            if (SpecialRows.Open(y - SpecialRows.Start, x) && SpecialRows.Accepts(y - SpecialRows.Start, item)) return true;
             __result = false; return false;                                  // not this row's kind: nothing moves
         }
     }

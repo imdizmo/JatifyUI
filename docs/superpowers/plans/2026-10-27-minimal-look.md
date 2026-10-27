@@ -76,7 +76,7 @@
 
 **Interfaces:**
 - Consumes: `Cfg.Minimal`, `Stow.Put`.
-- Produces: `internal static int SpecialRows.Shown(int row)`: Classic `6, 6, 6`; Minimal `3, 4, 3` (Food, Tools, Meads). `internal static bool SpecialRows.Open(int row, int x) => x < Shown(row)`. `internal static void SpecialRows.ApplyLookKeys()`: on Minimal sets `MeadSlot1..3 = Z, X, C`, `FoodSlot1..3 = Shift + Z, X, C`, `ToolSlot1..4 = Alt + Z, X, C, V`, the rest `None`; on Classic restores `Def(r, i)` for every slot.
+- Produces: `internal static int SpecialRows.Shown(int row)`: Classic `6, 6, 6`; Minimal `3, 4, 3` (Food, Tools, Meads). `internal static bool SpecialRows.Open(int row, int x) => x < Shown(row)`. `internal static void SpecialRows.ApplyLookKeys(Cfg.LookKind look)`: on Minimal sets `MeadSlot1..3 = Z, X, C`, `FoodSlot1..3 = Shift + Z, X, C`, `ToolSlot1..4 = Alt + Z, X, C, V`, the rest `None`; on Classic restores `Def(r, i)` for every slot.
 - Behaviour:
   - `Accepts` returns false for a closed cell.
   - Tool auto-routing and the find-empty-slot patch skip closed cells.
@@ -166,7 +166,7 @@
 - Modify: `Core/Plugin.cs` (show it on the title screen once `FejdStartup` is up, when `Cfg.Updated && !Cfg.WizardDone.Value && !Plugin.Headless`)
 
 **Interfaces:**
-- Consumes: `Cfg.Look`, `Cfg.WizardDone`, `SpecialRows.ApplyLookKeys()`, `Kit` and `Theme` for the look.
+- Consumes: `Cfg.Look`, `Cfg.WizardDone` (changing `Cfg.Look` runs `SpecialRows.ApplyLookKeys` through its SettingChanged), `Kit` and `Theme` for the look.
 - Produces: `internal static class UpdateWizard { internal static bool Visible; internal static void Show(); internal static void Choose(Path p); internal enum Path { Keep, Minimal, Own } }`.
 - Copy, exact:
   - Title: "Jatify UI has a new look"

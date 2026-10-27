@@ -122,7 +122,7 @@ namespace Jatify.UI
                 for (int y = 0; y < SpecialRows.Start && cell.x < 0; y++)
                     for (int x = 0; x < w && cell.x < 0; x++) if (inv.GetItemAt(x, y) == null && !InvActions.Locked(x, y)) cell = new Vector2i(x, y);
                 for (int b = 0; b < SpecialRows.Count && cell.x < 0; b++)
-                    for (int x = 0; x < SpecialRows.Width && cell.x < 0; x++) if (inv.GetItemAt(x, SpecialRows.Start + b) == null && SpecialRows.Accepts(b, it)) cell = new Vector2i(x, SpecialRows.Start + b);
+                    for (int x = 0; x < SpecialRows.Shown(b) && cell.x < 0; x++) if (inv.GetItemAt(x, SpecialRows.Start + b) == null && SpecialRows.Accepts(b, it)) cell = new Vector2i(x, SpecialRows.Start + b);
                 if (cell.x < 0) { if (!inGrid) Log.Warn($"extra rows: no room for {it.m_shared.m_name} outside the grid; it stays in the inventory list"); continue; }   // misplaced but visible: waits for room
                 it.m_gridPos = cell; n++;
             }
