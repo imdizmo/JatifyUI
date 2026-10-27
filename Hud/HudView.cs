@@ -23,7 +23,7 @@ namespace Jatify.UI
         private readonly Slot[] _tools = new Slot[8], _food = new Slot[6], _meads = new Slot[6];   // tools: 6, or AzuEPI's quick slots (up to 8)
         private readonly RectTransform _power;
         private readonly Image _powerIcon, _powerCd;
-        private readonly EpicAbilities _abilities;
+        private EpicAbilities _abilities;
         private readonly RectTransform _buffs;
         private readonly List<Buff> _buffPool = new List<Buff>();
         private readonly List<StatusEffect> _effects = new List<StatusEffect>();
@@ -106,6 +106,7 @@ namespace Jatify.UI
             {
                 _min = new MinimalDock(_root, t); _dock.gameObject.SetActive(false); _side.gameObject.SetActive(false);
                 _buffs.anchoredPosition = new Vector2(-216f, -27f);   // right 222, top 28: the icons end left of the 168 px minimap
+                if (Epic.On) { _abilities?.Restore(); _abilities = new EpicAbilities(_min.Abilities, t, true); }   // after the power, not in the hidden dock
             }
             _chestKeys = KeyBar(_root, t, ("LMB", "Move stack"), ("Shift+LMB", "Split stack"), ("Alt+LMB", "Lock slot"), ("Ctrl Q", "Put similar"), ("Ctrl E", "Take everything"), ("Esc", "Close"));   // design: chest open
         }

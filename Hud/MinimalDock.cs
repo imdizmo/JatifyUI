@@ -19,6 +19,7 @@ namespace Jatify.UI
         internal readonly RectTransform Root;
         private readonly ThemeData _t;
         private readonly RectTransform _vitals, _hotbar, _tools, _food, _meads, _power;
+        internal readonly RectTransform Abilities;   // EpicLoot's ability circles, after the power (EpicAbilities builds into it)
         private readonly Image _hp, _st, _ei, _powerIcon, _powerCd;
         private readonly TextMeshProUGUI _hpNum;
         private readonly Pip[] _pips = new Pip[3];
@@ -58,6 +59,7 @@ namespace Jatify.UI
             _powerCd = Kit.Img(_power, "Cooldown", Kit.Circle(), new Color(0f, 0f, 0f, 0.6f), false); _powerCd.rectTransform.At(19f, 0f, 34f, 34f);
             _powerCd.type = Image.Type.Filled; _powerCd.fillMethod = Image.FillMethod.Radial360; _powerCd.fillOrigin = (int)Image.Origin360.Top; _powerCd.fillClockwise = false;
             var pk = Kit.Text(_power, "Key", "F", Fonts.Mono, 10f, new Color(1f, 1f, 1f, 0.72f)); pk.alignment = TextAlignmentOptions.Center; pk.rectTransform.At(19f, 38f, 34f, 12f);
+            Abilities = Kit.Node(Root, "Abilities");
         }
 
         // a slim bar: a dark track and its fill, no label
@@ -113,6 +115,7 @@ namespace Jatify.UI
                 _meads.At(x, MiniY, meads * MiniW + Mathf.Max(0, meads - 1) * MiniGap, 50f);
                 for (int i = 0; i < _meadSlots.Length; i++) { _meadSlots[i].Rt.gameObject.SetActive(i < meads); _meadSlots[i].Rt.At(i * (MiniW + MiniGap), 0f, MiniW, 50f); }
                 _power.At(x + meads * (MiniW + MiniGap) + 6f, MiniY, 60f, 50f);
+                Abilities.At(x + meads * (MiniW + MiniGap) + 6f + 66f, MiniY, 3 * 46f, 50f);
             }
 
             bool alt = AltHeld || ZInput.GetKey(KeyCode.LeftAlt, false) || ZInput.GetKey(KeyCode.RightAlt, false);
