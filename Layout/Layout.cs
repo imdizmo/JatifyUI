@@ -68,12 +68,28 @@ namespace Jatify.UI
 
         // the state changed (Layout mode, undo, a reset): put the piece where it now belongs
         internal static void Reapply(string id) { if (_byId.TryGetValue(id, out var p) && p.Rt != null && Root.Canvas != null) Place(p, false); }
-        internal static void ReapplyAll() { foreach (var p in _list) Reapply(p.Id); }
+        // front / back: pieces sharing a parent keep their saved order (higher draws over lower)
+        internal static void ReapplyAll()
+        {
+            _list.Sort((a, b) => (LayoutStore.Get(a.Id)?.order ?? 0).CompareTo(LayoutStore.Get(b.Id)?.order ?? 0));
+            foreach (var p in _list) { Reapply(p.Id); var s = LayoutStore.Get(p.Id); var n = Node(p); if (s != null && n != null && s.order != 0) { if (s.order > 0) n.SetAsLastSibling(); else n.SetAsFirstSibling(); } }
+        }
+
+        // what Layout moves for a piece: its holder, the window, or the piece itself
+        internal static RectTransform Node(LayoutPiece p) => p.Holder != null ? p.Holder : p.Mover != null ? p.Mover : p.Rt;
+        internal static IEnumerable<LayoutPiece> Siblings(LayoutPiece p)
+        {
+            var n = Node(p); if (n == null) yield break;
+            foreach (var o in _list) { if (o == p) continue; var on = Node(o); if (on != null && on.parent == n.parent) yield return o; }
+        }
 
         internal static void SampleFor(string id, Action<bool> sample) { if (_byId.TryGetValue(id, out var p)) p.Sample = sample; }
 
         // for owners that fade their piece themselves (ownFade): multiply this in
-        internal static float Alpha(string id) { var s = LayoutStore.Get(id); return s == null ? 1f : s.off ? 0f : s.alpha; }
+        internal static float Alpha(string id) { var s = LayoutStore.Get(id); return Ghost(s == null ? 1f : s.off ? 0f : s.alpha); }
+
+        // Layout mode: every piece shows at least faintly, hidden or not, so it can always be found
+        private static float Ghost(float a) => LayoutMode.On ? Mathf.Max(a, 0.35f) : a;
 
         private static RectTransform Wrap(RectTransform rt)
         {
@@ -132,9 +148,9 @@ namespace Jatify.UI
                 p.Group = on.GetComponent<CanvasGroup>();
                 if (p.Group == null) { p.Group = on.gameObject.AddComponent<CanvasGroup>(); if (p.Holder == null) _added.Add(p.Group); }
             }
-            float a = s == null ? 1f : s.off ? 0f : s.alpha;
+            float a = Ghost(s == null ? 1f : s.off ? 0f : s.alpha);
             if (!Mathf.Approximately(p.Group.alpha, a)) p.Group.alpha = a;
-            bool hit = s == null || !s.off; if (p.Group.blocksRaycasts != hit) p.Group.blocksRaycasts = hit;
+            bool hit = s == null || !s.off || LayoutMode.On; if (p.Group.blocksRaycasts != hit) p.Group.blocksRaycasts = hit;
         }
 
         // unload: the CanvasGroups we put on Valheim's objects go (our holders go with Jatify's canvas)

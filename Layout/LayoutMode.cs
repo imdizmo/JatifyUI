@@ -56,15 +56,16 @@ namespace Jatify.UI
             var cv = _overlay.gameObject.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = 30600;   // over the banners and the build menu (30500)
             _overlay.gameObject.AddComponent<GraphicRaycaster>();
             foreach (var p in Layout.Pieces) p.Sample?.Invoke(true);
+            Layout.ReapplyAll();   // hidden and faint pieces show as ghosts
             Log.Info("layout mode: on");
         }
 
         internal static void Exit()
         {
             if (!On) return;
-            On = false; Selected = null; ExitFrame = Time.frameCount;
+            On = false; Selected = null; ExitFrame = Time.frameCount; PieceCard.Current?.Close();
             foreach (var p in Layout.Pieces) p.Sample?.Invoke(false);
-            LayoutStore.Save();
+            LayoutStore.Save(); Layout.ReapplyAll();   // ghosts back to their real opacity
             if (_overlay != null) Object.Destroy(_overlay.gameObject);
             _overlay = null; _movers.Clear();
             Log.Info("layout mode: off");
@@ -72,10 +73,40 @@ namespace Jatify.UI
 
         internal static void Esc() => Exit();
 
+        // pick a piece (its card opens next frame, or now)
+        internal static void Select(string id)
+        {
+            Selected = id; PieceCard.Current?.Close();
+            var p = Find(id); if (On && p != null && _overlay != null) new PieceCard(_overlay, p, Plugin.Instance.ThemeData);
+        }
+
+        private static float _lastStep = -10f;
+        // one undo step per burst of changes (slider drags, nudges): a new step after half a second of quiet
+        internal static void Step() { if (Time.unscaledTime - _lastStep > 0.5f) LayoutStore.Push(); _lastStep = Time.unscaledTime; }
+
+        internal static void Nudge(Vector2 by)
+        {
+            var p = Find(Selected); if (p == null) return;
+            Step();
+            var r = Layout.Design(p.Rt); var old = LayoutStore.Get(p.Id);
+            var s = Anchors.From(p.Id, new Rect(r.position + by, r.size), Layout.Canvas);
+            if (old != null) { s.scale = old.scale; s.alpha = old.alpha; s.order = old.order; s.off = old.off; }
+            LayoutStore.Set(s); Layout.Reapply(p.Id);
+        }
+
         internal static void Tick()
         {
             if (!On) return;
             if (Input.GetKeyDown(KeyCode.Escape)) { Esc(); return; }
+            var card = PieceCard.Current;
+            if (Selected != null && (card == null || !card.IsFor(Selected))) { card?.Close(); var sp = Find(Selected); if (sp != null) new PieceCard(_overlay, sp, Plugin.Instance.ThemeData); }
+            card = PieceCard.Current; card?.Tick();
+            if (Selected != null && !(card != null && card.Typing))
+            {   // arrow keys: 1 px, Shift 10 px, no snapping
+                float k = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? 10f : 1f;
+                if (Input.GetKeyDown(KeyCode.LeftArrow)) Nudge(new Vector2(-k, 0f)); if (Input.GetKeyDown(KeyCode.RightArrow)) Nudge(new Vector2(k, 0f));
+                if (Input.GetKeyDown(KeyCode.UpArrow)) Nudge(new Vector2(0f, -k)); if (Input.GetKeyDown(KeyCode.DownArrow)) Nudge(new Vector2(0f, k));
+            }
             var t = Plugin.Instance.ThemeData;
             foreach (var p in Layout.Pieces)
             {
@@ -135,7 +166,7 @@ namespace Jatify.UI
             public void OnBeginDrag(PointerEventData e) => Begin(Id, ToDesign(e.position));
             public void OnDrag(PointerEventData e) => DragTo(Id, ToDesign(e.position));
             public void OnEndDrag(PointerEventData e) => End(Id);
-            public void OnPointerClick(PointerEventData e) { if (!e.dragging) Selected = Id; }
+            public void OnPointerClick(PointerEventData e) { if (!e.dragging) Select(Id); }
             public void OnPointerEnter(PointerEventData e) { if (Label != null) Label.gameObject.SetActive(true); }
             public void OnPointerExit(PointerEventData e) { if (Label != null) Label.gameObject.SetActive(false); }
         }
