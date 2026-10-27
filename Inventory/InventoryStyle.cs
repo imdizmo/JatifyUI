@@ -662,6 +662,7 @@ namespace Jatify.UI
         // Design coordinates (1080p, top-left): inventory grid area at (474, 88) = panel left 160 + 14
         // padding + 300 equipment column, top 32 + 56 header; crafting at (1044, 204).
         private static readonly Vector3[] _c = new Vector3[4];
+        internal static bool HideCrafting;   // dev (user: "hide the whole crafting panel for a moment"); off by default
         internal static void Layout()
         {
             if (_for == null || !InventoryGui.IsVisible() || Root.Canvas == null) return;
@@ -671,7 +672,7 @@ namespace Jatify.UI
             if (Cfg.Minimal) Place(_for.m_crafting, 1050f, 102f);   // Minimal: its panel at 1036, 88, level with the inventory (the tabs are at the top of the screen)
             else Place(_for.m_crafting, 1044f, 204f);
             ChestPanel.Layout();
-            if (_craftFade != null) { _craftFade.alpha = chest ? 0f : 1f; _craftFade.blocksRaycasts = !chest; _craftFade.interactable = !chest; }
+            if (_craftFade != null) { bool off = chest || HideCrafting; _craftFade.alpha = off ? 0f : 1f; _craftFade.blocksRaycasts = !off; _craftFade.interactable = !off; }
             if (Cfg.Minimal) PlaceBy(_for.m_info, _for.m_info.Find("jatify-panel") as RectTransform, (1920f - 670f) / 2f, 8f);   // the tab row, panel-less, top centre where the compass sits (hidden while the inventory is open)
             else Place(_for.m_info, 1080f, 39f); // inside the design's 670 x 140 character panel at (1030, 32); vanilla's name sits above its box
         }
