@@ -674,6 +674,7 @@ namespace Jatify.UI
         // Minimal (user): Tab opens the Bag and Crafting; the Character key (K) opens Character with the Bag, or toggles
         // Character while the inventory is open
         private static bool _charShown, _craftShown = true, _wasOpen, _viaKey;
+        private static float BagSlide => Cfg.Minimal && !_charShown ? BagX : 0f;   // Character hidden: the Bag takes its place (user)
         internal static void ToggleCharacter()
         {
             var g = InventoryGui.instance; if (g == null) return;
@@ -706,7 +707,7 @@ namespace Jatify.UI
                 var el = c.GetComponent<InventoryElement>();
                 if (el == null || el.Position.x != 0 || el.Position.y != 0) continue;
                 var canvas = (RectTransform)Root.Canvas.transform;
-                float gx = Cfg.Minimal ? 445f + MinDx + MinGridDx : 445f, gy = Cfg.Minimal ? 123f + MinDy : 123f;
+                float gx = Cfg.Minimal ? 445f + MinDx + MinGridDx - BagSlide : 445f, gy = Cfg.Minimal ? 123f + MinDy : 123f;
                 var target = canvas.TransformPoint(new Vector3(gx - canvas.rect.width / 2f, canvas.rect.height / 2f - gy, 0f));
                 ((RectTransform)c).GetWorldCorners(_c);
                 _for.m_player.position += target - _c[1];
@@ -723,7 +724,7 @@ namespace Jatify.UI
             _frame.sizeDelta = new Vector2(850f, FrameH);
             float k = canvas.lossyScale.x / _frame.parent.lossyScale.x;
             if (Mathf.Abs(_frame.localScale.x - k) > 0.0001f) _frame.localScale = new Vector3(k, k, 1f);
-            float fx = Cfg.Minimal ? 160f + MinDx : 160f, fy = Cfg.Minimal ? 32f + MinDy : 32f;
+            float fx = Cfg.Minimal ? 160f + MinDx - BagSlide : 160f, fy = Cfg.Minimal ? 32f + MinDy : 32f;
             _frame.position = canvas.TransformPoint(new Vector3(fx - canvas.rect.width / 2f, canvas.rect.height / 2f - fy, 0f));
             if (_charPanel != null)
             {
