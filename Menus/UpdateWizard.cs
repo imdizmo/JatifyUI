@@ -24,6 +24,7 @@ namespace Jatify.UI
             if (p == _for) return;
             _for = p; _pending = false; Close();
             if (p == null) return;
+            LayoutStore.Load(p);   // the character's own layout (Layout mode)
             if (p.m_customData.TryGetValue(Key, out var v) && System.Enum.TryParse(v, out Cfg.LookKind k)) { if (Cfg.Look.Value != k) Cfg.Look.Value = k; return; }
             _pending = true;
             var start = Cfg.Updated ? Cfg.LookKind.Classic : Cfg.LookKind.Minimal;
