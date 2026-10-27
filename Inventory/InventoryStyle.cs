@@ -72,10 +72,10 @@ namespace Jatify.UI
                 RectTransform Win(string n) { var (wl, wf) = Kit.Box(_frame, n, Theme.C(t.glass), Theme.C(t.line2), 14); wl.raycastTarget = true; Knots.Corners(wl, wf, 14, Theme.C(t.accent)); wl.rectTransform.SetAsFirstSibling(); return wl.rectTransform; }
                 _bagPanel = Win("jatify-bag"); _charPanel = Win("jatify-character-window");
                 var ct = _charTitle = Kit.Text(_frame, "CharTitle", "", Fonts.Norse, 22f, Theme.C(t.text)); ct.alignment = TextAlignmentOptions.Center; ct.rectTransform.At(70, 0, CharW - 140, 52); ct.overflowMode = TextOverflowModes.Ellipsis;   // the player's name, centred (user), clear of the PvP switch (PlaceFrame)
-                Kit.Img(_frame, "CharHeadLine", null, Theme.C(t.glassLine)).rectTransform.At(0, 52, CharW, 1);
+                Kit.Img(_frame, "CharHeadLine", null, Theme.C(t.glassLine)).rectTransform.At(3, 52, CharW - 6, 1);   // inside the border (2 px sprite margin + the 1 px line)
             }
             var head = Kit.Node(_frame, "jatify-header").At(min ? BagX : 0, 0, min ? BagW : 850, 52);
-            var hl = Kit.Img(_frame, "HeadLine", null, Theme.C(t.glassLine)); hl.rectTransform.At(min ? BagX : 0, 52, min ? BagW : 850, 1);
+            var hl = Kit.Img(_frame, "HeadLine", null, Theme.C(t.glassLine)); hl.rectTransform.At((min ? BagX : 0) + 3, 52, (min ? BagW : 850) - 6, 1);   // inside the border
             var title = Kit.Text(head, "Title", min ? "Bag" : "Inventory", Fonts.Norse, 22f, Theme.C(t.text)); title.alignment = TextAlignmentOptions.MidlineLeft; title.rectTransform.At(18, 0, 90, 52);
             // weight chip (with its mini bar) and armour chip, right-aligned (design: 668 / 791, 30 tall)
             // Weight stays in the header (user: clearer than Carry in the card); Armour lives in the stats card

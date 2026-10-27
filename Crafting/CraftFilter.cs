@@ -27,12 +27,13 @@ namespace Jatify.UI
         {
             _t = t; Destroy();
             // search (left) + list/grid buttons (right), at y 96
-            var (box, _) = Kit.Box(c, "jatify-search", Theme.C(t.raised), Theme.C(t.line2), 8); box.rectTransform.At(5, 101, 540, 36); _ui.Add(box.gameObject);
-            var mag = Kit.IconImg(box.rectTransform, "search", Theme.C(t.mute), 17f); mag.rectTransform.At(10, 9, 18, 18);
-            var area = Kit.Node(box.rectTransform, "Area").Fill(); area.offsetMin = new Vector2(34, 4); area.offsetMax = new Vector2(-70, -4);
+            bool min = Cfg.Minimal;   // Minimal: a small search box and "Can craft" under the header; no category chips, list / grid or "By availability"
+            var (box, _) = Kit.Box(c, "jatify-search", Theme.C(t.raised), Theme.C(t.line2), 8); box.rectTransform.At(min ? 0 : 5, min ? 44 : 101, min ? 112 : 540, min ? 26 : 36); _ui.Add(box.gameObject);
+            var mag = Kit.IconImg(box.rectTransform, "search", Theme.C(t.mute), min ? 13f : 17f); mag.rectTransform.At(min ? 8 : 10, min ? 6.5f : 9, min ? 13 : 18, min ? 13 : 18);
+            var area = Kit.Node(box.rectTransform, "Area").Fill(); area.offsetMin = new Vector2(min ? 26 : 34, 3); area.offsetMax = new Vector2(min ? -6 : -70, -3);
             area.gameObject.AddComponent<RectMask2D>();
             var tx = Kit.Text(area, "Text", "", Fonts.Medium, 14f, Color.white); tx.rectTransform.Fill(); tx.alignment = TextAlignmentOptions.MidlineLeft;
-            var ph = Kit.Text(area, "Placeholder", "Search recipes", Fonts.Medium, 14f, Theme.C(t.mute)); ph.rectTransform.Fill(); ph.alignment = TextAlignmentOptions.MidlineLeft;
+            var ph = Kit.Text(area, "Placeholder", min ? "Search" : "Search recipes", Fonts.Medium, min ? 12f : 14f, Theme.C(t.mute)); ph.rectTransform.Fill(); ph.alignment = TextAlignmentOptions.MidlineLeft;
             box.raycastTarget = true;   // the field only gets clicks through a raycast graphic
             var field = box.gameObject.AddComponent<TMP_InputField>();
             field.textViewport = area; field.textComponent = tx; field.placeholder = ph; field.fontAsset = Fonts.Medium; field.pointSize = 14f; field.text = Query;
@@ -43,8 +44,10 @@ namespace Jatify.UI
             var (cap, _) = Kit.Box(box.rectTransform, "Key", new Color(1f, 1f, 1f, 0.08f), Theme.C(t.line2), 5);
             var ct = Kit.Text(cap.rectTransform, "K", "Ctrl F", Fonts.Mono, 11f, Theme.C(t.dim)); ct.alignment = TextAlignmentOptions.Center; ct.rectTransform.Fill();
             float cw = Kit.W(ct) + 12f; cap.rectTransform.At(540 - 8 - cw, 8.5f, cw, 19);
+            if (min) { cap.gameObject.SetActive(false); tx.fontSize = 12f; field.pointSize = 12f; }
             // list / grid: one segmented control, the open one white (design .iconbtns)
             var (seg, _) = Kit.Box(c, "jatify-viewseg", Theme.C(t.raised), Theme.C(t.glassLine), 8); seg.rectTransform.At(569, 103, 68, 32); _ui.Add(seg.gameObject);
+            if (min) { Grid = false; ByAvail = false; seg.gameObject.SetActive(false); }
             _listBg = IconBtn(seg.rectTransform, "List", 3, t, () => { Grid = false; Apply(); });
             _gridBg = IconBtn(seg.rectTransform, "Grid", 35, t, () => { Grid = true; Apply(); });
             // chips at y 138
@@ -58,6 +61,14 @@ namespace Jatify.UI
             x += 8f;
             (_readyBg, _readyTx) = Chip(c, "Can craft", ref x, t, () => { ReadyOnly = !ReadyOnly; Apply(); });
             (_availBg, _availTx) = Chip(c, "By availability", ref x, t, () => { ByAvail = !ByAvail; Apply(); });
+            if (min)
+            {   // only "Can craft", beside the search box; the category chips and "By availability" stay unseen (the list groups by category)
+                Cat = 0;
+                foreach (var (cb, ctx, _) in _chips) { cb.gameObject.SetActive(false); ctx.gameObject.SetActive(false); }
+                _availBg.gameObject.SetActive(false); _availTx.gameObject.SetActive(false);
+                foreach (var g in new Graphic[] { _readyBg, _readyTx }) g.rectTransform.At(118, 44, 78, 26);
+                _readyTx.fontSize = 11.5f;
+            }
             Paint();
         }
 
@@ -102,7 +113,7 @@ namespace Jatify.UI
         internal static string FieldInfo() => _field == null ? "null" : $"{_field.name} active {_field.isActiveAndEnabled} interactable {_field.IsInteractable()}";
         internal static void FocusSearch() { if (_field != null) { _field.ActivateInputField(); _field.Select(); } }
 
-        private static void Apply()
+        internal static void Apply()
         {
             Paint();
             var g = InventoryGui.instance;
@@ -114,15 +125,21 @@ namespace Jatify.UI
             var it = r.m_item != null ? r.m_item.m_itemData : null; if (it == null) return true;
             if (Query.Length > 0 && Localization.instance.Localize(it.m_shared.m_name).IndexOf(Query, System.StringComparison.OrdinalIgnoreCase) < 0) return false;
             if (ReadyOnly && !p.HaveRequirements(r, false, 1)) return false;
-            var k = it.m_shared.m_itemType;
-            switch (Cats[Cat])
+            return Cat == 0 || CatOf(it) == Cats[Cat];
+        }
+
+        // the category a recipe's item falls in (the chips; Minimal's grouped list)
+        internal static string CatOf(ItemDrop.ItemData it)
+        {
+            switch (it.m_shared.m_itemType)
             {
-                case "Weapons": return k == ItemDrop.ItemData.ItemType.OneHandedWeapon || k == ItemDrop.ItemData.ItemType.TwoHandedWeapon || k == ItemDrop.ItemData.ItemType.TwoHandedWeaponLeft || k == ItemDrop.ItemData.ItemType.Bow || k == ItemDrop.ItemData.ItemType.Ammo || k == ItemDrop.ItemData.ItemType.Shield;
-                case "Armour": return k == ItemDrop.ItemData.ItemType.Helmet || k == ItemDrop.ItemData.ItemType.Chest || k == ItemDrop.ItemData.ItemType.Legs || k == ItemDrop.ItemData.ItemType.Shoulder || k == ItemDrop.ItemData.ItemType.Utility || k == ItemDrop.ItemData.ItemType.Trinket;
-                case "Tools": return k == ItemDrop.ItemData.ItemType.Tool || k == ItemDrop.ItemData.ItemType.Torch;
-                case "Food": return k == ItemDrop.ItemData.ItemType.Consumable;
-                case "Other": return k == ItemDrop.ItemData.ItemType.Material || k == ItemDrop.ItemData.ItemType.Misc || k == ItemDrop.ItemData.ItemType.AmmoNonEquipable || k == ItemDrop.ItemData.ItemType.Trophy;
-                default: return true;
+                case ItemDrop.ItemData.ItemType.OneHandedWeapon: case ItemDrop.ItemData.ItemType.TwoHandedWeapon: case ItemDrop.ItemData.ItemType.TwoHandedWeaponLeft:
+                case ItemDrop.ItemData.ItemType.Bow: case ItemDrop.ItemData.ItemType.Shield: case ItemDrop.ItemData.ItemType.Ammo: return "Weapons";
+                case ItemDrop.ItemData.ItemType.Helmet: case ItemDrop.ItemData.ItemType.Chest: case ItemDrop.ItemData.ItemType.Legs: case ItemDrop.ItemData.ItemType.Shoulder:
+                case ItemDrop.ItemData.ItemType.Utility: case ItemDrop.ItemData.ItemType.Trinket: return "Armour";
+                case ItemDrop.ItemData.ItemType.Tool: case ItemDrop.ItemData.ItemType.Torch: return "Tools";
+                case ItemDrop.ItemData.ItemType.Consumable: return "Food";
+                default: return "Other";
             }
         }
 

@@ -39,24 +39,32 @@ namespace Jatify.UI
             Knots.Corners(line, pfill, 12, Theme.C(t.accent));
 
             // design size: 670 x 818 panel = 642 x 790 content; vanilla's list and detail grow with it
-            _l.Rect(c, r => r.sizeDelta = new Vector2(642f, 790f));
+            // Minimal (WoW professions, user): 540 x 520 panel = 512 x 492 content; station, name and level left, tabs and Repair right
+            bool m = Cfg.Minimal;
+            _l.Rect(c, r => r.sizeDelta = m ? new Vector2(512f, 492f) : new Vector2(642f, 790f));
             var topic = Find<TMP_Text>(c, "topic");
-            _l.Txt(topic, Fonts.Norse, 24f, Theme.C(t.text));
-            if (topic != null) _l.Rect(topic.rectTransform, r => r.anchoredPosition = new Vector2(0f, -14f));
+            _l.Txt(topic, Fonts.Norse, m ? 20f : 24f, Theme.C(t.text));
+            if (topic != null) _l.Rect(topic.rectTransform, r => { if (m) { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0f, 1f); r.anchoredPosition = new Vector2(34f, -2f); r.sizeDelta = new Vector2(220f, 34f); } else r.anchoredPosition = new Vector2(0f, -14f); });
+            var align0 = topic != null ? topic.alignment : TextAlignmentOptions.Center;
+            if (m && topic != null) _l.Do(() => topic.alignment = TextAlignmentOptions.MidlineLeft, () => { if (topic != null) topic.alignment = align0; });
             // station chip, top right of the panel (design: "No station · by hand" or the station and its level)
             // the station in the title (user): its icon left of the name, "level N" right of it
             _topic = topic;
             _stationChip = Kit.Node(c, "jatify-station"); _l.Own(_stationChip);
             _stationChip.anchorMin = _stationChip.anchorMax = new Vector2(0.5f, 1f); _stationChip.pivot = new Vector2(0.5f, 0.5f); _stationChip.anchoredPosition = new Vector2(0f, -14f); _stationChip.sizeDelta = new Vector2(400f, 30f);   // same centre line as the title
+            if (m) { _stationChip.anchorMin = _stationChip.anchorMax = _stationChip.pivot = new Vector2(0f, 1f); _stationChip.anchoredPosition = new Vector2(0f, -4f); _stationChip.sizeDelta = new Vector2(250f, 30f); }
             _stationIcon = Kit.Img(_stationChip, "Icon", null, Color.white, false); _stationIcon.preserveAspect = true;
             _station = Kit.Text(_stationChip, "Level", "", Fonts.Mono, 11.5f, Theme.C(t.mute)); _station.alignment = TextAlignmentOptions.MidlineLeft;
             _knotL = Kit.Ornament(_stationChip, "jatify-knot-l", Theme.C(t.accent), 100f, 24f, false); _knotR = Kit.Ornament(_stationChip, "jatify-knot-r", Theme.C(t.accent), 100f, 24f, true);
             if (Cfg.Minimal) { _knotL.gameObject.SetActive(false); _knotR.gameObject.SetActive(false); }   // Minimal: no accents (user)   // design .htitle, sized in Tick
             _stationShown = null; _levelShown = -1; _stationInit = false;
-            _l.Rect(Find<RectTransform>(c, "RecipeList"), r => { r.anchoredPosition = new Vector2(4f, -196f); r.sizeDelta = new Vector2(236f, 590f); });
-            _l.Rect(Find<RectTransform>(c, "Decription"), r => { r.anchoredPosition = new Vector2(-4f, -196f); r.sizeDelta = new Vector2(386f, 590f); });
-            var ctop = Kit.Img(c, "jatify-ctopline", null, Theme.C(t.glassLine)); _l.Own(ctop); ctop.rectTransform.At(-14, 191, 670, 1);   // design .ctop border
-            Knots.Divider(ctop, false, Theme.C(t.accent));   // between the filters and the list
+            _l.Rect(Find<RectTransform>(c, "RecipeList"), r => { r.anchoredPosition = m ? new Vector2(0f, -76f) : new Vector2(4f, -196f); r.sizeDelta = m ? new Vector2(196f, 416f) : new Vector2(236f, 590f); });
+            _l.Rect(Find<RectTransform>(c, "Decription"), r => { r.anchoredPosition = m ? new Vector2(0f, -44f) : new Vector2(-4f, -196f); r.sizeDelta = m ? new Vector2(304f, 448f) : new Vector2(386f, 590f); });
+            if (!m)
+            {
+                var ctop = Kit.Img(c, "jatify-ctopline", null, Theme.C(t.glassLine)); _l.Own(ctop); ctop.rectTransform.At(-14, 191, 670, 1);   // design .ctop border
+                Knots.Divider(ctop, false, Theme.C(t.accent));   // between the filters and the list
+            }
             CraftFilter.Build(c, t, _l);   // search, chips, can craft, list / grid at y 96..166
             _view = new RecipeView(c, t, _l);
             Pages.Build(c, t, _l);          // New Recipes / Index, laid over this panel when picked
@@ -64,15 +72,15 @@ namespace Jatify.UI
             _l.Rect(Find<RectTransform>(c, "RecipeList/Recipes"), r => r.sizeDelta = new Vector2(236f, r.sizeDelta.y)); // vanilla's list is 187 wide   // search, chips, can craft, list / grid at y 96..166
             var sepLine = Kit.Img(c, "jatify-line", null, Theme.C(t.glassLine)); _l.Own(sepLine);
             sepLine.rectTransform.anchorMin = new Vector2(0f, 1f); sepLine.rectTransform.anchorMax = new Vector2(1f, 1f); sepLine.rectTransform.pivot = new Vector2(0.5f, 1f);
-            sepLine.rectTransform.anchoredPosition = new Vector2(0f, -38f); sepLine.rectTransform.sizeDelta = new Vector2(28f, 1f);
+            sepLine.rectTransform.anchoredPosition = new Vector2(0f, -38f); sepLine.rectTransform.sizeDelta = new Vector2(22f, 1f);   // the panel is 14 out each side: stop inside its border
             // Craft / Upgrade: moved under the title, left-aligned; selected = green (set in Tick)
             int ti = 0;
             foreach (var b in new[] { g.m_tabCraft, g.m_tabUpgrade })
             {
                 if (b == null) continue;
-                var br = (RectTransform)b.transform; var parent0 = br.parent; float tw = ti == 0 ? 57f : 95f, tx = ti++ == 0 ? 5f : 66f;   // design .tabs.u: Craft 57, Upgrade 95, 44 tall
+                var br = (RectTransform)b.transform; var parent0 = br.parent; float tw = ti == 0 ? 57f : 95f, tx = m ? (ti++ == 0 ? 262f : 319f) : (ti++ == 0 ? 5f : 66f);   // design .tabs.u: Craft 57, Upgrade 95, 44 tall
                 _l.Do(() => br.SetParent(c, false), () => { if (br != null && parent0 != null) br.SetParent(parent0, false); });
-                _l.Rect(br, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0f, 1f); r.anchoredPosition = new Vector2(tx, -39f); r.sizeDelta = new Vector2(tw, 44f); });
+                _l.Rect(br, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0f, 1f); r.anchoredPosition = new Vector2(tx, m ? -1f : -39f); r.sizeDelta = new Vector2(tw, m ? 34f : 44f); });
                 var btc = b.GetComponent<ButtonTextColor>(); if (btc != null && btc.enabled) _l.Do(() => btc.enabled = false, () => { if (btc != null) btc.enabled = true; });
                 var tr0 = b.transition; _l.Do(() => b.transition = Selectable.Transition.None, () => { if (b != null) b.transition = tr0; });
                 var bimg = b.GetComponent<Image>(); var mat0 = bimg != null ? bimg.material : null;
@@ -80,9 +88,9 @@ namespace Jatify.UI
                 _tabs.Add(b);
                 if (b == g.m_tabUpgrade)
                 {
-                    var lockedTab = Kit.Img(c, "jatify-upgrade-locked", null, new Color(0, 0, 0, 0)); _l.Own(lockedTab); lockedTab.rectTransform.At(tx, 39, tw, 44);
-                    var lt = Kit.Text(lockedTab.rectTransform, "T", "Upgrade", Fonts.Medium, 13.5f, Theme.C(t.mute)); lt.rectTransform.At(12, 0, 60, 44); lt.alignment = TextAlignmentOptions.MidlineLeft;
-                    var li = Kit.IconImg(lockedTab.rectTransform, "lock", Theme.C(t.mute), 12f); li.rectTransform.At(72, 16, 12, 12);
+                    var lockedTab = Kit.Img(c, "jatify-upgrade-locked", null, new Color(0, 0, 0, 0)); _l.Own(lockedTab); float th = m ? 34f : 44f; lockedTab.rectTransform.At(tx, m ? 1f : 39f, tw, th);
+                    var lt = Kit.Text(lockedTab.rectTransform, "T", "Upgrade", Fonts.Medium, 13.5f, Theme.C(t.mute)); lt.rectTransform.At(12, 0, 60, th); lt.alignment = TextAlignmentOptions.MidlineLeft;
+                    var li = Kit.IconImg(lockedTab.rectTransform, "lock", Theme.C(t.mute), 12f); li.rectTransform.At(72, (th - 12f) / 2f, 12, 12);
                     var tip = lockedTab.gameObject.AddComponent<UITooltip>(); var upTip = g.m_playerGrid.m_elementPrefab.GetComponent<UITooltip>();
                     if (upTip != null) { lockedTab.raycastTarget = true; tip.m_tooltipPrefab = upTip.m_tooltipPrefab; tip.Set("Upgrade", "Needs a crafting station."); }
                     _upLocked = lockedTab.gameObject;
@@ -140,14 +148,14 @@ namespace Jatify.UI
             {
                 var rb = g.m_repairButton; var rbt = (RectTransform)rb.transform; var parent0 = rbt.parent;
                 _l.Do(() => rbt.SetParent(c, false), () => { if (rbt != null && parent0 != null) rbt.SetParent(parent0, false); });
-                _l.Rect(rbt, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(1f, 1f); r.anchoredPosition = new Vector2(-4f, -46f); r.sizeDelta = new Vector2(100f, 30f); });
+                _l.Rect(rbt, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(1f, 1f); r.anchoredPosition = m ? new Vector2(0f, -3f) : new Vector2(-4f, -46f); r.sizeDelta = new Vector2(m ? 90f : 100f, 30f); });
                 Sprite vanillaIcon = null;   // Valheim's repair hammer, reused small (user)
                 foreach (var im in rb.GetComponentsInChildren<Image>(true)) if (im.sprite != null && im != g.m_repairButtonGlow) { vanillaIcon = im.sprite; if (im.sprite.name.Contains("repair") || im.sprite.name.Contains("hammer")) break; }
                 foreach (var gr in rb.GetComponentsInChildren<Graphic>(true)) _l.Off(gr);
                 var tr0 = rb.transition; _l.Do(() => rb.transition = Selectable.Transition.None, () => { if (rb != null) rb.transition = tr0; });
                 var (face, fill) = Kit.Box(rbt, "jatify-repair", Theme.C(t.raised), Theme.C(t.glassLine), 8); _l.Own(face); face.rectTransform.Fill(); face.raycastTarget = true;
                 var ri = Kit.Img(face.rectTransform, "I", vanillaIcon ?? Kit.Icon("hammer"), Color.white, false); ri.rectTransform.At(8, 4, 22, 22); ri.preserveAspect = true;
-                var rtx = Kit.Text(face.rectTransform, "T", "Repair", Fonts.Medium, 12.5f, Theme.C(t.dim)); rtx.alignment = TextAlignmentOptions.MidlineLeft; rtx.rectTransform.At(38, 0, 58, 30);   // a little air after the icon
+                var rtx = Kit.Text(face.rectTransform, "T", "Repair", Fonts.Medium, 12.5f, Theme.C(t.dim)); rtx.alignment = TextAlignmentOptions.MidlineLeft; rtx.rectTransform.At(m ? 34 : 38, 0, 58, 30);   // a little air after the icon
                 _repair = (face, fill, ri, rtx); rb.targetGraphic = fill;
             }
         }
@@ -168,6 +176,16 @@ namespace Jatify.UI
                     _stationInit = true; _stationShown = st; _levelShown = lv; _titleShown = title;   // Valheim renames the title a frame later: follow its text
                     _station.text = st == null ? "" : $"level {lv}";
                     _stationIcon.sprite = st != null ? st.m_icon : null; _stationIcon.enabled = _stationIcon.sprite != null;
+                    if (Cfg.Minimal)
+                    {   // left-aligned: icon at 0, the name (topic, placed in Apply) from 34, "level N" after it
+                        _stationIcon.rectTransform.anchorMin = _stationIcon.rectTransform.anchorMax = _stationIcon.rectTransform.pivot = new Vector2(0f, 0.5f);
+                        _stationIcon.rectTransform.anchoredPosition = new Vector2(0f, 0f); _stationIcon.rectTransform.sizeDelta = new Vector2(26f, 26f);
+                        float tx = _stationIcon.enabled ? 34f : 0f;
+                        if (_topic != null) _topic.rectTransform.anchoredPosition = new Vector2(tx, -2f);
+                        _station.rectTransform.anchorMin = _station.rectTransform.anchorMax = _station.rectTransform.pivot = new Vector2(0f, 0.5f);
+                        _station.rectTransform.anchoredPosition = new Vector2(tx + (_topic != null ? Kit.W(_topic) : 80f) + 10f, -1f); _station.rectTransform.sizeDelta = new Vector2(80f, 30f);
+                        goto stationDone;
+                    }
                     float half = (_topic != null ? Kit.W(_topic) : 80f) / 2f;   // around the centred title
                     _stationIcon.rectTransform.anchorMin = _stationIcon.rectTransform.anchorMax = _stationIcon.rectTransform.pivot = new Vector2(0.5f, 0.5f);
                     _stationIcon.rectTransform.anchoredPosition = new Vector2(-half - 18f, 0f); _stationIcon.rectTransform.sizeDelta = new Vector2(26f, 26f);
@@ -177,6 +195,7 @@ namespace Jatify.UI
                     float gl = half + (_stationIcon.enabled ? 43f : 12f), gr = half + (st != null ? 22f + Kit.W(_station) : 12f);
                     Kit.OrnamentWidth(_knotL, Mathf.Max(40f, 327f - gl)); Kit.OrnamentWidth(_knotR, Mathf.Max(40f, 327f - gr));
                     _knotL.anchoredPosition = new Vector2(-gl - _knotL.sizeDelta.x / 2f, 0f); _knotR.anchoredPosition = new Vector2(gr + _knotR.sizeDelta.x / 2f, 0f);
+                    stationDone:;
                 }
             }
             // Upgrade is hidden by Valheim without a station: the design shows it locked instead
