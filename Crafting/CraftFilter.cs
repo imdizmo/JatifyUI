@@ -115,6 +115,7 @@ namespace Jatify.UI
 
         internal static void Apply()
         {
+            RecipeView.Refresh();
             Paint();
             var g = InventoryGui.instance;
             if (g != null && InventoryGui.IsVisible() && Player.m_localPlayer != null) Refresh.Invoke(g, new object[] { false });

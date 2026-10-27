@@ -57,24 +57,36 @@ namespace Jatify.UI
             var sr = _root.gameObject.AddComponent<ScrollRect>(); sr.content = _content; sr.horizontal = false; sr.scrollSensitivity = Kit.ScrollSpeed; sr.movementType = ScrollRect.MovementType.Clamped;
         }
 
-        private static List<Entry> Read(InventoryGui g)
+        // RecipeDataPair's getters, looked up once (Traverse per recipe per frame cost ~2 ms with 177 recipes)
+        private static readonly System.Type Pair = Avail.FieldType.GetGenericArguments()[0];
+        private static readonly PropertyInfo PRecipe = AccessTools.Property(Pair, "Recipe"), PItem = AccessTools.Property(Pair, "ItemData"), PCan = AccessTools.Property(Pair, "CanCraft");
+        private readonly List<Entry> _entries = new List<Entry>();
+        private List<Entry> Read(InventoryGui g)
         {
-            var list = new List<Entry>();
-            if (!(Avail.GetValue(g) is IList raw)) return list;
+            _entries.Clear();
+            if (!(Avail.GetValue(g) is IList raw)) return _entries;
             for (int i = 0; i < raw.Count; i++)
             {
-                var tr = Traverse.Create(raw[i]);
-                list.Add(new Entry { Recipe = tr.Property<Recipe>("Recipe").Value, Item = tr.Property<ItemDrop.ItemData>("ItemData").Value, Can = tr.Property<bool>("CanCraft").Value, Index = i });
+                var o = raw[i];
+                _entries.Add(new Entry { Recipe = (Recipe)PRecipe.GetValue(o), Item = (ItemDrop.ItemData)PItem.GetValue(o), Can = (bool)PCan.GetValue(o), Index = i });
             }
-            return list;
+            return _entries;
         }
+        private readonly System.Text.StringBuilder _sb = new System.Text.StringBuilder();
+        private int _selShown = -2; private float _next;
 
         internal void Tick(InventoryGui g)
         {
             if (g == null || !InventoryGui.IsVisible()) return;
-            var entries = Read(g);
             int sel = (int)Selected.Invoke(g, new object[] { false });
-            var key = CraftFilter.Grid + "|" + CraftFilter.ByAvail + "|" + Favs + "|" + sel + "|" + string.Join(",", _shut) + "|" + string.Join(",", entries.Select(e => e.Recipe.name + (e.Can ? "1" : "0") + (e.Item?.m_quality ?? 0)));
+            if (sel == _selShown && Time.unscaledTime < _next && !_force) return;
+            _force = false;   // a pick shows at once; the rest is checked 4 times a second
+            _selShown = sel; _next = Time.unscaledTime + 0.25f;
+            var entries = Read(g);
+            _sb.Clear().Append(CraftFilter.Grid).Append('|').Append(CraftFilter.ByAvail).Append('|').Append(Favs).Append('|').Append(sel).Append('|');
+            foreach (var c in _shut) _sb.Append(c).Append(',');
+            foreach (var e in entries) _sb.Append('|').Append(e.Recipe.name).Append(e.Can ? '1' : '0').Append(e.Item?.m_quality ?? 0);
+            var key = _sb.ToString();
             if (key == _key) return;                       // rebuilt only when the list or selection changes
             _key = key;
             foreach (Transform c in _content) Object.Destroy(c.gameObject);
@@ -98,7 +110,9 @@ namespace Jatify.UI
         // Minimal (WoW professions style): the recipes under their category (Weapons, Armour, ...), each heading folds; a row is
         // the icon, the name and how many you can make now
         private static readonly HashSet<string> _shut = new HashSet<string>();
-        internal static void Fold(string cat) { if (!_shut.Remove(cat)) _shut.Add(cat); }   // dev: as a click on the heading
+        internal static void Fold(string cat) { if (!_shut.Remove(cat)) _shut.Add(cat); Refresh(); }
+        private static bool _force;
+        internal static void Refresh() => _force = true;   // a fold, search or filter change: checked on the next frame   // dev: as a click on the heading
         private float Grouped(List<Entry> entries, int sel, InventoryGui g)
         {
             float y = 2f;
