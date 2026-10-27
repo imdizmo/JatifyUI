@@ -104,6 +104,7 @@ namespace Jatify.UI
             Safe("server-auto", ServerAuto.Tick);   // the server runs Auto stations nobody has loaded
             if (Headless) return;
             _theme?.Tick(); // applies a changed theme file on the main thread
+            Safe("update-wizard", UpdateWizard.Tick);   // once, on the title screen, after updating from 0.2.0
 #if JATIFY_DEV
             if (!_dumped && InventoryGui.instance != null && Fonts.Medium != null)
             {
