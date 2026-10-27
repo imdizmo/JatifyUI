@@ -55,7 +55,7 @@ namespace Jatify.UI
             _overlay = Kit.Node(Root.Canvas.transform, "jatify-layout"); _overlay.Fill();
             var cv = _overlay.gameObject.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = 30600;   // over the banners and the build menu (30500)
             _overlay.gameObject.AddComponent<GraphicRaycaster>();
-            foreach (var p in Layout.Pieces) p.Sample?.Invoke(true);
+            Layout.Samples(true);
             Layout.ReapplyAll();   // hidden and faint pieces show as ghosts
             new LayoutPanel(_overlay, Plugin.Instance.ThemeData);
             Log.Info("layout mode: on");
@@ -65,7 +65,7 @@ namespace Jatify.UI
         {
             if (!On) return;
             On = false; Selected = null; ExitFrame = Time.frameCount; PieceCard.Current?.Close(); LayoutPanel.Current?.Close();
-            foreach (var p in Layout.Pieces) p.Sample?.Invoke(false);
+            Layout.Samples(false);
             LayoutStore.Save(); Layout.ReapplyAll();   // ghosts back to their real opacity
             if (_overlay != null) Object.Destroy(_overlay.gameObject);
             _overlay = null; _movers.Clear();
@@ -73,6 +73,7 @@ namespace Jatify.UI
         }
 
         internal static void Esc() => Exit();
+        internal static string Debug() => $"on {On}, pieces {Layout.Pieces.Count}, movers {_movers.Count} ({System.Linq.Enumerable.Count(_movers.Values, m => m.line != null && m.line.gameObject.activeInHierarchy)} shown), rows {LayoutPanel.Current?.Labels.Count}";
         internal static bool HasMover(string id) => _movers.TryGetValue(id, out var m) && m.line != null && m.line.gameObject.activeSelf;
 
         // pick a piece (its card opens next frame, or now)
@@ -122,7 +123,7 @@ namespace Jatify.UI
                 if (!shown) continue;
                 var r = Layout.Design(p.Rt);
                 mv.line.rectTransform.At(r.x, r.y, Mathf.Max(12f, r.width), Mathf.Max(12f, r.height));
-                mv.line.color = Theme.C(p.Id == Selected ? t.accent : t.glassLine);
+                var ac = Theme.C(t.accent); mv.line.color = p.Id == Selected ? ac : new Color(ac.r, ac.g, ac.b, 0.5f);   // readable on bright scenes too
             }
         }
 

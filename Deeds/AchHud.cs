@@ -47,6 +47,7 @@ namespace Jatify.UI.Deeds
                 _banners.anchorMin = _banners.anchorMax = _banners.pivot = new Vector2(0.5f, 1f);
                 _banners.anchoredPosition = new Vector2(0f, -96f); _banners.sizeDelta = new Vector2(560f, 420f);
                 Layout.Apply("tracker", _tracker); Layout.Apply("banners", _banners);
+                Layout.SampleFor("banners", BannerSample);
                 return;
             }
             var head = Kit.Node(_tracker, "Header").At(0, 0, 300, 26);
@@ -63,6 +64,20 @@ namespace Jatify.UI.Deeds
         internal readonly bool MinimalBuilt;
         // lowest point of the tracker on screen (design px from the top), 0 when hidden: vanilla's top-left messages go under it
         internal static float Bottom;
+
+        // Layout mode: a stand-in banner at the top of the banner area, so it can be placed while nothing is being announced
+        private RectTransform _bannerSample;
+        private void BannerSample(bool on)
+        {
+            if (_bannerSample != null) { Object.Destroy(_bannerSample.gameObject); _bannerSample = null; }
+            if (!on || _banners == null) return;
+            var t = Plugin.Instance.ThemeData;
+            var (line, _) = Kit.Box(_banners, "jatify-sample-banner", new Color(0.047f, 0.051f, 0.055f, 0.72f), Theme.C(t.glassLine), 12);
+            _bannerSample = line.rectTransform; _bannerSample.anchorMin = _bannerSample.anchorMax = _bannerSample.pivot = new Vector2(0.5f, 1f); _bannerSample.anchoredPosition = Vector2.zero; _bannerSample.sizeDelta = new Vector2(560f, 104f);
+            var k = Kit.Text(_bannerSample, "Kind", "ACHIEVEMENT", Fonts.Mono, 10f, Theme.C(t.accent)); k.characterSpacing = 8f; k.rectTransform.At(24, 18, 400, 16);
+            var n = Kit.Text(_bannerSample, "Name", "The Toughest Viking", Fonts.Norse, 26f, Color.white); n.rectTransform.At(24, 38, 500, 34);
+            var d = Kit.Text(_bannerSample, "Desc", "Where achievement banners show", Fonts.Medium, 13f, Theme.C(t.dim)); d.rectTransform.At(24, 72, 500, 18);
+        }
 
         internal void Show(Deed d) { if (Cfg.Banners.Value) _queue.Enqueue(d); }
 

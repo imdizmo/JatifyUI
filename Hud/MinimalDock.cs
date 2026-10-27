@@ -46,7 +46,20 @@ namespace Jatify.UI
         private readonly Mini[] _foods = new Mini[3], _meadSlots = new Mini[8];   // meads: 3, or AzuEPI's quick slots (up to 8)
         private int _hotMask = -1, _shownHp = -1, _shownMax = -1, _meadCount = -1;
         private bool _up;
+        internal static Vector2 MountAt => new Vector2(HotX - 12f - MountFrame.W, VitDown + VitH - MountFrame.H);   // left of the vitals, feet level
         internal static bool AltHeld;   // dev: forces the held state for one test tick
+        private bool _sampleFood; private List<Player.Food> _sampleFoods;
+        private List<Player.Food> SampleFoods()
+        {
+            if (_sampleFoods != null) return _sampleFoods;
+            _sampleFoods = new List<Player.Food>();
+            foreach (var (name, left) in new[] { ("CookedMeat", 0.8f), ("QueensJam", 0.5f), ("CarrotSoup", 0.2f) })
+            {
+                var it = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(name)?.GetComponent<ItemDrop>()?.m_itemData : null; if (it == null) continue;
+                _sampleFoods.Add(new Player.Food { m_name = name, m_item = it, m_time = it.m_shared.m_foodBurnTime * left });
+            }
+            return _sampleFoods;
+        }
 
         internal MinimalDock(Transform root, ThemeData t)
         {
@@ -80,6 +93,7 @@ namespace Jatify.UI
             _powerCd.type = Image.Type.Filled; _powerCd.fillMethod = Image.FillMethod.Radial360; _powerCd.fillOrigin = (int)Image.Origin360.Top; _powerCd.fillClockwise = false;
             var pk = Kit.Text(_power, "Key", "F", Fonts.Mono, 10f, new Color(1f, 1f, 1f, 0.72f)); pk.alignment = TextAlignmentOptions.Center; pk.rectTransform.At(19f, 38f, 34f, 12f);
             Abilities = Kit.Node(Root, "Abilities");
+            Layout.SampleFor("food-pips", on => _sampleFood = on);
             Layout.Apply("vitals", _vitals); Layout.Apply("hotbar", _hotbar); Layout.Apply("tools", _tools); Layout.Apply("food", _food);   // meads, power, abilities: after the hotbar's end (Tick)
         }
 
@@ -122,6 +136,7 @@ namespace Jatify.UI
             int hp = Mathf.CeilToInt(p.GetHealth()), hpMax = Mathf.CeilToInt(p.GetMaxHealth());
             if (hp != _shownHp || hpMax != _shownMax) { _shownHp = hp; _shownMax = hpMax; _hpNum.text = $"{hp} <color=#FFFFFFB3>/ {hpMax}</color>"; }
             var foods = p.GetFoods();
+            if (_sampleFood && foods.Count == 0) foods = SampleFoods();   // Layout mode: three stand-ins above the health bar
             for (int i = 0; i < 3; i++) _pips[i].Set(i < foods.Count ? foods[i] : null);
 
             // hotbar: filled slots only, packed from the left; the meads and the power follow its end

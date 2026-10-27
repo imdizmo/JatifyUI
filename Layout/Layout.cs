@@ -12,7 +12,6 @@ namespace Jatify.UI
         internal RectTransform Holder;    // HUD pieces: the transparent node Layout moves, scales and fades (the owner keeps its piece)
         internal Rect Default;            // where its owner puts it, in design pixels (top-left, y down), at BaseScale
         internal float BaseScale = 1f;
-        internal Action<bool> Sample;     // Layout mode: show / hide a stand-in while the real thing is absent
         internal CanvasGroup Group;       // Layout's own, for opacity and "off" (none when the owner fades it: Layout.Alpha)
         internal bool OwnFade;
     }
@@ -83,7 +82,11 @@ namespace Jatify.UI
             foreach (var o in _list) { if (o == p) continue; var on = Node(o); if (on != null && on.parent == n.parent) yield return o; }
         }
 
-        internal static void SampleFor(string id, Action<bool> sample) { if (_byId.TryGetValue(id, out var p)) p.Sample = sample; }
+        // Layout mode: a stand-in for a piece that is often absent (boss bar, mount, buffs, food), shown while it is on. Kept by
+        // id, so a piece that hasn't shown yet (no boss so far) can still be placed through its sample
+        private static readonly Dictionary<string, Action<bool>> _samples = new Dictionary<string, Action<bool>>();
+        internal static void SampleFor(string id, Action<bool> sample) => _samples[id] = sample;
+        internal static void Samples(bool on) { foreach (var s in _samples.Values) { try { s(on); } catch (Exception e) { Log.Warn("layout sample: " + e.Message); } } }
 
         // for owners that fade their piece themselves (ownFade): multiply this in
         internal static float Alpha(string id) { var s = LayoutStore.Get(id); return Ghost(s == null ? 1f : s.off ? 0f : s.alpha); }
@@ -154,6 +157,6 @@ namespace Jatify.UI
         }
 
         // unload: the CanvasGroups we put on Valheim's objects go (our holders go with Jatify's canvas)
-        internal static void Unload() { foreach (var g in _added) if (g != null) UnityEngine.Object.Destroy(g); _added.Clear(); _byId.Clear(); _list.Clear(); }
+        internal static void Unload() { foreach (var g in _added) if (g != null) UnityEngine.Object.Destroy(g); _added.Clear(); _byId.Clear(); _list.Clear(); _samples.Clear(); }
     }
 }

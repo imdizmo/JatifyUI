@@ -70,6 +70,24 @@ namespace Jatify.UI
             var hp = _l.Own(Kit.Text(health, HpName, "", Fonts.Mono, 11f, new Color(1f, 1f, 1f, 0.78f))); hp.alignment = TextAlignmentOptions.MidlineRight; Mat(hp, Fonts.Edged(Fonts.Mono));
             var hr = hp.rectTransform; hr.anchorMin = hr.anchorMax = new Vector2(1f, 0f); hr.pivot = new Vector2(1f, 1f); hr.anchoredPosition = new Vector2(0f, -6f); hr.sizeDelta = new Vector2(200f, 14f);
             _l.Added(tpl.AddComponent<PlateFx>()); _l.Added(tpl.AddComponent<BossPlace>());   // Minimal boss bar: Layout mode can move it
+            Layout.SampleFor("boss", on => BossSample(on, tpl));
+        }
+
+        // Layout mode with no boss about: a stand-in in the Minimal boss style ("The Elder" at 70 %), where Valheim puts boss bars
+        private static GameObject _bossSample;
+        private static void BossSample(bool on, GameObject tpl)
+        {
+            if (_bossSample != null) { Object.Destroy(_bossSample); _bossSample = null; }
+            if (!on || tpl == null || Object.FindObjectsOfType<BossPlace>().Length > 0) return;   // a real boss bar is up: that one is placed
+            var src = (RectTransform)tpl.transform; var rt = Kit.Node(src.parent, "jatify-sample-boss"); _bossSample = rt.gameObject;
+            rt.anchorMin = src.anchorMin; rt.anchorMax = src.anchorMax; rt.pivot = new Vector2(0.5f, 0.5f); rt.anchoredPosition = src.anchoredPosition; rt.sizeDelta = new Vector2(620f, 80f);
+            TMP_Text Txt(string n, string text, TMP_FontAsset f, float size, Color c, float y, TextAlignmentOptions al)
+            { var x = Kit.Text(rt, n, text, f, size, c); var r = x.rectTransform; r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f); r.sizeDelta = new Vector2(600f, 40f); r.anchoredPosition = new Vector2(0f, y); x.alignment = al; return x; }
+            var name = Txt("Name", "The Elder", Fonts.Norse, 30f, new Color32(0xF4, 0xEF, 0xE6, 0xFF), 20f, TextAlignmentOptions.Center); name.characterSpacing = 5f;
+            var track = Kit.Panel(rt, "Track", new Color(0f, 0f, 0f, 0.42f), 3f).rectTransform; track.anchorMin = track.anchorMax = new Vector2(0.5f, 0.5f); track.sizeDelta = new Vector2(600f, 6f); track.anchoredPosition = new Vector2(0f, -6f);
+            var fill = Kit.Panel(track, "Fill", new Color32(0xD9, 0x44, 0x3F, 0xFF), 3f).rectTransform; fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(0.7f, 1f); fill.offsetMin = fill.offsetMax = Vector2.zero;
+            Txt("Hp", "1750 / 2500", Fonts.Mono, 11f, new Color(1f, 1f, 1f, 0.78f), -24f, TextAlignmentOptions.MidlineRight);
+            Layout.Apply("boss", rt, holder: false);
         }
 
         // the health bar's fill and track in flat colours (Minimal)

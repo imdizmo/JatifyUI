@@ -62,7 +62,7 @@ namespace Jatify.UI
             var (bar, barFill) = Kit.Box(dock, "Hotbar", C(t.glass), C(t.glassLine), 12); _barPanels[0] = (bar, barFill);
             bar.rectTransform.At(0, 96, 534, 72);
             for (int i = 0; i < 8; i++) { _slots[i] = new Slot(bar.transform, i, 7 + i * 66, 7, t); _slots[i].Bar = true; }
-            _mount = new MountFrame(dock, t);   // left of the HP and ST bars, while riding
+            if (!Cfg.Minimal) _mount = new MountFrame(dock, t);   // left of the HP and ST bars, while riding (Minimal: below, in its own bottom)
 
             // tools bar: 6 small slots in a glass group, 14 px left of the hotbar, bottoms aligned
             var (tb, tbFill) = Kit.Box(dock, "ToolsBar", C(t.glass), C(t.glassLine), 12); _barPanels[1] = (tb, tbFill);
@@ -105,8 +105,9 @@ namespace Jatify.UI
             if (Cfg.Minimal)
             {
                 _min = new MinimalDock(_root, t); _dock.gameObject.SetActive(false); _side.gameObject.SetActive(false);
+                _mount = new MountFrame(_min.Root, t, MinimalDock.MountAt);   // the dock is hidden: it never showed in Minimal before
                 _buffs.anchoredPosition = new Vector2(-216f, -27f);   // right 222, top 28: the icons end left of the 168 px minimap
-                Layout.Apply("buffs", _buffs);
+                Layout.Apply("buffs", _buffs); Layout.SampleFor("buffs", on => _sampleOn = on);
                 if (Epic.On) { _abilities?.Restore(); _abilities = new EpicAbilities(_min.Abilities, t, true); }   // after the power, not in the hidden dock
             }
             _chestKeys = KeyBar(_root, t, ("LMB", "Move stack"), ("Shift+LMB", "Split stack"), ("Alt+LMB", "Lock slot"), ("Ctrl Q", "Put similar"), ("Ctrl E", "Take everything"), ("Esc", "Close"));   // design: chest open
@@ -227,6 +228,25 @@ namespace Jatify.UI
                 x += step;
             }
             for (int i = 0; i < bad; i++) _buffPool[i].Root.At(420 - 40 - i * step, _min != null ? (row + 1) * rowH : 260 - 24 - 42, 40, 58);
+            BuffSample(_sampleOn && n == 0);
+        }
+
+        // Layout mode, no buffs on you: three stand-ins (Rested, Wet, Shelter) so the buffs can be placed
+        private bool _sampleOn; private RectTransform _sampleBuffs;
+        private void BuffSample(bool on)
+        {
+            if (!on) { if (_sampleBuffs != null && _sampleBuffs.gameObject.activeSelf) _sampleBuffs.gameObject.SetActive(false); return; }
+            if (_sampleBuffs == null)
+            {
+                _sampleBuffs = Kit.Node(_buffs, "jatify-sample-buffs").Fill();
+                int i = 0;
+                foreach (var (name, time) in new[] { ("Rested", 420f), ("Wet", 75f), ("Shelter", -1f) })
+                {
+                    var se = ObjectDB.instance != null ? ObjectDB.instance.GetStatusEffect(name.GetStableHashCode()) : null; if (se == null || se.m_icon == null) continue;
+                    var b = new Buff(_sampleBuffs, _t); b.Set(se.m_icon, time, false, false); b.Root.At(420 - 40 - i++ * (_min != null ? 42f : 46f), 0, 40, 58);
+                }
+            }
+            if (!_sampleBuffs.gameObject.activeSelf) _sampleBuffs.gameObject.SetActive(true);
         }
 
         // Ailments, as BuffMeDaddy (and the admin hammer) sort them: wet, cold, freezing, burning, poison, smoked...

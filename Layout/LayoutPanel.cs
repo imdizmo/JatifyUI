@@ -38,7 +38,7 @@ namespace Jatify.UI
             _content = Kit.Node(view, "Content"); _content.anchorMin = new Vector2(0f, 1f); _content.anchorMax = Vector2.one; _content.pivot = new Vector2(0.5f, 1f); _content.anchoredPosition = Vector2.zero;
             var sr = view.gameObject.AddComponent<ScrollRect>(); sr.content = _content; sr.horizontal = false; sr.scrollSensitivity = Kit.ScrollSpeed; sr.movementType = ScrollRect.MovementType.Clamped;
             float h = Mathf.Min(cv.y - 400f, 38f + 30f * Layout.Pieces.Count + 10f);
-            _list.At(cv.x - 280f, 280f, 260f, h);   // under the minimap view.At(6, 38, 248, h - 46f);
+            _list.At(cv.x - 280f, 280f, 260f, h); view.At(6, 38, 248, h - 46f);   // under the minimap
             Rows();
             SetGrid(LayoutStore.Data.grid, LayoutStore.Data.gridSize);
         }
