@@ -19,7 +19,7 @@ namespace Jatify.UI
     [BepInDependency(Azu.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "jatify.ui", Version = "0.2.0";
+        public const string Guid = "jatify.ui", Version = "0.3.0";
         internal static Plugin Instance;
         private Harmony _harmony;
         private Theme _theme;
@@ -104,7 +104,7 @@ namespace Jatify.UI
             Safe("server-auto", ServerAuto.Tick);   // the server runs Auto stations nobody has loaded
             if (Headless) return;
             _theme?.Tick(); // applies a changed theme file on the main thread
-            Safe("update-wizard", UpdateWizard.Tick);   // once, on the title screen, after updating from 0.2.0
+            Safe("update-wizard", UpdateWizard.Tick);   // a character loaded: its look, or (first time) the wizard
 #if JATIFY_DEV
             if (!_dumped && InventoryGui.instance != null && Fonts.Medium != null)
             {

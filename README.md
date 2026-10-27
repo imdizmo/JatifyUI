@@ -14,11 +14,15 @@ a lot of small conveniences you stop noticing after an hour.
   [AzuCraftyBoxes](https://thunderstore.io/c/valheim/p/Azumatt/AzuCraftyBoxes/) [1.8.28] (it pays for crafting from chests; Jatify UI counts
   through it).
 - **Language:** English only for now.
-- **Version:** 0.2.0, made for Valheim 1.0.20.
+- **Version:** 0.3.0, made for Valheim 1.0.20.
 - **Controls:** mouse and keyboard; there's no gamepad support yet.
 
 Most parts can be switched off on their own, and taking the mod out keeps your character and items (see *Taking it
 out*).
+
+**Two looks, one per character:** *Minimal* (the default: less on screen, one hotbar, your tools on Alt) and *Classic* (the
+look up to 0.2.0). The first time each character loads, you choose; change it any time under General → Look. What
+follows describes Classic where the two differ.
 
 ![The inventory and crafting panel](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/inventory.webp)
 
@@ -299,9 +303,9 @@ Seven tabs beside your inventory:
 
 | Does | Key |
 |---|---|
-| Food slots 1–3 | Z, X, C |
-| Mead slots 1–3 | Shift + Z, X, C |
-| Tool slots 1–6 | Alt + Z, X, C, V, B, N |
+| Food slots 1–3 | Z, X, C (Minimal: Shift + Z, X, C) |
+| Mead slots 1–3 | Shift + Z, X, C (Minimal: Z, X, C) |
+| Tool slots 1–6 | Alt + Z, X, C, V, B, N (Minimal: 1–4, shown while you hold Alt) |
 | Put things into nearby chests | P |
 | Top up your stacks from nearby chests | L |
 | Open chest: put in what it already holds | Ctrl + Q |
