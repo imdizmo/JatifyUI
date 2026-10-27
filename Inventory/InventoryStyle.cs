@@ -259,6 +259,7 @@ namespace Jatify.UI
                 lt.fontSize = 13f; float w = Kit.W(lt) + 2f, cx = x + w / 2f; x += w + 14f;   // 14 apart: seven tabs and the gear fit in 670
                 _l.Rect(b, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f); r.anchoredPosition = new Vector2(cx, 2f); r.sizeDelta = new Vector2(w, 56f); });
                 lt.rectTransform.At(0, 0, w, 56); lt.alignment = TextAlignmentOptions.Center;
+                var hit = Kit.Img(b, "jatify-hit", null, Color.clear); _l.Own(hit); hit.rectTransform.Fill(); hit.raycastTarget = true;   // the icons are off and the tile is a 2 px line: without this nothing took the click
                 var sh = Fonts.Shadowed(Fonts.Medium); if (sh != null) lt.fontSharedMaterial = sh;   // readable on the bare scene
                 var tile = b.Find("jatify-tile") as RectTransform;
                 if (tile != null)
