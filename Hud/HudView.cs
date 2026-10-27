@@ -140,17 +140,19 @@ namespace Jatify.UI
             Ach.Tick();
             bool invOpen = InventoryGui.IsVisible();
             bool chestOpen = invOpen && ChestPanel.Open != null;
-            if (_invKeys.gameObject.activeSelf != (invOpen && !chestOpen)) _invKeys.gameObject.SetActive(invOpen && !chestOpen);
-            if (_chestKeys.gameObject.activeSelf != chestOpen) _chestKeys.gameObject.SetActive(chestOpen);
+            bool hints = _min == null;   // Minimal: no key hints for now (user: until a place for them is found)
+            if (_invKeys.gameObject.activeSelf != (hints && invOpen && !chestOpen)) _invKeys.gameObject.SetActive(hints && invOpen && !chestOpen);
+            if (_chestKeys.gameObject.activeSelf != (hints && chestOpen)) _chestKeys.gameObject.SetActive(hints && chestOpen);
             bool screen = invOpen || StoreGui.IsVisible();   // a full window open: the inventory, or the trader's shop (user: the HUD drew over it)
-            foreach (var r in new[] { _hintsL, _buffs, _compass.Root, _flags.Box }) if (r.gameObject.activeSelf == screen) r.gameObject.SetActive(!screen); // the inventory screen has no dock
+            foreach (var r in new[] { _buffs, _compass.Root, _flags.Box }) if (r.gameObject.activeSelf == screen) r.gameObject.SetActive(!screen); // the inventory screen has no dock
+            if (_hintsL.gameObject.activeSelf != (hints && !screen)) _hintsL.gameObject.SetActive(hints && !screen);
             var bottom = _min != null ? _min.Root : _dock; bool bottomOn = _min != null ? !StoreGui.IsVisible() : !screen;   // Minimal: the bars stay up with the inventory open (drop items onto them)
             if (bottom.gameObject.activeSelf != bottomOn) bottom.gameObject.SetActive(bottomOn);
             bool side = _min == null && !screen && !Azu.Drives; if (_side.gameObject.activeSelf != side) _side.gameObject.SetActive(side);   // AzuEPI: no Food / Meads rows to show; Minimal: none
             bool placing = !invOpen && p.InPlaceMode();   // hammer, hoe, cultivator: the corner shows placing keys instead of combat
-            if (_hintsR.gameObject.activeSelf != (!screen && !placing)) _hintsR.gameObject.SetActive(!screen && !placing);
-            SetHints(!screen && !placing);
-            if (_hintsPlace.gameObject.activeSelf != placing) _hintsPlace.gameObject.SetActive(placing);
+            if (_hintsR.gameObject.activeSelf != (hints && !screen && !placing)) _hintsR.gameObject.SetActive(hints && !screen && !placing);
+            SetHints(hints && !screen && !placing);
+            if (_hintsPlace.gameObject.activeSelf != (hints && placing)) _hintsPlace.gameObject.SetActive(hints && placing);
         }
 
         // the Classic dock and side bars: vitals, hotbar, tools, food and meads, the held item's name, the power

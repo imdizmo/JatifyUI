@@ -145,6 +145,7 @@ namespace Jatify.UI
             if (_tools.gameObject.activeSelf != tools) _tools.gameObject.SetActive(tools);
             if (tools) for (int i = 0; i < 4; i++) { var it = inv.GetItemAt(i, s0 + 1); _tool[i].Set(it); _tool[i].Key(Key(1, i)); _tool[i].Proxy.X = i; _tool[i].Proxy.Y = s0 + 1; }
             if (tools != _up) { _up = tools; _vitals.At(HotX, tools ? VitUp : VitDown, VitW, VitH); }
+            if (_vitals.gameObject.activeSelf == invOpen) _vitals.gameObject.SetActive(!invOpen);   // inventory open: the bars are for dropping onto; the vitals would sit under the crafting window
 
             p.GetGuardianPowerHUD(out var se, out var cd);
             if (_power.gameObject.activeSelf != (se != null)) _power.gameObject.SetActive(se != null);

@@ -63,9 +63,18 @@ namespace Jatify.UI
             var (line, pfill) = Kit.Box(_frame, "jatify-panel", Theme.C(t.glass), Theme.C(t.line2), 14);
             line.rectTransform.Fill(); line.raycastTarget = true;           // the panel swallows clicks like the wood did
             Knots.Corners(line, pfill, 14, Theme.C(t.accent));
-            var head = Kit.Node(_frame, "jatify-header").At(0, 0, 850, 52);
-            var hl = Kit.Img(_frame, "HeadLine", null, Theme.C(t.glassLine)); hl.rectTransform.At(0, 52, 850, 1);
-            var title = Kit.Text(head, "Title", "Inventory", Fonts.Norse, 22f, Theme.C(t.text)); title.alignment = TextAlignmentOptions.MidlineLeft; title.rectTransform.At(18, 0, 90, 52);
+            bool min = Cfg.Minimal;
+            if (min)
+            {   // Minimal: two windows, Character (figure, equipment, stats) and Bag (the grid, its actions and weight); sized in PlaceFrame
+                line.gameObject.SetActive(false);
+                RectTransform Win(string n) { var (wl, wf) = Kit.Box(_frame, n, Theme.C(t.glass), Theme.C(t.line2), 14); wl.raycastTarget = true; Knots.Corners(wl, wf, 14, Theme.C(t.accent)); wl.rectTransform.SetAsFirstSibling(); return wl.rectTransform; }
+                _bagPanel = Win("jatify-bag"); _charPanel = Win("jatify-character-window");
+                var ct = Kit.Text(_frame, "CharTitle", "Character", Fonts.Norse, 22f, Theme.C(t.text)); ct.alignment = TextAlignmentOptions.MidlineLeft; ct.rectTransform.At(18, 0, 200, 52);
+                Kit.Img(_frame, "CharHeadLine", null, Theme.C(t.glassLine)).rectTransform.At(0, 52, CharW, 1);
+            }
+            var head = Kit.Node(_frame, "jatify-header").At(min ? BagX : 0, 0, min ? BagW : 850, 52);
+            var hl = Kit.Img(_frame, "HeadLine", null, Theme.C(t.glassLine)); hl.rectTransform.At(min ? BagX : 0, 52, min ? BagW : 850, 1);
+            var title = Kit.Text(head, "Title", min ? "Bag" : "Inventory", Fonts.Norse, 22f, Theme.C(t.text)); title.alignment = TextAlignmentOptions.MidlineLeft; title.rectTransform.At(18, 0, 90, 52);
             // weight chip (with its mini bar) and armour chip, right-aligned (design: 668 / 791, 30 tall)
             // Weight stays in the header (user: clearer than Carry in the card); Armour lives in the stats card
             var wChip = Chip(head, 13f, 202f, "Weight", t, out _weight);
@@ -74,12 +83,12 @@ namespace Jatify.UI
             _weightFill = Kit.Panel(bar.rectTransform, "Value", Theme.C(t.stamina), 2); var fr = _weightFill.rectTransform; fr.anchorMin = Vector2.zero; fr.anchorMax = new Vector2(0.5f, 1f); fr.offsetMin = fr.offsetMax = Vector2.zero;
             _wShown = _wMaxShown = -1;
             // actions (design: To chests / Restock / Merge / Sort from x 105, 4 apart)
-            float bx = 105f;
-            bx = Action(head, bx, "To chests", "to-chest", t, () => { var p = Player.m_localPlayer; if (p) InvActions.Say($"Put {InvActions.ToChests(p)} stack(s) into nearby chests"); });
-            bx = Action(head, bx, "Restock", "from-chest", t, () => { var p = Player.m_localPlayer; if (p) InvActions.Say($"Took {InvActions.Restock(p)} stack(s) from nearby chests"); });
-            bx = Action(head, bx, "Merge", "merge", t, () => { var p = Player.m_localPlayer; if (p) InvActions.Say(InvActions.Merge(p) ? "Merged stacks" : "Nothing to merge"); });
+            float bx = min ? 70f : 105f; string L(string s) => min ? "" : s;   // Minimal: icon-only (the Bag window is narrower)
+            bx = Action(head, bx, L("To chests"), "to-chest", t, () => { var p = Player.m_localPlayer; if (p) InvActions.Say($"Put {InvActions.ToChests(p)} stack(s) into nearby chests"); });
+            bx = Action(head, bx, L("Restock"), "from-chest", t, () => { var p = Player.m_localPlayer; if (p) InvActions.Say($"Took {InvActions.Restock(p)} stack(s) from nearby chests"); });
+            bx = Action(head, bx, L("Merge"), "merge", t, () => { var p = Player.m_localPlayer; if (p) InvActions.Say(InvActions.Merge(p) ? "Merged stacks" : "Nothing to merge"); });
             _sortText = null;
-            Action(head, bx, "Sort · " + InvActions.SortModes[InvActions.SortMode], "sort", t, () =>
+            bx = Action(head, bx, L("Sort · " + InvActions.SortModes[InvActions.SortMode]), "sort", t, () =>
             {   // click sorts; click again within 2 s switches the order and sorts again
                 var p = Player.m_localPlayer; if (!p) return;
                 if (Time.unscaledTime - _lastSort < 2f) InvActions.SortMode = (InvActions.SortMode + 1) % InvActions.SortModes.Length;
@@ -89,7 +98,7 @@ namespace Jatify.UI
             });
             if (Azu.Drives)
             {   // AzuEPI's own screens, opened by its (hidden) toggle buttons; icon buttons after Sort
-                var tipPrefab = grid.m_elementPrefab.GetComponent<UITooltip>()?.m_tooltipPrefab; float ax = 505f;
+                var tipPrefab = grid.m_elementPrefab.GetComponent<UITooltip>()?.m_tooltipPrefab; float ax = min ? bx + 8f : 505f;
                 ax = IconAction(head, ax, "tab-eye", "Vanity", "Change how your gear looks without changing its stats (AzuEPI)", "AzuEPI_VanityToggleButton", tipPrefab, t);
                 ax = IconAction(head, ax, "shield-knot", "Loadouts", "Save sets of gear and put one on at once (AzuEPI)", "AzuEPI_LoadoutsToggleButton", tipPrefab, t);
                 IconAction(head, ax, "tab-book", "Stats", "Your full character sheet (AzuEPI)", "AzuEPI_StatsToggleButton", tipPrefab, t);
@@ -99,7 +108,7 @@ namespace Jatify.UI
             var mask = grid.GetComponent<RectMask2D>();                    // our rows sit outside vanilla's grid rect: do not clip them
             if (mask != null && mask.enabled) _l.Do(() => mask.enabled = false, () => { if (mask != null) mask.enabled = true; });
             if (!Cfg.Minimal) SectionLabel(_frame, "ACTION BAR", "KEYS 1–8", 285, 67, 529, t);   // Minimal: the action bar is on the HUD, under the window
-            _invLabel = SectionLabel(_frame, "INVENTORY", "", 285, Cfg.Minimal ? 67f : 184f, 529, t); _countsShown = null;
+            _invLabel = SectionLabel(_frame, "INVENTORY", "", Cfg.Minimal ? 285f + MinGridDx : 285f, Cfg.Minimal ? 67f : 184f, 529, t); _countsShown = null;
             // Food / Tools / Meads: three columns of six under the equipment (design .belts)
             var beltLine = Kit.Img(_frame, "BeltLine", null, Theme.C(t.glassLine)); _beltLine = beltLine.rectTransform;
             Knots.Divider(beltLine, true, Theme.C(t.accent));   // design .kdiv.shield: the shield knot above Food / Tools / Meads
@@ -233,6 +242,7 @@ namespace Jatify.UI
         private static void MinimalTabs(RectTransform info, RectTransform panel, List<(RectTransform b, TextMeshProUGUI lt, float w)> laid, ThemeData t)
         {
             panel.sizeDelta = new Vector2(670f, 56f);
+            panel.GetComponent<Image>().enabled = false; foreach (Transform c in panel) c.gameObject.SetActive(false);   // no panel: text on the scene, like the compass it replaces
             _l.Hide(info.Find("TitlePanel")?.gameObject);
             float x = -335f + 32f;
             foreach (var (b, lt, _) in laid)
@@ -241,6 +251,7 @@ namespace Jatify.UI
                 lt.fontSize = 13f; float w = Kit.W(lt) + 2f, cx = x + w / 2f; x += w + 14f;   // 14 apart: seven tabs and the gear fit in 670
                 _l.Rect(b, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f); r.anchoredPosition = new Vector2(cx, 2f); r.sizeDelta = new Vector2(w, 56f); });
                 lt.rectTransform.At(0, 0, w, 56); lt.alignment = TextAlignmentOptions.Center;
+                var sh = Fonts.Shadowed(Fonts.Medium); if (sh != null) lt.fontSharedMaterial = sh;   // readable on the bare scene
                 var tile = b.Find("jatify-tile") as RectTransform;
                 if (tile != null)
                 {   // the tile becomes the underline: 2 px, 10 px above the row's bottom; its fill unseen
@@ -439,7 +450,7 @@ namespace Jatify.UI
             bool belts = SpecialRows.On && !Cfg.Minimal;   // AzuEPI: its cells carry their own names; Minimal: the rows are on the HUD
             foreach (var l in _beltLabels) if (l != null && l.gameObject.activeSelf != belts) l.gameObject.SetActive(belts);
             if (_beltLine.gameObject.activeSelf != belts) _beltLine.gameObject.SetActive(belts);
-            _trash?.MoveTo(914f - 160f, Azu.Drives ? PanelBottom - 32f - 8f : TrashTop - 32f);   // AzuEPI: its quick slots fill the row under the grid, so the bottom right corner
+            _trash?.MoveTo(914f - 160f + (Cfg.Minimal ? MinGridDx : 0f), Azu.Drives ? PanelBottom - 32f - 8f : TrashTop - 32f);   // AzuEPI: its quick slots fill the row under the grid, so the bottom right corner
             if (BeltRows)
             {
                 _beltLine.At(285, BeltTop - 32f - 15f, 529, 1);
@@ -649,11 +660,11 @@ namespace Jatify.UI
             PlaceGrid();
             PlaceFrame();
             bool chest = _for.m_container != null && _for.m_container.gameObject.activeInHierarchy;
-            if (Cfg.Minimal) Place(_for.m_crafting, 1050f, 158f);   // Minimal: its panel at 1036, 144, under the tab row
+            if (Cfg.Minimal) Place(_for.m_crafting, 1050f, 102f);   // Minimal: its panel at 1036, 88, level with the inventory (the tabs are at the top of the screen)
             else Place(_for.m_crafting, 1044f, 204f);
             ChestPanel.Layout();
             if (_craftFade != null) { _craftFade.alpha = chest ? 0f : 1f; _craftFade.blocksRaycasts = !chest; _craftFade.interactable = !chest; }
-            if (Cfg.Minimal) PlaceBy(_for.m_info, _for.m_info.Find("jatify-panel") as RectTransform, 1036f, 88f);   // the slim tab row, top of the crafting window
+            if (Cfg.Minimal) PlaceBy(_for.m_info, _for.m_info.Find("jatify-panel") as RectTransform, (1920f - 670f) / 2f, 8f);   // the tab row, panel-less, top centre where the compass sits (hidden while the inventory is open)
             else Place(_for.m_info, 1080f, 39f); // inside the design's 670 x 140 character panel at (1030, 32); vanilla's name sits above its box
         }
 
@@ -665,7 +676,7 @@ namespace Jatify.UI
                 var el = c.GetComponent<InventoryElement>();
                 if (el == null || el.Position.x != 0 || el.Position.y != 0) continue;
                 var canvas = (RectTransform)Root.Canvas.transform;
-                float gx = Cfg.Minimal ? 445f + MinDx : 445f, gy = Cfg.Minimal ? 123f + MinDy : 123f;
+                float gx = Cfg.Minimal ? 445f + MinDx + MinGridDx : 445f, gy = Cfg.Minimal ? 123f + MinDy : 123f;
                 var target = canvas.TransformPoint(new Vector3(gx - canvas.rect.width / 2f, canvas.rect.height / 2f - gy, 0f));
                 ((RectTransform)c).GetWorldCorners(_c);
                 _for.m_player.position += target - _c[1];
@@ -684,9 +695,13 @@ namespace Jatify.UI
             if (Mathf.Abs(_frame.localScale.x - k) > 0.0001f) _frame.localScale = new Vector3(k, k, 1f);
             float fx = Cfg.Minimal ? 160f + MinDx : 160f, fy = Cfg.Minimal ? 32f + MinDy : 32f;
             _frame.position = canvas.TransformPoint(new Vector3(fx - canvas.rect.width / 2f, canvas.rect.height / 2f - fy, 0f));
+            if (_charPanel != null) _charPanel.At(0f, 0f, CharW, FrameH);
+            if (_bagPanel != null) _bagPanel.At(BagX, 0f, BagW, TrashTop + 60f - 32f);   // the Bag window ends under the trash
         }
-        // Minimal: the inventory window at 144, 88 instead of 160, 32 (everything in it moves along)
-        private const float MinDx = -16f, MinDy = 56f;
+        // Minimal: the inventory window at 144, 88 instead of 160, 32 (everything in it moves along); split in two windows,
+        // Character (0..266) and Bag (282..850), the grid 16 px further right for the Bag window's padding
+        private const float MinDx = -16f, MinDy = 56f, MinGridDx = 16f, CharW = 266f, BagX = 282f, BagW = 568f;
+        private static RectTransform _charPanel, _bagPanel;
 
         // moves `mover` so that `by`'s top-left lands on the design point (a panel drawn inside it, not its own rect)
         private static void PlaceBy(RectTransform mover, RectTransform by, float x, float y)
@@ -725,7 +740,7 @@ namespace Jatify.UI
             ChestPanel.Restore();
             _eq?.Destroy(); _eq = null; _tabs.Clear(); _tabOn = null; _badge = null; _badgeShown = -1;
             _trash?.Destroy(); _trash = null; _stats?.Destroy(); _stats = null;
-            _off.Clear(); _ours.Clear(); _frame = null; _beltLine = null; _beltLabels.Clear(); _for = null; _armor = _weight = null; _weightFill = null;
+            _off.Clear(); _ours.Clear(); _frame = null; _charPanel = _bagPanel = null; _beltLine = null; _beltLabels.Clear(); _for = null; _armor = _weight = null; _weightFill = null;
         }
     }
 
