@@ -54,8 +54,9 @@ The Hearth and Vanilla variants on the same artifact are not part of this progra
 **Players who already have the mod** see the first-run wizard once after updating, with three paths (user): keep their
 UI as it is (today's look stays available for them), switch to Minimal, or follow the wizard to set up their own.
 
-**The Food, Tools and Meads rows**: Minimal shows one hotbar and three mead quick slots on Z / X / C, so by default the
-Food and Tools bars are off and the Meads bar has 3 slots. Items in cells that a layout no longer shows are moved into
+**The Food, Tools and Meads rows** (settled in the design preview with the user): Minimal shows 3 food slots left of the
+hotbar (Shift + Z / X / C), 3 mead slots right of it (Z / X / C), and 4 tool slots above it (Alt + Z / X / C / V) that show
+only while Alt is held, pushing the vitals up while they show. Items in cells that a layout no longer shows are moved into
 the bag, and into the hold when the bag is full (user). The same applies when a player lowers their inventory size.
 Nothing is deleted: an item with nowhere else to go (bag and hold full) drops at the player's feet (user).
 
