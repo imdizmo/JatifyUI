@@ -86,17 +86,18 @@ namespace Jatify.UI
             _wShown = _wMaxShown = -1;
             // actions (design: To chests / Restock / Merge / Sort from x 105, 4 apart)
             float bx = min ? 70f : 105f; string L(string s) => min ? "" : s;   // Minimal: icon-only (the Bag window is narrower)
-            bx = Action(head, bx, L("To chests"), "to-chest", t, () => { var p = Player.m_localPlayer; if (p) InvActions.Say($"Put {InvActions.ToChests(p)} stack(s) into nearby chests"); });
-            bx = Action(head, bx, L("Restock"), "from-chest", t, () => { var p = Player.m_localPlayer; if (p) InvActions.Say($"Took {InvActions.Restock(p)} stack(s) from nearby chests"); });
-            bx = Action(head, bx, L("Merge"), "merge", t, () => { var p = Player.m_localPlayer; if (p) InvActions.Say(InvActions.Merge(p) ? "Merged stacks" : "Nothing to merge"); });
-            _sortText = null;
-            bx = Action(head, bx, L("Sort · " + InvActions.SortModes[InvActions.SortMode]), "sort", t, () =>
+            bx = Action(head, bx, L("To chests"), "to-chest", t, "To chests\nPuts what nearby chests already hold into them.", () => { var p = Player.m_localPlayer; if (p) InvActions.Say($"Put {InvActions.ToChests(p)} stack(s) into nearby chests"); });
+            bx = Action(head, bx, L("Restock"), "from-chest", t, "Restock\nTops up your stacks from nearby chests.", () => { var p = Player.m_localPlayer; if (p) InvActions.Say($"Took {InvActions.Restock(p)} stack(s) from nearby chests"); });
+            bx = Action(head, bx, L("Merge"), "merge", t, "Merge\nJoins split stacks of the same item.", () => { var p = Player.m_localPlayer; if (p) InvActions.Say(InvActions.Merge(p) ? "Merged stacks" : "Nothing to merge"); });
+            _sortText = null; _sortTip = null;
+            bx = Action(head, bx, L("Sort · " + InvActions.SortModes[InvActions.SortMode]), "sort", t, SortTip(), () =>
             {   // click sorts; click again within 2 s switches the order and sorts again
                 var p = Player.m_localPlayer; if (!p) return;
                 if (Time.unscaledTime - _lastSort < 2f) InvActions.SortMode = (InvActions.SortMode + 1) % InvActions.SortModes.Length;
                 _lastSort = Time.unscaledTime;
                 InvActions.Sort(p);
                 if (_sortText != null) _sortText.text = "Sort · " + InvActions.SortModes[InvActions.SortMode];
+                if (_sortTip != null) { var st = SortTip().Split('\n'); _sortTip.Set(st[0], st[1]); }
             });
             if (Azu.Drives)
             {   // AzuEPI's own screens, opened by its (hidden) toggle buttons; icon buttons after Sort
@@ -498,7 +499,11 @@ namespace Jatify.UI
         }
 
         private static TextMeshProUGUI _sortText; private static float _lastSort = -9f;
-        private static float Action(RectTransform head, float x, string label, string icon, ThemeData t, System.Action on)
+        private static UITooltip _sortTip;
+        private static string SortTip() => "Sort · " + InvActions.SortModes[InvActions.SortMode] + "\nClick to sort. Click again within 2 seconds for the next order.";
+
+        // tip: "title\ntext", shown on hover when the button has no label (Minimal)
+        private static float Action(RectTransform head, float x, string label, string icon, ThemeData t, string tip, System.Action on)
         {
             var (b, f) = Kit.Box(head, "jatify-act", Theme.C(t.raised), Theme.C(t.glassLine), 8);
             var tx = Kit.Text(b.rectTransform, "T", label, Fonts.Medium, 12.5f, Theme.C(t.dim)); tx.alignment = TextAlignmentOptions.MidlineLeft;
@@ -510,6 +515,12 @@ namespace Jatify.UI
             var cb = btn.colors; cb.highlightedColor = new Color(1.3f, 1.3f, 1.35f); btn.colors = cb;
             btn.onClick.AddListener(() => on());
             if (label.StartsWith("Sort")) _sortText = tx;
+            var tipPrefab = label.Length == 0 ? InventoryGui.instance?.m_playerGrid?.m_elementPrefab?.GetComponent<UITooltip>()?.m_tooltipPrefab : null;
+            if (tipPrefab != null)
+            {
+                var parts = tip.Split('\n'); var ut = b.gameObject.AddComponent<UITooltip>(); ut.m_tooltipPrefab = tipPrefab; ut.Set(parts[0], parts[1]);
+                if (icon == "sort") _sortTip = ut;
+            }
             return x + w + 6f;
         }
 
