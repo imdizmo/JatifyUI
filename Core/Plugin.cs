@@ -37,8 +37,10 @@ namespace Jatify.UI
                 Log.Info($"Jatify UI {Version} on a dedicated server: station list for players' Automation tab, Auto stations run while nobody is near");
                 return;
             }
+            Cfg.Detect(Config);   // before the first Bind writes the file
             ExtraRows.Bind(Config);
             Cfg.Bind(Config); Knots.Bind();
+            Cfg.Look.SettingChanged += (_, __) => { if (_theme != null) Root.Restyle(_theme.D); };   // a new look rebuilds through the restyle path, as a theme edit does
             HotKeys.Bind(Config);
             SpecialRows.BindKeys(Config);
             Windows.MainMenu = Config.Bind("HUD", "TitleScreen", true, "The title screen's character and world panels in Jatify's style.");

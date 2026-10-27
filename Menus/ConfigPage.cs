@@ -16,7 +16,7 @@ namespace Jatify.UI
     // option buttons, slider, key capture, text. A change is written to the entry and BepInEx saves it.
     internal static class ConfigFileExt
     {
-        internal static IEnumerable<ConfigEntryBase> Entries(this ConfigFile c) => c.Select(kv => kv.Value);
+        internal static IEnumerable<ConfigEntryBase> Entries(this ConfigFile c) => c.Select(kv => kv.Value).Where(e => !(e.Description?.Tags?.Contains(Cfg.Hidden) ?? false));   // bookkeeping entries (tagged Hidden) stay off the page
     }
 
     internal sealed class ConfigPage

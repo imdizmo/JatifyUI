@@ -1,4 +1,5 @@
 using BepInEx.Configuration;
+using System.Linq;
 
 namespace Jatify.UI
 {
@@ -14,9 +15,29 @@ namespace Jatify.UI
         internal enum Unlock { Grouped, Every, Off }
         internal static ConfigEntry<Unlock> UnlockNotices;
         internal static ConfigEntry<Clock> RealClock;
+        internal enum LookKind { Classic, Minimal }
+        internal static ConfigEntry<LookKind> Look;
+        internal static ConfigEntry<bool> WizardDone;
+        internal static bool Minimal => Look != null && Look.Value == LookKind.Minimal;
+        internal const string Hidden = "jatify.hidden";   // a ConfigDescription tag: kept in the file, not shown on the settings page
+
+        // a player coming from 0.2.0 or older: jatify.ui.cfg already has entries but no Look. Read before anything is bound
+        // (the first Bind writes the file, which would make a fresh install look like an update).
+        internal static bool Updated { get; private set; }
+        private static bool _detected;
+        internal static void Detect(ConfigFile c)
+        {
+            if (_detected) return; _detected = true;
+            if (!System.IO.File.Exists(c.ConfigFilePath)) return;
+            var lines = System.IO.File.ReadAllLines(c.ConfigFilePath);
+            Updated = lines.Any(l => System.Text.RegularExpressions.Regex.IsMatch(l, @"^\w+ = ")) && !lines.Any(l => l.StartsWith("Look = "));
+        }
 
         internal static void Bind(ConfigFile c)
         {
+            Detect(c);
+            Look = c.Bind("General", "Look", Updated ? LookKind.Classic : LookKind.Minimal, "Minimal: the clean default. Classic: Jatify UI's look before 0.3.0.");
+            WizardDone = c.Bind("General", "UpdateWizardDone", !Updated, new ConfigDescription("The one-time choice after updating from 0.2.0 was made.", null, Hidden));
             JatifyCursor = c.Bind("HUD", "JatifyCursor", true, "The Jatify mouse cursor instead of the system one.");
             CursorSize = c.Bind("HUD", "CursorSize", 96, new ConfigDescription("Cursor size in pixels.", new AcceptableValueList<int>(32, 48, 64, 96)));
             SlotBackdrops = c.Bind("HUD", "ActionBarPanels", true, "The glass panel behind the 1-8 bar and the tools bar; off: the slots stand on their own.");
