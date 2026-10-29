@@ -15,7 +15,7 @@
   </PropertyGroup>
   <!-- Dev tools (Dev/, not in the repo) only in dev builds: dotnet build -p:JatifyDev=true. A release build never contains them. -->
   <PropertyGroup Condition="'$(JatifyDev)' == 'true'">
-    <DefineConstants>$(DefineConstants);JATIFY_DEV</DefineConstants>
+    <DefineConstants>$(DefineConstants);JATIFY_DEV;JATIFY_MINIMAL</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="'$(JatifyDev)' != 'true'">
     <Compile Remove="Dev/**" />
