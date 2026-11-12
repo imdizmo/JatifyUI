@@ -948,7 +948,8 @@ namespace Jatify.UI
             _trash?.Place(_for.m_playerGrid);
             _trash?.TickDelete();
             var inv = p.GetInventory(); int used = 0, locked = 0, slots = 0;
-            Vector2 origin = default; bool azu = !SpecialRows.On; RectTransform c00 = null;
+            // PoV: its equipment rows stay hidden in the grid (it draws them on its own sheet), so nothing of ours lays them out
+            Vector2 origin = default; bool azu = !SpecialRows.On && !Pov.Drives; RectTransform c00 = null;
             if (azu && Es.Drives) { EsPanels(_for); foreach (Transform c in _for.m_playerGrid.m_gridRoot) { var e0 = c.GetComponent<InventoryElement>(); if (e0 != null && e0.Position.x == 0 && e0.Position.y == 0) { c00 = (RectTransform)c; origin = c00.anchoredPosition; break; } } }
             if (Es.Drives) _eq?.TickMeads(p, c00, origin, BeltSlot, !Folded);   // our meads beside its food slots
             else if (azu) { AzuPanels(_for); foreach (Transform c in _for.m_playerGrid.m_gridRoot) { var e0 = c.GetComponent<InventoryElement>(); if (e0 != null && e0.Position.x == 0 && e0.Position.y == 0) { origin = ((RectTransform)c).anchoredPosition; break; } } }

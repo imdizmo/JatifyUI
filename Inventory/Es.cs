@@ -103,9 +103,9 @@ namespace Jatify.UI
         internal static bool IsRing(string id) => id.IndexOf("Ring", StringComparison.OrdinalIgnoreCase) >= 0 || id.IndexOf("Neck", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
-    // whoever owns the player grid besides us (AzuEPI or ExtraSlots: they refuse to load together)
+    // whoever owns the player grid besides us (AzuEPI or ExtraSlots: they refuse to load together; PoV turns its rows off for either)
     internal static class SlotHost
     {
-        internal static bool Other => Azu.Drives || Es.Drives;
+        internal static bool Other => Azu.Drives || Es.Drives || Pov.Drives;
     }
 }
