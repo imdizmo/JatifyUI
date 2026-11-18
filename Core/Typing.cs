@@ -34,9 +34,10 @@ namespace Jatify.UI
 #endif
 
         [HarmonyPostfix, HarmonyPatch(typeof(Chat), nameof(Chat.HasFocus))]
-        private static void ChatFocus(ref bool __result) { if (!__result && (Active || ConfigPage.Open != null || DevPanelOpen || SmelterCard.Open || LayoutMode.On || LayoutMode.ExitFrame == Time.frameCount)) __result = true; }   // Layout mode: Valheim's Esc (inventory, menu) waits
+        // Layout mode: Valheim's Esc (inventory, menu) waits
+        private static void ChatFocus(ref bool __result) { if (!__result && (Active || ConfigPage.Open != null || WhatsNew.Open || DevPanelOpen || SmelterCard.Open || LayoutMode.On || LayoutMode.ExitFrame == Time.frameCount)) __result = true; }
 
         [HarmonyPostfix, HarmonyPatch(typeof(TextInput), nameof(TextInput.IsVisible))]
-        private static void TextVisible(ref bool __result) { if (!__result && (Active || ConfigPage.Open != null || UpdateWizard.Visible || DevPanelOpen || SmelterCard.Open || LayoutMode.On || LayoutMode.ExitFrame == Time.frameCount)) __result = true; }   // a settings page over the game: free cursor, no player input
+        private static void TextVisible(ref bool __result) { if (!__result && (Active || ConfigPage.Open != null || WhatsNew.Open || UpdateWizard.Visible || DevPanelOpen || SmelterCard.Open || LayoutMode.On || LayoutMode.ExitFrame == Time.frameCount)) __result = true; }   // a settings page over the game: free cursor, no player input
     }
 }

@@ -22,7 +22,7 @@ namespace Jatify.UI
             for (int i = 0; i < 3; i++)
             {   // 44 px circles, 12 px apart, right of the 52 px guardian power, bottoms aligned with it
                 var c = _c[i] = new Circle();
-                c.Root = minimal ? Kit.Node(dock, "Ability" + i).At(i * (s + 12f), 0f, s, s) : Kit.Node(dock, "Ability" + i).At(534 + 18 + 52 + 14 + i * 56, 168 - 8 - 44, 44, 44);
+                c.Root = minimal ? Kit.Node(dock, "Ability" + i).At(i * (s + 12f), 0f, s, s) : Kit.Node(dock, "Ability" + i).At(487 + 12 + 64 + 12 + i * 56, 34, 44, 44);
                 Kit.Img(c.Root, "Line", Kit.Circle(), Theme.C(t.glassLine), false).rectTransform.Fill();
                 Kit.Img(c.Root, "Fill", Kit.Circle(), Theme.C(t.glass), false).rectTransform.Fill(1f);
                 c.Icon = Kit.Img(c.Root, "Icon", null, Color.white, false); c.Icon.rectTransform.Fill(9f); c.Icon.preserveAspect = true;
@@ -39,11 +39,11 @@ namespace Jatify.UI
         {
             if (_bar == null)
             {
-                if (!_barLooked) { _barLooked = true; _barType = AccessTools.TypeByName("EpicLoot.Abilities.AbilityBar"); }   // once: TypeByName scans every type, and without EpicLoot it never finds one
+                if (!_barLooked) { _barLooked = true; _barType = Types.Find("EpicLoot.Abilities.AbilityBar"); }   // once (without EpicLoot it never finds one)
                 _bar = _barType != null && Hud.instance != null ? Hud.instance.GetComponentInChildren(_barType, true) : null;
                 if (_bar == null) { foreach (var c in _c) if (c.Root.gameObject.activeSelf) c.Root.gameObject.SetActive(false); return; }
                 _icons = Traverse.Create(_bar).Field("AbilityIcons").GetValue() as System.Collections.IList;
-                var it = AccessTools.TypeByName("EpicLoot.Abilities.AbilityIcon");
+                var it = Types.Find("EpicLoot.Abilities.AbilityIcon");
                 _fIcon = AccessTools.Field(it, "Icon"); _fCd = AccessTools.Field(it, "CooldownProgress"); _fKey = AccessTools.Field(it, "Binding"); _fSecs = AccessTools.Field(it, "CooldownText");
                 _hidden = _bar.GetComponent<CanvasGroup>() ?? _bar.gameObject.AddComponent<CanvasGroup>(); _hidden.alpha = 0f; _hidden.blocksRaycasts = false;
             }

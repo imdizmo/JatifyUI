@@ -9,26 +9,27 @@ namespace Jatify.UI
     [Serializable]
     internal class ThemeData
     {
-        public string glass = "#141416EB";     // panel fill
+        public int migrated;                    // 1: the 0.3.0 move from green to orange is done (once: green is a ready colour again)
+        public string glass = "#262323C5";     // panel fill
         public string glassLine = "#FFFFFF26";  // panel outline
-        public string line2 = "#FFFFFF29";      // stronger outline
+        public string line2 = "#FFFFFF33";      // stronger outline
         public string raised = "#2A2B30F2";     // slots, rows
         public string raised2 = "#2C2C32E6";    // switches, disabled buttons
         public string text = "#ECEEED";
         public string dim = "#B4B4BA";
         public string mute = "#80808A";
-        public string accent = "#22D67E";
-        public string accentSoft = "#22D67E24";
+        public string accent = "#EC8219";
+        public string accentSoft = "#EC821924";
         public string ember = "#F2703A";
-        public string warnText = "#F59B75";     // softer orange for warning text in the crafting panel (user)
+        public string warnText = "#E4892D";     // softer orange for warning text in the crafting panel (user)
         public string emberSoft = "#F2703A29";
         public string health = "#E5484D";
         public string stamina = "#F5B942";
-        public string eitr = "#5AA9FF";
+        public string eitr = "#740DFF";
         public float radius = 12f;              // panel corner radius, px at 1080p
         public float uiScale = 1f;              // on top of the 1080p reference scaling
         public float textSize = 15f;
-        public bool devBadge = true;
+        public bool devBadge = false;   // the dev build's "load #N" pill (user: off; theme.json devBadge true brings it back)
     }
 
     internal sealed class Theme : IDisposable
@@ -45,7 +46,7 @@ namespace Jatify.UI
             Directory.CreateDirectory(dir);
             _file = Path.Combine(dir, "theme.json");
             if (!File.Exists(_file)) File.WriteAllText(_file, JsonUtility.ToJson(D, true));
-            Read();
+            Read(); Migrate();
             _watch = new FileSystemWatcher(dir, "theme.json") { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size };
             _watch.Changed += (_, __) => _dirty = true;  // watcher threads only flag; Unity work happens in Tick
             _watch.Created += (_, __) => _dirty = true;
@@ -58,6 +59,49 @@ namespace Jatify.UI
             if (!_dirty) return;
             _dirty = false;
             if (Read()) { Log.Info("theme.json applied"); Changed?.Invoke(D); }
+        }
+
+        // 0.3.0: orange replaced green as the default. Every install wrote the old defaults into its file, so a token still at its
+        // old default moves to the new one; a colour the player picked stays.
+        private static readonly (string token, string was)[] Old =
+        {
+            ("glass", "#141416EB"), ("line2", "#FFFFFF29"), ("accent", "#22D67E"), ("accentSoft", "#22D67E24"), ("warnText", "#F59B75"), ("eitr", "#5AA9FF"),
+        };
+        private void Migrate()
+        {
+            if (D.migrated >= 1) return;
+            var fresh = new ThemeData(); bool moved = false;
+            foreach (var (token, was) in Old)
+            {
+                var f = typeof(ThemeData).GetField(token);
+                if (!string.Equals((string)f.GetValue(D), was, StringComparison.OrdinalIgnoreCase)) continue;
+                f.SetValue(D, f.GetValue(fresh)); moved = true;
+            }
+            D.migrated = 1;
+            try { File.WriteAllText(_file, JsonUtility.ToJson(D, true)); if (moved) Log.Info("theme.json: the old green defaults moved to the new orange ones"); }
+            catch (Exception e) { Log.Warn("theme.json not updated: " + e.Message); }
+        }
+
+        // the settings page's Colours section: one token to a new value, written to the file and applied at once (the
+        // watcher's own reload after it is harmless). The accent's soft tint follows the accent.
+        internal void Set(string token, string hex)
+        {
+            if (!Put(token, hex)) return;
+            try { File.WriteAllText(_file, JsonUtility.ToJson(D, true)); }
+            catch (Exception e) { Log.Warn("theme.json not saved: " + e.Message); }
+            Changed?.Invoke(D);
+        }
+
+        // the colour picker's preview: the UI restyles, theme.json stays as it was; Revert reads it back
+        internal void Preview(string token, string hex) { if (Put(token, hex)) Changed?.Invoke(D); }
+        internal void Revert() { if (Read()) Changed?.Invoke(D); }
+
+        private bool Put(string token, string hex)
+        {
+            var f = typeof(ThemeData).GetField(token); if (f == null || f.FieldType != typeof(string)) return false;
+            f.SetValue(D, hex);
+            if (token == "accent") D.accentSoft = hex.Substring(0, 7) + "24";
+            return true;
         }
 
         private bool Read()

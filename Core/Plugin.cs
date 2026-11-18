@@ -19,11 +19,14 @@ namespace Jatify.UI
     [BepInDependency(Azu.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "jatify.ui", Version = "0.3.0";
+        public const string Guid = "jatify.ui", Version = "0.4.0";
         internal static Plugin Instance;
         private Harmony _harmony;
         private Theme _theme;
         internal ThemeData ThemeData => _theme.D;
+        internal void SetColour(string token, string hex) => _theme.Set(token, hex);
+        internal void PreviewColour(string token, string hex) => _theme.Preview(token, hex);
+        internal void RevertColours() => _theme.Revert();
         private bool _dumped, _invStyled, _buildStyled;
 
         private void Awake()
@@ -34,6 +37,7 @@ namespace Jatify.UI
             if (Headless)
             {   // a dedicated server: no UI, only the world's station list and far Auto switches for players (ServerLink)
                 Cfg.Bind(Config); Smelters.Bind(Config);   // chest range and the Automation switch, for ServerAuto
+                AreaPickup.Bind(Config); CoinWeight.Bind(Config); OreScout.Bind(Config); Sync.Bind(Config);   // the settings it hands players who join
                 Log.Info($"Jatify UI {Version} on a dedicated server: station list for players' Automation tab, Auto stations run while nobody is near");
                 return;
             }
@@ -51,11 +55,13 @@ namespace Jatify.UI
             CraftQueue.Bind(Config);
             CoinWeight.Bind(Config);
             OreScout.Bind(Config);
+            Sync.Bind(Config);   // after every setting the server may hand over is bound
             EnemyBars.Bind(Config);
             AlertFlash.Bind(Config);
             TargetHealth.Bind(Config);
             DamageNumbers.Bind(Config);
             Timers.Bind(Config);
+            WhatsNew.Bind(Config);
             FindEmptySlotPatch.Pickup = Config.Bind("Inventory", "PickupOrder", FindEmptySlotPatch.Order.UnderHotbar, "Where picked-up items land: UnderHotbar (bag rows first, the hotbar last) or Vanilla.");
             TooltipKeys.On = Config.Bind("Inventory", "TooltipKeys", true, "Key hints (move, use, split, lock, delete) at the bottom of item tooltips.");
             _theme = new Theme(Paths.ConfigPath);
@@ -66,6 +72,8 @@ namespace Jatify.UI
             Root.Create(_theme);
             _theme.Changed += Root.Restyle;
             _theme.Changed += d => { if (InventoryGui.instance != null) { InventoryStyle.Apply(d); CraftingStyle.Apply(d); } if (Hud.instance != null) BuildStyle.Apply(d); if (Minimap.instance != null) MapStyle.Apply(d); if (Menu.instance != null) MenuStyle.Apply(d); StartMenu.Restore(); };
+            _theme.Changed += _ => DialogStyle.Restore();   // built again with the new colours on the next tick
+            _theme.Changed += _ => Look.FireTheme();   // after Jatify's own restyle
             Deeds.Model.Earned += OnEarned;
             _harmony = new Harmony(Guid);
             Patch(campfire: false);   // Campfire's in Start, once we know no standalone Campfire runs
@@ -80,6 +88,7 @@ namespace Jatify.UI
             foreach (var type in AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly))
             {
                 if (type.GetCustomAttributes(typeof(HarmonyPatch), true).Length == 0 || (type.Namespace == typeof(Campfire.Module).Namespace) != campfire) continue;
+                if (type.Namespace == "ServerSync") continue;   // ServerSync patches itself, once (Sync)
                 try { _harmony.CreateClassProcessor(type).Patch(); }
                 catch (Exception e) { Log.Error($"patch {type.Name} failed, that feature is off: {e.GetBaseException().Message}"); }
             }
@@ -91,6 +100,8 @@ namespace Jatify.UI
             if (Headless || _harmony == null) return;
             Epic.Started = true;   // every plugin has run its Awake: "not installed" is final now
             Safe("epicloot", () => Epic.Hook(_harmony));
+            Safe("quick-stack-store", () => Qss.Hook(_harmony));
+            Safe("dead-mods", DeadMods.Start);
             if (Campfire.Module.Standalone) { Log.Warn("the standalone Campfire plugin is installed: Jatify UI's built-in Campfire stays off (remove the standalone one to use the Start Screen switches)"); return; }
             Safe("campfire-init", () => Campfire.Module.Init(string.IsNullOrEmpty(Info.Location) ? null : System.IO.Path.GetDirectoryName(Info.Location)));
             if (Campfire.Module.On) Patch(campfire: true);
@@ -130,6 +141,7 @@ namespace Jatify.UI
             if (InventoryGui.instance == null && _invStyled) { _invStyled = false; InventoryStyle.Restore(); CraftingStyle.Restore(); }
             Safe("inventory", InventoryStyle.Tick);
             Safe("crafting", CraftingStyle.Tick);
+            Safe("dialogs", DialogStyle.Tick);
             if (Hud.instance != null && Player.m_localPlayer != null && !_buildStyled) { _buildStyled = true; Safe("build-apply", () => BuildStyle.Apply(_theme.D)); }
             if (Hud.instance == null && _buildStyled) { _buildStyled = false; BuildStyle.Restore(); }
             Safe("build", BuildStyle.Tick);
@@ -160,14 +172,19 @@ namespace Jatify.UI
             Safe("target-health", TargetHealth.Tick);
             Safe("map-marks", () => MapMarks.Tick(Minimap.instance));
             Safe("mod-slot-lift", ModSlots.TickStaged);
+            Safe("screen-check", ScreenCheck.Tick);
+            Safe("qss-hide", Qss.Tick);
+            Safe("dead-mods-tick", () => { DeadMods.Tick(); DeadMods.TickLate(); });
+            Safe("deprecated-mods", DeprecatedMods.Tick);
 #if JATIFY_DEV
             if (Dev.Build) Safe("test-panel", TestPanel.Tick);   // F8 test kit and shot.request: dev builds only
             if (Dev.Build) Safe("devshot", DevShot.Tick);
 #endif
-            Safe("config-page", () => ConfigPage.Open?.Tick());   // release builds too (key capture, closing with the menu)
+            Safe("config-page", () => ConfigPage.Open?.Tick());
+            Safe("whats-new", WhatsNew.Tick);   // release builds too (key capture, closing with the menu)
         }
 
-        private void LateUpdate() { if (Headless) return; Safe("vanilla-hud", VanillaHud.Tick); Safe("minimap", () => VanillaMinimap.Tick(Root.MapHole)); Safe("layout", InventoryStyle.Layout); Safe("notices", Notices.Tick); Safe("save-badge", SaveBadge.Tick); Safe("chest-peek", ChestPeek.Tick); Safe("graves", Graves.Tick); Safe("cursor", CursorSkin.Tick); Safe("hover-card", HoverCard.Tick); Safe("item-tip", ItemTip.Tick); Safe("epic-skin", EpicSkin.Tick); Safe("azu-hold", AzuHold.Tick); } // after the game's own HUD update and animators
+        private void LateUpdate() { if (Headless) return; Safe("vanilla-hud", VanillaHud.Tick); Safe("minimap", () => VanillaMinimap.Tick(Root.MapHole)); Safe("layout", InventoryStyle.Layout); Safe("fatewoven-bar", FateWoven.HoldBar); Safe("mod-layout", Look.TickLayout); Safe("notices", Notices.Tick); Safe("save-badge", SaveBadge.Tick); Safe("chest-peek", ChestPeek.Tick); Safe("graves", Graves.Tick); Safe("cursor", CursorSkin.Tick); Safe("hover-card", HoverCard.Tick); Safe("item-tip", ItemTip.Tick); Safe("tooltip-top", TooltipStyle.Tick); Safe("epic-skin", EpicSkin.Tick); Safe("azu-hold", AzuHold.Tick); } // after the game's own HUD update and animators
 
         private static void DevTeardown()
         {
@@ -240,10 +257,14 @@ namespace Jatify.UI
             ExtraRows.Unbind();
             try { ExtraRows.Remove(); } catch (Exception e) { Log.Error("extra rows: " + e); } // before unpatching: pack, shrink, nothing dropped
             try { _harmony?.UnpatchSelf(); } catch (Exception e) { Log.Warn("unpatch: " + e.Message); }
+            Safe("qss-unload", Qss.Unload);
+            Safe("dead-mods-stop", DeadMods.Stop);
+            Safe("deprecated-unload", DeprecatedMods.Destroy);   // its trash can back: it never spawns it twice
+            Safe("sync-unload", Sync.Unload);
             Safe("campfire-unload", Campfire.Module.Unload);   // after unpatching (its postfixes stay out of the hand-back), before Kit and Fonts go
             if (_theme != null) { _theme.Changed -= Root.Restyle; _theme.Dispose(); }
             Deeds.Model.Earned -= OnEarned;
-            Notices.Restore(); DevTeardown(); SaveBadge.Destroy(); ChestPeek.Destroy(); CursorSkin.Restore(); HoverCard.Destroy(); ItemTip.Destroy();
+            Notices.Restore(); DevTeardown(); SaveBadge.Destroy(); ChestPeek.Destroy(); DialogStyle.Restore(); CursorSkin.Restore(); HoverCard.Destroy(); ItemTip.Destroy();
             SettingsStyle.Restore();
             VanillaHud.Restore();
             VanillaMinimap.Restore();
@@ -256,7 +277,7 @@ namespace Jatify.UI
             MenuStyle.Restore();
             Windows.Restore();
             StartMenu.Restore();
-            ConfigPage.Open?.Close();
+            ConfigPage.Open?.Close(); WhatsNew.Destroy();
             Root.Destroy();
             LayoutMode.Unload(); Layout.Unload();
             Fonts.Unload();

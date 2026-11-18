@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -25,8 +26,8 @@ namespace Jatify.UI
         {
             _t = t; bool min = MinimalBuilt = Cfg.Minimal;
             if (min) { W = 168f; Map = 168f; Pad = 0f; }
-            var (line, _) = Kit.Box(parent, "Minimap", min ? Color.clear : Theme.C(t.glass), min ? Color.clear : Theme.C(t.glassLine), 12);
-            _root = line.rectTransform;
+            var (line, fill) = Kit.Box(parent, "Minimap", Theme.C(t.glass), Theme.C(t.glassLine), 12);
+            _root = line.rectTransform; _panelLine = line; _panelFill = fill;
             _root.anchorMin = _root.anchorMax = _root.pivot = new Vector2(1f, 1f);
             _root.anchoredPosition = new Vector2(-28f, min ? -26f : -24f); _root.sizeDelta = new Vector2(W, Pad + Map + 6 + 18 + 4 + 18 + Pad);
             Layout.Apply("minimap", _root);
@@ -35,17 +36,18 @@ namespace Jatify.UI
             _biome = Kit.Text(_root, "Biome", "", Fonts.Bold, 13f, Theme.C(t.text)); _biome.rectTransform.At(Pad, y, 110, 18); _biome.alignment = TextAlignmentOptions.MidlineLeft;
             _coords = Kit.Text(_root, "Coords", "", Fonts.Mono, 11f, Theme.C(t.dim)); _coords.rectTransform.At(W - Pad - 90, y, 90, 18); _coords.alignment = TextAlignmentOptions.MidlineRight;
             y += 22;
-            _day = Kit.Text(_root, "Day", "", Fonts.Mono, 11f, Theme.C(t.dim)); _day.rectTransform.At(Pad, y, 170, 18); _day.alignment = TextAlignmentOptions.MidlineLeft;
+            _day = Kit.Text(_root, "Day", "", Fonts.Mono, 11f, Theme.C(t.dim)); _day.rectTransform.At(Pad, y, W - 2 * Pad - 56, 18); _day.alignment = TextAlignmentOptions.MidlineLeft;
+            _day.enableAutoSizing = true; _day.fontSizeMin = 8f; _day.fontSizeMax = 11f;   // ends before the wind: the real clock ran under it (#22)
             // wind: an arrow pointing where the wind blows, relative to the camera, then five strength bars
             var arrow = Kit.Node(_root, "Wind").At(W - Pad - 52, y + 3, 12, 12);
-            var icon = Kit.IconImg(arrow, "arrow-up", Theme.C(t.dim), 12f); icon.rectTransform.At(0, 0, 12, 12);   // a whole arrow (user: the stick and square read as broken)
+            var icon = Kit.IconImg(arrow, "arrow-up", Theme.C(t.dim), 14f); icon.rectTransform.At(-1, -1, 14, 14);   // a whole arrow (user: the stick and square read as broken)
             arrow.pivot = new Vector2(0.5f, 0.5f); arrow.anchoredPosition += new Vector2(6f, -6f);
             _windArrow = arrow;
             for (int i = 0; i < 5; i++)
             {
                 float h = 4 + i * 2;
                 _bars[i] = Kit.Panel(_root, "Bar" + i, Theme.C(t.mute), 2);
-                _bars[i].rectTransform.At(W - Pad - 32 + i * 6, y + 15 - h, 3, h);
+                _bars[i].rectTransform.At(W - Pad - 34 + i * 7, y + 15 - h, 4, h);
             }
             if (min)
             {   // Minimal: the biome and "Day N" on one line under the map; no coordinates, clock or wind
@@ -55,8 +57,57 @@ namespace Jatify.UI
             }
         }
 
+        // MinimapPanel off (the default, user): no glass card behind the map and its lines, as in the Minimal look; switched live
+        private readonly Image _panelLine, _panelFill; private int _panel = -1, _windPanel = -1; private Material[] _mat0;
+        private readonly System.Collections.Generic.List<GameObject> _shades = new System.Collections.Generic.List<GameObject>(), _windShades = new System.Collections.Generic.List<GameObject>();
+        private sealed class TextShade : MonoBehaviour
+        {   // a shade copy follows its line's text and size
+            internal TMP_Text Src, Me;
+            private void LateUpdate() { if (Src == null || Me == null) return; if (Me.text != Src.text) Me.text = Src.text; if (Me.fontSize != Src.fontSize) Me.fontSize = Src.fontSize; }
+        }
+        private void TickPanel()
+        {
+            int on = !MinimalBuilt && Cfg.MinimapPanel != null && Cfg.MinimapPanel.Value ? 1 : 0; if (on == _panel) return; _panel = on;   // the Minimal look: never a card
+            _panelLine.color = on == 1 ? Theme.C(_t.glassLine) : Color.clear; _panelFill.color = on == 1 ? Theme.C(_t.glass) : Color.clear;
+            // with no card behind them the lines read against the world (user: unreadable; a strip behind them, no): white with a
+            // solid dark outline and shadow
+            bool bare = on == 0;
+            foreach (var (x, font, dim) in new[] { (_biome, Fonts.Bold, false), (_coords, Fonts.Mono, true), (_day, Fonts.Mono, true) })
+            {
+                if (_mat0 == null) _mat0 = new Material[3];
+                int k = x == _biome ? 0 : x == _coords ? 1 : 2; if (_mat0[k] == null) _mat0[k] = x.fontSharedMaterial;
+                x.fontSharedMaterial = _mat0[k];
+                x.color = bare ? Color.white : Theme.C(dim ? _t.dim : _t.text);
+            }
+            // the edge: four black copies of each line a pixel off it, drawn behind (TMP's own outline is too thin on these fonts)
+            if (_shades.Count == 0)
+                foreach (var x in new[] { _biome, _coords, _day })
+                    foreach (var d in new[] { new Vector2(1.2f, -1.2f), new Vector2(-1f, -1f), new Vector2(1f, 1f), new Vector2(-1f, 1f) })
+                    {
+                        var c = Object.Instantiate(x.gameObject, x.transform.parent); c.name = x.name + "-shade";
+                        var ct = c.GetComponent<TextMeshProUGUI>(); ct.color = new Color(0f, 0f, 0f, 0.85f); ct.raycastTarget = false;
+                        var crt = (RectTransform)c.transform; crt.anchoredPosition = x.rectTransform.anchoredPosition + d; c.transform.SetSiblingIndex(x.transform.GetSiblingIndex());
+                        var f = c.AddComponent<TextShade>(); f.Src = x; f.Me = ct; _shades.Add(c);
+                    }
+            foreach (var c in _shades) if (c != null) c.SetActive(bare);
+            foreach (var b in _bars) if (b != null) b.color = bare ? Color.white : Theme.C(_t.mute);
+            // the wind arrow and bars: crisp, one soft drop shadow each (user: an outline all round smudged them)
+            var arrow = _windArrow.GetComponentInChildren<Image>(); if (arrow != null) arrow.color = bare ? Color.white : Theme.C(_t.dim);
+            if (_windShades.Count == 0)
+                foreach (var g in _bars.Cast<Image>().Append(arrow))
+                {
+                    if (g == null) continue;
+                    var c = Object.Instantiate(g.gameObject, g.transform.parent); c.name = g.name + "-shade";
+                    var ci = c.GetComponent<Image>(); ci.color = new Color(0f, 0f, 0f, 0.7f); ci.raycastTarget = false;
+                    var crt = (RectTransform)c.transform; crt.anchoredPosition = g.rectTransform.anchoredPosition + new Vector2(1f, -1f); c.transform.SetSiblingIndex(g.transform.GetSiblingIndex());
+                    _windShades.Add(c);
+                }
+            foreach (var c in _windShades) if (c != null) c.SetActive(bare);
+        }
+
         internal void Tick(Player p)
         {
+            TickPanel();
             var map = Minimap.instance;
             bool cover = Menu.IsVisible() || ConfigPage.Open != null || InventoryGui.IsVisible() && !MinimalBuilt;   // Minimal: it stays up with the inventory open (user)   // design: no minimap over the pause menu or the inventory
             bool show = map != null && map.m_smallRoot != null && map.m_smallRoot.activeInHierarchy && !cover;
@@ -81,14 +132,14 @@ namespace Jatify.UI
                 {
                     _dayN = day; _min = min; _real = real;
                     var now = System.DateTime.Now;
-                    string clock = real < 0 ? "" : Cfg.RealClock.Value == Cfg.Clock.H24 ? $"  ·  {now:HH:mm}" : $"  ·  {now:h:mm tt}";
+                    string clock = real < 0 ? "" : Cfg.RealClock.Value == Cfg.Clock.H24 ? $" · {now:HH:mm}" : $" · {now:h:mm tt}";
                     _day.text = MinimalBuilt ? $"Day {day}" : $"Day {day} · {min / 60:00}:{min % 60:00}{clock}";
                 }
                 var cam = GameCamera.instance;
                 var wd = env.GetWindDir();
                 _windArrow.localEulerAngles = new Vector3(0f, 0f, -Quaternion.LookRotation(wd).eulerAngles.y);   // as Valheim's marker on this north-up map (user: ours pointed the other way)
                 int n = Mathf.Clamp(Mathf.CeilToInt(env.GetWindIntensity() * 5f), 0, 5);
-                if (n != _windN) { _windN = n; for (int i = 0; i < 5; i++) _bars[i].color = Theme.C(i < n ? _t.text : _t.mute); }
+                if (n != _windN || _panel != _windPanel) { _windN = n; _windPanel = _panel; for (int i = 0; i < 5; i++) _bars[i].color = _panel == 0 ? (i < n ? Color.white : new Color(0f, 0f, 0f, 0.4f)) : Theme.C(i < n ? _t.text : _t.mute); }   // no panel: lit white, the rest dark (user: read as a smudge)
             }
         }
 

@@ -14,8 +14,10 @@ namespace Jatify.UI
     internal sealed class Compass
     {
         private const float PPD = 3.2f;
-        private readonly float W;   // 580 (Classic), 480 (Minimal)
-        internal bool MinimalBuilt;
+        private readonly float W;   // 580, or 480 in the Minimal look
+        internal readonly bool MinimalBuilt;
+        // the Minimal look always has its compass; any other look by the setting
+        internal static bool WantMinimal => Cfg.Minimal || Cfg.CompassMinimal != null && Cfg.CompassMinimal.Value;
         private readonly RectTransform _root;
         internal RectTransform Root => _root;
         private readonly RectTransform[] _ticks = new RectTransform[72];
@@ -34,7 +36,7 @@ namespace Jatify.UI
 
         internal Compass(Transform parent, ThemeData t)
         {
-            bool min = MinimalBuilt = Cfg.Minimal;   // Minimal: one faint line, letters only, no band or ticks, 480 wide at top 18
+            bool min = MinimalBuilt = WantMinimal;   // Minimal (the look, or the setting): one faint line, letters only, no band or ticks, 480 wide
             W = min ? 480f : 580f;
             _root = Kit.Node(parent, "Compass");
             _root.anchorMin = _root.anchorMax = _root.pivot = new Vector2(0.5f, 1f);

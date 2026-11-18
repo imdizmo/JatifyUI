@@ -12,9 +12,14 @@ a lot of small conveniences you stop noticing after an hour.
   more in Jatify UI's look), [AzuExtendedPlayerInventory](https://thunderstore.io/c/valheim/p/Azumatt/AzuExtendedPlayerInventory/)
   [2.6.4] (its slots, quick slots, vanity, loadouts and stats drawn by Jatify UI) and
   [AzuCraftyBoxes](https://thunderstore.io/c/valheim/p/Azumatt/AzuCraftyBoxes/) [1.8.28] (it pays for crafting from chests; Jatify UI counts
-  through it).
+  through it), [ExtraSlots](https://thunderstore.io/c/valheim/p/shudnal/ExtraSlots/) [1.2.21] (its slots in Jatify's panel and HUD in place of ours),
+  [Backpacks](https://thunderstore.io/c/valheim/p/Smoothbrain/Backpacks/) [1.3.10], [AdventureBackpacks](https://thunderstore.io/c/valheim/p/Vapok/AdventureBackpacks/) [2.4.6] and
+  [RustyBags](https://thunderstore.io/c/valheim/p/RustyMods/RustyBags/) [1.3.5] (a tab for each bag you wear),
+  [Quick Stack Store](https://thunderstore.io/c/valheim/p/Goldenrevolver/Quick_Stack_Store_Sort_Trash_Restock/) [1.4.16] (Jatify's chest buttons use its
+  actions), Valheim Enchantment System [1.9.18], [Advanced_Backpacks](https://thunderstore.io/c/valheim/p/Hypnogoogic/Advanced_Backpacks/) [1.1.0]
+  and [Fate Woven](https://valheim.hexium.gg/mods/processq/FateWoven) [0.2.1957] (its panel opens from a tab on the inventory's edge).
 - **Language:** English only for now.
-- **Version:** 0.3.0, made for Valheim 1.0.20.
+- **Version:** 0.4.0, made for Valheim 1.0.21.
 - **Controls:** mouse and keyboard; there's no gamepad support yet.
 
 Most parts can be switched off on their own, and taking the mod out keeps your character and items (see *Taking it
@@ -56,7 +61,7 @@ follows describes Classic where the two differ.
       **Manage saves** for backups, restoring and moving saves between your computer and the cloud.
     - Before Valheim deletes a save, a copy goes to a `campfire-backups` folder.
 
-![The character screen: Rayla at the fire, worlds on the left, characters on the right](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/charscreen.webp)
+![The character screen: Sigrid at the fire, worlds on the left, characters on the right](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/charscreen.webp)
 
 ![A world's modifiers](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/cs-modifiers.webp)
 
@@ -71,16 +76,16 @@ follows describes Classic where the two differ.
 
 ### 2. Out in the world
 
-![The HUD in the Meadows: a boss bar under the compass, nameplates, the achievement tracker and the action bars](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/hud.webp)
+![The HUD in the Meadows at dawn: the compass, the minimap, health, stamina, eitr and adrenaline, and the action bars](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/hud.webp)
 
 - **Health, stamina and eitr:** rounded bars with numbers.
-    - The **1–8** bar sits on a glass panel with the **tools** bar to its left; the panels can be switched off.
-    - **Food** and **meads** each have a labelled column on the right edge, with their keys.
-- **Minimap card:** biome, coordinates, day and time, and the wind; it can also show your computer's clock.
+    - The **1–8** bar with the **tools** bar to its left; `ActionBarPanels` puts glass panels behind them.
+    - **Food** and **meads** have a bar of their own right of the 1–8 bar, with their keys.
+- **Minimap:** biome, coordinates, day and time, and the wind; it can also show your computer's clock.
 - **Nameplates** over creatures and players:
-    - Larger and easier to read, with the creature's stars underneath and a knot at each end.
+    - A fine line with the name between two small knots and the creature's stars underneath.
     - Other players' names are red when their PvP is on and blue when it's off.
-- **Bosses** get a long bar under the compass with their portrait touching its end.
+- **Bosses** get a long bar under the compass, with their portrait at its end if you turn on `BossIcon`.
 - **Sailing:** the ship's controls and the wind are restyled while you steer.
 - **Raids:** a banner under the compass names the raid, with the time left as a thin bar.
 
@@ -88,7 +93,7 @@ follows describes Classic where the two differ.
 
 - **Riding:** you get a portrait frame for your mount (Fed or Hungry, its health and stamina) next to your own bars.
 
-![Riding: the mount frame next to Rayla's bars](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/mount.webp)
+![Riding: the mount frame next to Sigrid's bars](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/mount.webp)
 
 - **Damage numbers:**
     - In Norse lettering.
@@ -97,9 +102,9 @@ follows describes Classic where the two differ.
 ![A sword hit on a training dummy: the damage number, its nameplate and a skill-up banner](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/damage.webp)
 
 - **The compass** shows map pins near you with their distance.
-- **Cheat flags:** while god mode, ghost, flying, no-cost or devcommands is on, a small strip left of the compass says so.
+- **Cheat flags:** while god mode, ghost, flying, no-cost or devcommands is on, a tab in the top left says so.
 
-![The cheat flags strip left of the compass, with god mode on](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/flags.webp)
+![The cheat flags strip in the top left, with god mode on](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/flags.webp)
 
 - **Messages:**
     - Valheim's messages are restyled, and saving shows a small "Saving world… / World saved" line under the compass.
@@ -137,11 +142,11 @@ follows describes Classic where the two differ.
     - Pickups never land there by accident.
 - **Where pickups land:** the bag rows first, the hotbar last, never a locked slot.
 - **Worn gear** leaves the grid for an equipment column around a live view of your character, with durability on each
-  slot and the PvP switch above it.
+  slot; the PvP switch sits in the top panel.
     - The **Wishbone** and **Wisplight** have slots of their own, and keys you pick up go into a key pouch; doors still
       take them from there.
-    - Underneath are your stats and resistances, counting meads and set bonuses.
-    - A **Skills** tab beside it lists every skill with its level and progress, sorted as you choose.
+    - A **Stats** tab lists your stats and resistances, counting meads and set bonuses.
+    - A **Skills** tab lists every skill with its level and progress, sorted as you choose.
 
 ![The skills tab](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/skills.webp)
 
@@ -282,7 +287,7 @@ Seven tabs beside your inventory:
 - **Players:** who is here, where they are if they share their position, and the invite code to copy. The host and
   admins can kick.
 
-![The Players page (Steam name and id blurred)](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/players.webp)
+![The pause menu: the world card, with What's new! on it](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/menu.webp)
 
 - **Jatify UI:** every setting on one searchable page. Changes apply at once.
 - **Mods:** the same page for every other mod's settings.
@@ -317,8 +322,7 @@ Seven tabs beside your inventory:
 | Open a station's Auto card | hold Left Shift while using it |
 | Fold the achievement tracker | U |
 
-Most of these can be changed under `Keys`; Ctrl + Q, Ctrl + E, Ctrl + F and Alt + click are fixed. Food and mead
-slots 4–6, `Merge`, `Sort` and the chest buttons are free to bind.
+Most of these can be changed under `Keys`; Ctrl + Q, Ctrl + E, Ctrl + F and Alt + click are fixed. `Merge`, `Sort` and the chest buttons are free to bind.
 
 ---
 
@@ -326,7 +330,10 @@ slots 4–6, `Merge`, `Sort` and the chest buttons are free to bind.
 
 - **Settings** are saved in `BepInEx/config/jatify.ui.cfg`. Change them on the *Jatify UI* page in the pause menu,
   in a BepInEx configuration manager, or in the file.
-- **Colours and size:** every colour, the corner radius, the text size and the interface scale live in `BepInEx/config/jatify.ui/theme.json`.
+- **Colours and size:** the accent, panel, text and bar colours can be picked under *Colours* on the *Jatify UI* settings page:
+  a ready colour, a hex code, or any colour from the picker behind the colour wheel. In a world, the picker's *Preview*
+  shows the real inventory and HUD in the colour before you apply it. Every colour, the corner radius, the text size and
+  the interface scale live in `BepInEx/config/jatify.ui/theme.json`.
     - Save the file and the game restyles itself while you play.
 - **Ornaments:** the knotwork can be switched off for plain panels (`Panels` → `Knotwork`).
 - **Cursor:** Jatify's cursor comes in four sizes, or you can keep your system's (`HUD` → `JatifyCursor`, `CursorSize`).
@@ -343,7 +350,12 @@ slots 4–6, `Merge`, `Sort` and the chest buttons are free to bind.
       What they make waits on the station until someone running Jatify comes by.
     - It answers each player's Automation tab with all their stations, not just the ones loaded around them.
 - **When you host**, your game is the server, so that already works.
-- **No server rules:** every setting is the player's own; a server can't switch features on or off for its players.
+- **Server settings:** a server running Jatify hands its gameplay settings to the players who join (Automation, chest
+  range, crafting and building from chests, coin weight, ore and dungeon detection). Each player's own come back when
+  they leave; looks and keys are always the player's own.
+    - **Server > LockConfiguration** (on): only the server's admins (Valheim's `adminlist.txt`) change them in game.
+      Off: anyone on the server can. The settings page shows the server's value on those rows.
+    - A server without Jatify changes nothing, and nobody is turned away for not having it.
 - **Item chests and locked chest slots** are saved on the chest itself, so every player running Jatify sees and keeps
   to them.
 
@@ -353,10 +365,44 @@ slots 4–6, `Merge`, `Sort` and the chest buttons are free to bind.
 
 - **VNEI:** read by the Compendium. VNEI's own button by the crafting tabs is hidden, since the Compendium replaces it.
     - VNEI's favourites and the Compendium's marks are the same list.
+- **Valheim Enchantment System:** its enchant button sits beside Repair in Jatify's look, and item tooltips and the
+  crafting details show the scrolls an item takes, with how many you have.
+- **Fate Woven:** its panel opens from a tab on the inventory's left edge, with Fate Woven's icon, in place of its
+  floating button. Its panel and a chest share crafting's spot: whichever you opened last shows.
+- **Advanced_Backpacks:** its portal-slot dock keeps its own look. Crafting from chests never uses one of its backpacks,
+  and the trash won't destroy one that still holds items.
 - **Campfire:** built in as the character screen. If the standalone Campfire mod is installed, Jatify leaves the
   character screen, the party at the fire and the loading screen to it.
 - **Mods by the same author** (MapTeleport, AdminHammer, BuffMeDaddy) use Jatify's fonts and theme colours when it's
   installed. Without it they keep the same panels and colours, with Valheim's fonts.
+
+---
+
+## For mod authors
+
+Jatify has a small public class, `Jatify.UI.Look`, for mods that want to fit in. Find it at runtime, so your mod never
+needs Jatify to load. Please use it rather than hooking into Jatify's panels or reading `theme.json`: both change
+between versions, and this class only ever gains methods. Each method has one signature, so a lookup by name works.
+
+```csharp
+// BepInEx plugin GUID "jatify.ui"; returns null without Jatify
+var look = BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue("jatify.ui", out var p) && p.Instance != null
+    ? p.Instance.GetType().Assembly.GetType("Jatify.UI.Look") : null;
+look?.GetMethod("AddHeaderButton").Invoke(null, new object[] { "MyMod.Runes", runesIcon, "Runes", "Opens your runes", (Action)OpenRunes, 0, null });
+```
+
+| Member | What it does |
+|---|---|
+| `Version` (const int) | 2 here. Check it before using something newer than 1. |
+| `Color(token)`, `Font(kind)`, `Rounded(r)`, `Ring(r)`, `Icon(name)` | Jatify's theme colours, fonts, panel sprites and icons. |
+| `ThemeChanged` (event) | The player changed the theme; read the colours again. |
+| `AddHeaderButton(id, icon, title, tooltip, onClick, order, lit)`, `RemoveHeaderButton(id)` | A square button in the inventory header, after Jatify's own. `lit` (optional, `Func<bool>`) shows it lit while your window is open. |
+| `WindowRect(name)`, `LayoutChanged` (event) | Where Jatify draws `inventory`, `crafting`, `character`, `chest`, `health` and `hotbar`, in screen pixels (origin bottom left); `Rect.zero` while hidden. |
+| `AddStatusBar(id, label, colour, value, max, order)`, `RemoveStatusBar(id)` | A bar in the HUD's health column, in the row under stamina, while `max` is above 0. |
+| `SetReserve(bar, amount)` | A darker reserved part at the end of `health`, `stamina` or `eitr`. `null` clears it. |
+| `Keys()` | Jatify's set keys by setting name, to warn about clashes. |
+
+A callback that throws is logged with its id and switched off; it never breaks the UI.
 
 ---
 
@@ -387,20 +433,29 @@ Without the mod:
 - Stations on Auto have no per-item limits yet.
 - Ore detection doesn't check line of sight.
 - No gamepad support.
-- Other mods' extra equipment slots (backpacks, quivers and the like) are untested and may not show in Jatify's windows.
+- Extra slots from mods not listed under *Works with* are untested; they may only show on the Mod slots tab, or not at all.
 
 ---
 
 ## Good to know
 
-- Jatify makes no web requests. The only thing it opens outside the game is your saves folder, from *Manage saves*.
+- Jatify makes no web requests. Outside the game it only opens your saves folder (from *Manage saves*), and the Discord and Buy me a coffee pages when
+  you click them.
 - Problems and ideas: [GitHub issues](https://github.com/imdizmo/JatifyUI/issues).
 
 ---
 
 ## Changes
 
-**0.1.0:** first release.
+- **0.4.0:** a colour picker with a live preview, Fate Woven and Advanced_Backpacks support, version 2 of the API for
+  mod authors, key hints at the screen's edge.
+- **0.3.0:** orange look and new icon, a reworked inventory and HUD, ExtraSlots, backpack and Quick Stack Store support,
+  a What's new window.
+- **0.2.1:** Valheim Enchantment System support, server settings for everyone on a server, an A to Z skill order.
+- **0.2.0:** EpicLoot, AzuExtendedPlayerInventory and AzuCraftyBoxes support, a faster build menu, fixes.
+- **0.1.0:** first release.
+
+The full notes are in the changelog (Thunderstore's Changelog tab, or `CHANGELOG.md` in the download).
 
 ---
 
@@ -409,6 +464,7 @@ Without the mod:
 - **Fonts:** Space Grotesk and JetBrains Mono, both under the SIL Open Font License; Valheim's own Norse and Averia fonts
   for titles and lore.
 - **Icons:** [Phosphor Icons](https://phosphoricons.com) (MIT), redrawn where needed.
+- **Server settings:** [ServerSync](https://github.com/blaxxun-boop/ServerSync) by blaxxun (MIT-0), built in.
 - **Loading art:** Iron Gate's Valheim press kit.
 - **Knotwork:** drawn for Jatify.
 - **Code:** written together with Claude (Anthropic's AI), which shows up as a co-author in the commit history.

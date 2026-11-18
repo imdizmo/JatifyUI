@@ -378,18 +378,19 @@ namespace Jatify.UI
         private static void HintBar(RectTransform w, ThemeData t)
         {
             var bar = Kit.Node(w, "Hints").At(Side, WH - Bar, WW - Side, Bar);
+            var rows = Kit.Node(bar, "Keys").Fill(); HintRows.Register(rows.gameObject);   // the key rows go with the KeyHints setting; Undo stays
             float x = 16f;
             var hints = new List<(string, string)> { ("Double-click", "pin"), ("Click", "cross off"), ("Right-click", "remove"), ("Middle", "ping"), ("Drag", "move"), ("Wheel", "zoom") };
 #if JATIFY_DEV
             if (Dev.Build) hints.Add(("Alt + right", "teleport"));
 #endif
             foreach (var (k, what) in hints)
-                x += HoverCard.Row(bar, k, what, x, 11f, t) + 18f;
+                x += HoverCard.Row(rows, k, what, x, 11f, t) + 18f;
             var (ub, _) = Kit.Box(bar, "Undo", Theme.C(t.raised), Theme.C(t.line2), 7); ub.rectTransform.At(x + 6, 8, 92, 28); ub.raycastTarget = true;   // design: bring back the last removed pin
             ub.gameObject.AddComponent<Button>().onClick.AddListener(UndoRemove);
             _undo = Kit.Text(ub.rectTransform, "T", "", Fonts.Medium, 12f, Color.white); _undo.alignment = TextAlignmentOptions.Center; _undo.rectTransform.Fill();
             var close = Kit.Node(bar, "Close").At(WW - Side - 90, 0, 90, Bar);
-            HoverCard.Row(close, "M", "close", 0f, 11f, t);
+            HoverCard.Row(close, "M", "close", 0f, 11f, t); HintRows.Register(close.gameObject);
         }
 
         private static void UndoRemove()
@@ -403,8 +404,23 @@ namespace Jatify.UI
         private static void NameField(RectTransform large, ThemeData t)
         {
             var f = _nameField = large.Find("NameField") as RectTransform; if (f == null) return;   // by name: its type lives in an assembly we don't reference
-            _l.Img(f.GetComponent<Image>(), Kit.Rounded(8), new Color(0f, 0f, 0f, 0.35f));
-            foreach (var x in f.GetComponentsInChildren<TMP_Text>(true)) _l.Txt(x, Fonts.Medium, 14f, x.name == "Placeholder" ? Theme.C(t.mute) : Color.white);
+            // a raised box that reads as a field on the card, and a placeholder that says what it's for (#33: dark on the dark card,
+            // it went unseen)
+            // user: still faint on the map, so it gets a lit outline like the crafting search box, and left-set, larger text
+            _l.Img(f.GetComponent<Image>(), Kit.Rounded(8), Color.clear);
+            var (fl, _) = Kit.Box(f, "jatify-field", Theme.C(t.raised), Theme.C(t.line2), 8); _l.Own(fl); fl.raycastTarget = false;
+            fl.rectTransform.Fill(); fl.transform.SetAsFirstSibling();
+            foreach (var x in f.GetComponentsInChildren<TMP_Text>(true))
+            {
+                _l.Txt(x, Fonts.Medium, 15f, x.name == "Placeholder" ? Theme.C(t.dim) : Color.white);
+                var tx = x; var al = tx.alignment; _l.Do(() => tx.alignment = TextAlignmentOptions.MidlineLeft, () => { if (tx != null) tx.alignment = al; });
+                if (x.name == "Placeholder") { var was = tx.text; _l.Do(() => tx.text = "Name (optional)", () => { if (tx != null) tx.text = was; }); }
+            }
+            if (f.GetComponent<TMP_InputField>() is TMP_InputField inp)
+            {
+                var (cc, cust) = (inp.caretColor, inp.customCaretColor);
+                _l.Do(() => { inp.customCaretColor = true; inp.caretColor = Theme.C(t.accent); }, () => { if (inp != null) { inp.customCaretColor = cust; inp.caretColor = cc; } });
+            }
             _l.Rect(f, r => r.sizeDelta = new Vector2(236f, 34f));
             // design "addpin": a card around vanilla's field with the pin's type and Cancel / Add pin
             var (card, _) = Kit.Box(large, "jatify-addpin", Theme.C(t.glass), Theme.C(t.glassLine), 10); _l.Own(card); card.raycastTarget = true;
@@ -528,7 +544,7 @@ namespace Jatify.UI
                 if (fp != _nameField.anchoredPosition) _nameField.anchoredPosition = fp;
                 _addCard.anchoredPosition = fp + new Vector2(0f, 17f + 12f);
             }
-            if (_undo != null) { _undo.text = Removed.Count > 0 ? $"\u21b6 Undo ({Removed.Count})" : "\u21b6 Undo"; _undo.color = Removed.Count > 0 ? Color.white : Theme.C(t.mute); }
+            if (_undo != null) { _undo.text = Removed.Count > 0 ? $"\u21a9 Undo ({Removed.Count})" : "\u21a9 Undo"; _undo.color = Removed.Count > 0 ? Color.white : Theme.C(t.mute); }
             if (_cone != null && m.m_largeMarker != null) { _cone.anchoredPosition = m.m_largeMarker.anchoredPosition; _cone.localRotation = m.m_largeMarker.localRotation; _cone.gameObject.SetActive(m.m_largeMarker.gameObject.activeSelf); }
             // sizes (design: pins 40-150 %, names 0-150 %, 0 hides them)
             float ps = 48f * Cfg.MapPinSize.Value / 100f;

@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using HarmonyLib;
 using TMPro;
@@ -31,6 +32,8 @@ namespace Jatify.UI
         private static Equipment _eq;
         private static Trash _trash;
         internal static Trash TrashSlot => _trash;
+        internal static RectTransform Frame => _frame;
+        internal static RectTransform InfoPanel => _for != null && _for.m_info != null ? _for.m_info.Find("jatify-panel") as RectTransform : null;
         private static int _rowsShown = -1;
         private static Image _weightFill;
         private static int _armorShown = -1, _wShown = -1, _wMaxShown = -1;
@@ -64,6 +67,7 @@ namespace Jatify.UI
             _frame = Kit.Node(panel, "jatify-frame"); _frame.SetAsFirstSibling(); _ours.Add(_frame.gameObject);
             var (line, pfill) = Kit.Box(_frame, "jatify-panel", Theme.C(t.glass), Theme.C(t.line2), 14);
             line.rectTransform.Fill(); line.raycastTarget = true;           // the panel swallows clicks like the wood did
+            _panel = line.rectTransform; _acts.Clear();
             Knots.Corners(line, pfill, 14, Theme.C(t.accent));
             bool min = Cfg.Minimal;
             if (min)
@@ -75,8 +79,8 @@ namespace Jatify.UI
                 var ct = _charTitle = Kit.Text(_frame, "CharTitle", "", Fonts.Norse, 22f, Theme.C(t.text)); ct.alignment = TextAlignmentOptions.Center; ct.rectTransform.At(70, 0, CharW - 140, 52); ct.overflowMode = TextOverflowModes.Ellipsis;   // the player's name, centred (user), clear of the PvP switch (PlaceFrame)
                 _charLine = Kit.Img(_frame, "CharHeadLine", null, Theme.C(t.glassLine)).gameObject; ((RectTransform)_charLine.transform).At(3, 52, CharW - 6, 1);   // inside the border (2 px sprite margin + the 1 px line)
             }
-            var head = Kit.Node(_frame, "jatify-header").At(min ? BagX : 0, 0, min ? BagW : 850, 52);
-            var hl = Kit.Img(_frame, "HeadLine", null, Theme.C(t.glassLine)); hl.rectTransform.At((min ? BagX : 0) + 3, 52, (min ? BagW : 850) - 6, 1);   // inside the border
+            var head = _head = Kit.Node(_frame, "jatify-header").At(min ? BagX : 0, 0, min ? BagW : 850, 52);
+            var hl = Kit.Img(_frame, "HeadLine", null, Theme.C(t.glassLine)); hl.rectTransform.At(min ? BagX + 3 : 0, 52, min ? BagW - 6 : 850, 1); _headLine = hl.rectTransform;   // Minimal: inside the border
             var title = Kit.Text(head, "Title", min ? "Bag" : "Inventory", Fonts.Norse, 22f, Theme.C(t.text)); title.alignment = TextAlignmentOptions.MidlineLeft; title.rectTransform.At(18, 0, 90, 52);
             // weight chip (with its mini bar) and armour chip, right-aligned (design: 668 / 791, 30 tall)
             // Weight stays in the header (user: clearer than Carry in the card); Armour lives in the stats card
@@ -87,13 +91,14 @@ namespace Jatify.UI
             _wShown = _wMaxShown = -1;
             // actions (design: To chests / Restock / Merge / Sort from x 105, 4 apart)
             float bx = min ? 70f : 105f; string L(string s) => min ? "" : s;   // Minimal: icon-only (the Bag window is narrower)
-            bx = Action(head, bx, L("To chests"), "to-chest", t, "To chests\nPuts what nearby chests already hold into them.", () => { var p = Player.m_localPlayer; if (p) InvActions.Say($"Put {InvActions.ToChests(p)} stack(s) into nearby chests"); });
-            bx = Action(head, bx, L("Restock"), "from-chest", t, "Restock\nTops up your stacks from nearby chests.", () => { var p = Player.m_localPlayer; if (p) InvActions.Say($"Took {InvActions.Restock(p)} stack(s) from nearby chests"); });
+            bx = Action(head, bx, L("To chests"), "to-chest", t, "To chests\nPuts what nearby chests already hold into them.", () => { var p = Player.m_localPlayer; if (p && !Qss.QuickStack(p)) InvActions.Say($"Put {InvActions.ToChests(p)} stack(s) into nearby chests"); });
+            bx = Action(head, bx, L("Restock"), "from-chest", t, "Restock\nTops up your stacks from nearby chests.", () => { var p = Player.m_localPlayer; if (p && !Qss.Restock(p)) InvActions.Say($"Took {InvActions.Restock(p)} stack(s) from nearby chests"); });
             bx = Action(head, bx, L("Merge"), "merge", t, "Merge\nJoins split stacks of the same item.", () => { var p = Player.m_localPlayer; if (p) InvActions.Say(InvActions.Merge(p) ? "Merged stacks" : "Nothing to merge"); });
             _sortText = null; _sortTip = null;
             bx = Action(head, bx, L("Sort · " + InvActions.SortModes[InvActions.SortMode]), "sort", t, SortTip(), () =>
             {   // click sorts; click again within 2 s switches the order and sorts again
                 var p = Player.m_localPlayer; if (!p) return;
+                if (Qss.Sort(p)) return;   // Quick Stack Store: its sort, by its own settings
                 if (Time.unscaledTime - _lastSort < 2f) InvActions.SortMode = (InvActions.SortMode + 1) % InvActions.SortModes.Length;
                 _lastSort = Time.unscaledTime;
                 InvActions.Sort(p);
@@ -107,12 +112,14 @@ namespace Jatify.UI
                 ax = IconAction(head, ax, "shield-knot", "Loadouts", "Save sets of gear and put one on at once (AzuEPI)", "AzuEPI_LoadoutsToggleButton", tipPrefab, t);
                 IconAction(head, ax, "tab-book", "Stats", "Your full character sheet (AzuEPI)", "AzuEPI_StatsToggleButton", tipPrefab, t);
             }
+            _tipPrefab = grid.m_elementPrefab.GetComponent<UITooltip>()?.m_tooltipPrefab;
+            BuildModButtons();
             _armorShown = _wShown = _wMaxShown = -1;
             _eq = new Equipment(_frame, t, grid.m_elementPrefab.GetComponent<UITooltip>()?.m_tooltipPrefab);
             var mask = grid.GetComponent<RectMask2D>();                    // our rows sit outside vanilla's grid rect: do not clip them
             if (mask != null && mask.enabled) _l.Do(() => mask.enabled = false, () => { if (mask != null) mask.enabled = true; });
             if (!Cfg.Minimal) SectionLabel(_frame, "ACTION BAR", "KEYS 1–8", 285, 67, 529, t);   // Minimal: the action bar is on the HUD, under the window
-            _invLabel = SectionLabel(_frame, "INVENTORY", "", Cfg.Minimal ? 285f + MinGridDx : 285f, Cfg.Minimal ? 67f : 184f, 8f * Pitch - Gap, t); _countsShown = null;
+            _invLabel = SectionLabel(_frame, "INVENTORY", "", Cfg.Minimal ? 285f + MinGridDx : 285f, Cfg.Minimal ? 67f : 184f - BagLift, Cfg.Minimal ? 8f * Pitch - Gap : 529f, t); _countsShown = null;
             // Food / Tools / Meads: three columns of six under the equipment (design .belts)
             var beltLine = Kit.Img(_frame, "BeltLine", null, Theme.C(t.glassLine)); _beltLine = beltLine.rectTransform;
             Knots.Divider(beltLine, true, Theme.C(t.accent));   // design .kdiv.shield: the shield knot above Food / Tools / Meads
@@ -123,9 +130,31 @@ namespace Jatify.UI
                 _beltLabels.Add(bl.rectTransform);
             }
             _beltsLaid = -1;
+            // the folds as tabs like the trash (user): the bars' under the trash on the right edge, the gear's off the left edge level
+            // with the action bar
+            if (!Cfg.Minimal) _fold = EdgeTab("jatify-bars-tab", false, "Icon_Radial_WeaponsTools", "Tools, food and meads", "Shows or hides the Tools, Food and Meads rows. They keep working from the HUD.", () => { if (Cfg.BarsCollapsed != null) Cfg.BarsCollapsed.Value = !Cfg.BarsCollapsed.Value; }, t, g, down: true);
+            // the column's two tabs work as a switch (user): the open one's tab closes the column, the other's switches to it.
+            // Mod slots (other mods' slots on a page of their own) shows only when a mod adds any
+            if (!Cfg.Minimal) _modsTab = EdgeTab("jatify-mods-tab", true, "box", "Mod slots", "Shows other mods' slots: backpacks, jewellery, tomes, lanterns...", () => Column(true), t, g);
+            if (!Cfg.Minimal) _gearTab = EdgeTab("jatify-gear-tab", true, "host_helmet_icon", "Character", "Shows or hides the character, gear, skills and stats column.", () => Column(false), t, g);
+            // Fate Woven's panel: a tab under the column's (FateWoven.cs); its icon is Fate Woven's own, taken once it shows
+            if (FateWoven.On && !Cfg.Minimal)
+            {
+                _fwTab = EdgeTab("jatify-fatewoven-tab", true, "box", "Fate Woven", "Opens or closes Fate Woven: abilities, runes, mastery and blessings.", FateWoven.Toggle, t, g);
+                var fic = _fwTab.Find("Clip/Tab/Icon")?.GetComponent<Image>(); if (fic != null) fic.enabled = false;
+            }
             // the trash sits under the grid (design position); the item detail box beside it was removed (user)
             StyleInfo(g.m_info, t);
             _trash = new Trash(_frame, t);
+            // the key pouch: a tab like the trash's, just above it (user)
+            if (!Cfg.Minimal)
+            {   // Minimal: the pouch is in the Bag window (PlacePouch)
+                _keyTab = Kit.Node(_frame, "jatify-keys-tab").At(849, 0, 52, 60);
+                var kclip = Kit.Node(_keyTab, "Clip").Fill(); kclip.gameObject.AddComponent<RectMask2D>();   // under the canvas, so the tooltip isn't clipped
+                var kc = _keyTab.gameObject.AddComponent<Canvas>(); kc.overrideSorting = true; kc.sortingOrder = (_frame.GetComponentInParent<Canvas>()?.rootCanvas.sortingOrder ?? 600) + 1; _keyTab.gameObject.AddComponent<GraphicRaycaster>();
+                var (kb, _) = Kit.Box(kclip, "Tab", Theme.C(t.glass), Theme.C(t.line2), 10); kb.rectTransform.At(-12, 0, 64, 60);
+                _eq?.MovePouch(_keyTab, _frame, 850f - 208f - 10f, 0f);
+            }
             _stats = new StatsCard(_frame, t);
             LayBelts();
             var cg = ContainerGrid(g);
@@ -241,6 +270,7 @@ namespace Jatify.UI
             gb.raycastTarget = true; var gbtn = gb.gameObject.AddComponent<Button>(); gbtn.targetGraphic = gf;
             gbtn.onClick.AddListener(() => { InventoryGui.instance?.Hide(); ConfigPage.Show(Root.Canvas.transform, t, false); });
             if (Cfg.Minimal) gb.rectTransform.anchoredPosition = new Vector2(335f - 12f - 16f, 2f);   // the tab row's right end
+            else if (_eq != null) _l.Own(_eq.MovePvp(info, new Vector2(303f - 16f - 8f - 27f, 37f)));   // PvP left of the settings button (user)
         }
 
         // Minimal: one slim row of text tabs (no tiles or icons), 670 x 56; the open one in the accent with a 2 px underline (PaintTabs);
@@ -314,10 +344,12 @@ namespace Jatify.UI
         internal static Vector2 CellDesign(int x, int y)
         {
             if (y == 0) return new Vector2(x * Pitch, 0f);
-            if (y < SpecialRows.Start) return new Vector2(x * Pitch, (Cfg.Minimal ? 0f : 117f) + (y - 1) * Pitch);   // Minimal: the bag in the action bar's place
+            if (y < SpecialRows.Start) return new Vector2(x * Pitch, (Cfg.Minimal ? 0f : 117f - BagLift) + (y - 1) * Pitch);   // Minimal: the bag in the action bar's place
             int band = y - SpecialRows.Start;
-            if (!SpecialRows.On) return new Vector2(x * Pitch, BeltTop - 123f + band * Pitch);   // AzuEPI's equipment / quick cells: rows under the grid, lined up with it
-            if (BeltRows) return new Vector2(66f + x * Pitch, BeltTop - 123f + band * Pitch);          // a row under the grid, after its label
+            if (!SpecialRows.On && !Es.Drives) return new Vector2(x * Pitch, BeltTop - 123f + band * Pitch);   // AzuEPI's equipment / quick cells: rows under the grid, lined up with it
+            if (BeltRows && Strip) return new Vector2(19f - 285f + StripX(band, x), BeltTop - 123f + BeltLabel);   // one strip across the panel: Tools, Food, Meads (user)
+            if (BeltRows) return band == 1 ? new Vector2(x * RowPitch, BeltTop - 123f + RowLabel)             // narrow: Tools first, a row under the grid, its label over its first slot (user)
+                : new Vector2((band == 2 ? MeadsX : 0f) + x * RowPitch, BeltTop - 123f + 2f * RowLabel + RowPitch);   // then Food and Meads side by side
             if (BeltBlocks) return new Vector2(band * BlockStep + (x % 2) * Pitch, BlockTop - 123f + (x / 2) * Pitch);   // 2 x 3 blocks under the grid
             return new Vector2(179f - 445f + band * 90f, 548f - 123f + x * Pitch);                   // a column under the equipment
         }
@@ -325,9 +357,27 @@ namespace Jatify.UI
         // Food / Tools / Meads (live design): three rows under the inventory grid while they fit above the trash,
         // three columns under the equipment once more rows would make them overlap it.
         private static int InvRows => SpecialRows.Start - 1;                                             // rows under the action bar
-        private static float BagTop => Cfg.Minimal ? 123f : 240f;   // Minimal: no action bar row in the window, the bag starts where it was
-        private static float BeltTop => BagTop + InvRows * Pitch - 7f + 30f;                              // screen y of the first belt row
-        internal static bool BeltRows => BeltTop + SpecialRows.Count * Pitch - 7f <= 852f - 10f;         // short inventories: three rows
+        private const float BagLift = 30f;   // the bag closer under the action bar (user: the gap was too wide)
+        private static float BagTop => Cfg.Minimal ? 123f : 240f - BagLift;   // Minimal: no action bar row in the window, the bag starts where it was
+        private static float BeltTop => Mathf.Max(240f - BagLift + InvRows * Pitch - 7f, Strip ? CharBottom : 0f) + (UnderBag ? 14f : 30f);
+        // the strip (user: the bottom was mostly empty): all twelve under both columns, 64 apart, a 15 px gap between the groups; only
+        // with the gear column shown (narrow, it is too wide: the two rows under the grid instead)
+        // the strip across both columns, unless Tools / Food / Meads fit under the bag beside a tall left column (ExtraSlots' rows
+        // under the doll, a short bag): then two rows under the bag and no divider (user: save the bottom space)
+        private static bool Strip => !Narrow && !UnderBag;
+        // under the bag the cells are smaller (user), so the two rows end above where the strip would; else the strip
+        private static bool UnderBag => !Narrow && GridBottom + 14f + 2f * (UbLabel + UbPitch) - (UbPitch - UbSlot) < CharBottom + 30f + BeltLabel + Pitch - 7f;
+        private const float UbSlot = 60f, UbPitch = 67f, UbLabel = 30f;   // full size again (user)
+        private static float RowPitch => UnderBag ? UbPitch : Pitch;
+        private static float RowLabel => UnderBag ? UbLabel : BeltLabel;
+        internal static float BeltSlot => UnderBag ? UbSlot : Slot;   // not via BeltRows: that asks BeltH, which asks this
+        private const float StripPitch = 64f, StripGap = 15f;
+        private static float StripX(int band, int x) => (band == 1 ? 0f : band == 0 ? 6f * StripPitch + StripGap : 9f * StripPitch + 2f * StripGap) + x * StripPitch;
+        private static float CharBottom => 67f + 420f + 32f + Equipment.ExtraRowsBelow(_azuExtras.Count) + EsBelow;   // the Character page's end (the Stats tab's card fits above it)                              // screen y of the first belt row
+        internal static bool BeltRows => BeltTop + BeltH - 7f <= 852f - 10f;         // short inventories: Tools, then Food and Meads
+        private const float BeltLabel = 30f;                                          // each row's label sits over it, above the key caps
+        private static float BeltH => Strip ? BeltLabel + Pitch : 2f * (RowLabel + RowPitch) - (RowPitch - BeltSlot) + 7f;   // callers take the 7 px gap off again
+        private static float MeadsX => SpecialRows.ShortWidth * RowPitch;                  // Meads' cells right after Food's 3: one bar (user)
         // more rows (user): Food / Tools / Meads as 2 x 3 blocks side by side under the grid, labels above; the
         // panel grows. Columns under the equipment only when even that would leave the screen.
         private const float BlockStep = 157f;                                                           // 2 slots (127) + 30 between blocks
@@ -335,6 +385,139 @@ namespace Jatify.UI
         private static float BlocksBottom => BlockTop + 3f * Pitch - 7f;
         internal static bool BeltBlocks => !BeltRows && BlocksBottom + 18f <= 1062f;
         private static RectTransform _beltLine; private static readonly List<RectTransform> _beltLabels = new List<RectTransform>(); private static int _beltsLaid = -1;
+        // the Tools / Food / Meads rows fold away with a button on their line (user); the items stay and work from the HUD
+        private static bool Folded => !Cfg.Minimal && (SpecialRows.On || Es.Drives) && Cfg.BarsCollapsed != null && Cfg.BarsCollapsed.Value;
+        // the left column folded (GearCollapsed, user): everything shifts left by its width and the panel narrows; the header's
+        // actions show their icons only so the weight still fits
+        private static bool Narrow => !Cfg.Minimal && Cfg.GearCollapsed != null && Cfg.GearCollapsed.Value;
+        private static float Lx => Narrow ? 266f : 0f;
+        private static RectTransform _panel, _head, _headLine; private static int _narrowLaid = -1;
+        private static readonly List<(RectTransform rt, TMPro.TextMeshProUGUI tx, float w)> _acts = new List<(RectTransform, TMPro.TextMeshProUGUI, float)>();
+        private static void LayNarrow()
+        {
+            if (Cfg.Minimal) return;   // Minimal lays its own header out (the Bag window)
+            int key = (Narrow ? 1 : 0) + _icons.Count * 2; if (_frame == null || key == _narrowLaid) return; _narrowLaid = key;
+            bool n = Narrow;
+            foreach (var name in new[] { "jatify-equipment", "jatify-stats" }) { var c = _frame.Find(name); if (c != null) c.gameObject.SetActive(!n); }
+            if (_panel != null) { _panel.offsetMin = new Vector2(Lx, 0f); _panel.offsetMax = Vector2.zero; }
+            _head?.At(Lx, 0, 850 - Lx, 52); _headLine?.At(Lx, 52, 850 - Lx, 1);
+            // the actions with their labels, then the icon buttons (AzuEPI's, other mods'), left of the weight chip; when that
+            // doesn't fit, the actions show their icons only (as narrow); icons that still don't fit are hidden
+            float limit = 850f - Lx - 17f - 202f - 6f, full = 105f;
+            foreach (var (_, _, w) in _acts) full += w + 6f;
+            bool icon = n || full + 15f + _icons.Count * 36f - 6f > limit;
+            float x = 105f;
+            foreach (var (rt, tx, w) in _acts)
+            {
+                if (rt == null) continue; float ww = icon ? 32f : w;
+                rt.anchoredPosition = new Vector2(x, 0f); rt.sizeDelta = new Vector2(ww, 30f); if (tx != null) tx.gameObject.SetActive(!icon); x += ww + 6f;
+            }
+            x += 15f;   // a gap between the actions and the icon buttons
+            int hidden = 0;
+            foreach (var rt in _icons)
+            {
+                if (rt == null) continue; bool fits = x + 30f <= limit;
+                if (rt.gameObject.activeSelf != fits) rt.gameObject.SetActive(fits); if (!fits) { hidden++; continue; }
+                rt.anchoredPosition = new Vector2(x, 0f); x += 36f;
+            }
+            if (hidden > 0) Log.Warn($"inventory header: {hidden} mod button(s) don't fit and are hidden");
+            _beltsLaid = -1;
+        }
+        private static RectTransform _fold, _keyTab, _gearTab, _modsTab, _fwTab; private static int _colLit = -1; private static bool _fwLit;
+
+        // worn bags (Backpacks, AdventureBackpacks, RustyBags): a tab each above the key pouch's, the bag's own icon, lit while open; a
+        // click opens it as its own key does, or switches to it (user: their keys work, this shows them cleanly); on a lit tab it closes
+        // it and crafting comes back (Backpacks' pack no longer opens with the inventory, Bags.NoAutoOpen)
+        private static readonly List<RectTransform> _bagTabs = new List<RectTransform>(); private static readonly List<ItemDrop.ItemData> _bagFor = new List<ItemDrop.ItemData>(), _worn = new List<ItemDrop.ItemData>();
+        private static float _bagsAt; private static readonly List<int> _bagLit = new List<int>();
+        private static void TickBagTabs()
+        {
+            if (_frame == null || !Bags.Any || Time.unscaledTime < _bagsAt) return;
+            _bagsAt = Time.unscaledTime + 0.25f;
+            Bags.Worn(Player.m_localPlayer, _worn);
+            float lastRow = 240f - BagLift - 32f + (InvRows - 1) * Pitch;
+            for (int i = 0; i < Mathf.Max(_worn.Count, _bagTabs.Count); i++)
+            {
+                if (i >= _bagTabs.Count)
+                {
+                    int n = i; var t = Plugin.Instance.ThemeData;
+                    _bagTabs.Add(EdgeTab("jatify-bag-tab", false, "box", "Bag", "", () => { FateWoven.Close(); if (n < _bagFor.Count && _bagFor[n] != null) { if (Bags.IsOpen(_bagFor[n])) Bags.CloseAll(InventoryGui.instance); else Bags.Open(_bagFor[n]); } }, t, InventoryGui.instance));
+                    _bagFor.Add(null); _bagLit.Add(-1);
+                }
+                var tab = _bagTabs[i]; bool on = i < _worn.Count;
+                if (tab.gameObject.activeSelf != on) tab.gameObject.SetActive(on);
+                if (!on) { _bagFor[i] = null; continue; }
+                var cv = tab.GetComponent<Canvas>(); if (cv != null && !cv.overrideSorting) { cv.overrideSorting = true; cv.sortingOrder = (_frame.GetComponentInParent<Canvas>()?.rootCanvas.sortingOrder ?? 600) + 1; }   // dropped while hidden
+                tab.At(850f - 1f, lastRow - 66f * (i + 2), 52, 60);   // up from the key pouch's tab
+                var it = _worn[i];
+                if (_bagFor[i] != it)
+                {
+                    _bagFor[i] = it; _bagLit[i] = -1;
+                    var ic = tab.GetComponentsInChildren<Image>(true).FirstOrDefault(x => x.name == "Icon"); if (ic != null) ic.sprite = it.GetIcon();
+                    var tip = tab.GetComponentInChildren<UITooltip>(true); if (tip != null) tip.Set(Localization.instance.Localize(it.m_shared.m_name), "Opens or closes it.");
+                }
+                int lit = Bags.IsOpen(it) ? 1 : 0; if (lit != _bagLit[i]) { _bagLit[i] = lit; Tint(tab, lit == 1); }
+            }
+        }
+        // a line from the lit bag tab to the bag's panel, a small diamond where it meets it (user: which tab is that panel's)
+        private static RectTransform _link, _linkLine, _linkDot; private static readonly Vector3[] _lc = new Vector3[4];
+        private static void BagLink()
+        {
+            RectTransform from = null;
+            for (int i = 0; i < _bagTabs.Count && i < _bagLit.Count; i++) if (_bagLit[i] == 1 && _bagTabs[i] != null && _bagTabs[i].gameObject.activeInHierarchy) { from = _bagTabs[i]; break; }
+            var to = ChestPanel.Frame;
+            if (from == null || to == null || !to.gameObject.activeInHierarchy || FateWoven.Covers)
+            {
+                if (_link != null && _link.gameObject.activeSelf) _link.gameObject.SetActive(false);
+                return;
+            }
+            if (_link == null || _link.parent != from)
+            {   // on the tab, whose canvas draws over the inventory and the bag's panel
+                if (_link != null) UnityEngine.Object.Destroy(_link.gameObject);
+                _link = Kit.Node(from, "jatify-bag-link"); _link.anchorMin = _link.anchorMax = _link.pivot = new Vector2(0.5f, 0.5f); _link.sizeDelta = Vector2.zero;
+                var c = Theme.C(_t.accent);
+                var line = Kit.Img(_link, "Line", null, c, false); line.raycastTarget = false; _linkLine = line.rectTransform; _linkLine.anchorMin = _linkLine.anchorMax = new Vector2(0.5f, 0.5f); _linkLine.pivot = new Vector2(0f, 0.5f);
+                var dot = Kit.Img(_link, "Dot", null, c, false); dot.raycastTarget = false; _linkDot = dot.rectTransform; _linkDot.anchorMin = _linkDot.anchorMax = new Vector2(0.5f, 0.5f); _linkDot.sizeDelta = new Vector2(8f, 8f); _linkDot.localEulerAngles = new Vector3(0f, 0f, 45f);
+            }
+            if (!_link.gameObject.activeSelf) _link.gameObject.SetActive(true);
+            _link.localPosition = Vector3.zero;   // at the tab's own origin: the points below are in its local space
+            from.GetWorldCorners(_lc); var a = (_lc[2] + _lc[3]) / 2f;   // the tab's right edge, halfway up
+            to.GetWorldCorners(_lc); float edge = 24f * Root.Canvas.transform.lossyScale.y;
+            var b = new Vector3(_lc[0].x, Mathf.Clamp(a.y, _lc[0].y + edge, _lc[1].y - edge), a.z);   // the panel's left edge, level with the tab where it can be
+            Vector2 la = from.InverseTransformPoint(a), lb = from.InverseTransformPoint(b), d = lb - la;
+            _linkLine.localPosition = la; _linkLine.sizeDelta = new Vector2(d.magnitude, 2f); _linkLine.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
+            _linkDot.localPosition = lb;
+        }
+
+        private static void Column(bool mods)
+        {
+            if (_eq == null || Cfg.GearCollapsed == null) return;
+            if (!Narrow && _eq.OnMods == mods) { Cfg.GearCollapsed.Value = true; return; }   // its page is open: close the column
+            _eq.OnMods = mods; Cfg.GearCollapsed.Value = false;
+        } private static TMPro.TextMeshProUGUI _foldText;
+        // a tab off the panel's edge: square where it meets the panel (its box runs 12 px back under a clip), rounded outside, one icon;
+        // on its own layer so the bag grid and Valheim's drop area under it don't take the click
+        private static RectTransform EdgeTab(string name, bool left, string icon, string topic, string text, System.Action click, ThemeData t, InventoryGui g, bool down = false)
+        {
+            var tab = Kit.Node(_frame, name).At(0, 0, down ? 60 : 52, down ? 52 : 60);
+            var cv = tab.gameObject.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = (_frame.GetComponentInParent<Canvas>()?.rootCanvas.sortingOrder ?? 600) + 1; tab.gameObject.AddComponent<GraphicRaycaster>();
+            var clip = Kit.Node(tab, "Clip").Fill(); clip.gameObject.AddComponent<RectMask2D>();   // under the canvas: tooltips opened on it aren't clipped
+            var (b, f) = Kit.Box(clip, "Tab", Theme.C(t.glass), Theme.C(t.line2), 10); b.raycastTarget = true;
+            if (down) b.rectTransform.At(0, -12, 60, 64); else b.rectTransform.At(left ? 0 : -12, 0, 64, 60);   // down: hangs from the panel's bottom edge
+            // Valheim's own sprites in their colours (user's pick: the horned helmet, the crossed axe and sword)
+            var ic = Kit.Img(b.rectTransform, "Icon", Kit.Icon(icon), new Color(1f, 1f, 1f, 0.75f), false); ic.preserveAspect = true;
+            if (down) ic.rectTransform.At(18, 26, 24, 24); else ic.rectTransform.At(left ? 14 : 26, 18, 24, 24);
+            var btn = b.gameObject.AddComponent<Button>(); btn.targetGraphic = f; var cb = btn.colors; cb.highlightedColor = new Color(1.3f, 1.3f, 1.35f); btn.colors = cb;
+            btn.onClick.AddListener(() => click());
+            var tip = b.gameObject.AddComponent<UITooltip>(); var vt = g.m_playerGrid.m_elementPrefab.GetComponent<UITooltip>(); if (vt != null) { tip.m_tooltipPrefab = vt.m_tooltipPrefab; tip.Set(topic, text); }
+            return tab;
+        }
+        private static void Tint(RectTransform tab, bool folded)
+        {   // lit: the bars folded away, or the column page this tab opens is showing
+            var ic = tab != null ? tab.GetComponentsInChildren<Image>(true).FirstOrDefault(i => i.name == "Icon") : null; if (ic == null) return;
+            ic.color = folded ? Color.white : new Color(1f, 1f, 1f, 0.75f);   // the sprites keep their colours: folded is full strength
+            var line = tab.GetComponentsInChildren<Image>(true).FirstOrDefault(i => i.name == "Tab"); if (line != null) line.color = folded ? Theme.C(Plugin.Instance.ThemeData.accent) : Theme.C(Plugin.Instance.ThemeData.line2);   // and the tab's outline in the accent
+        }
 
         // the panel ends under its lowest part; the trash sits in the 8th column under the last inventory row
         private static float GridBottom => BagTop + InvRows * Pitch - 7f;
@@ -343,8 +526,12 @@ namespace Jatify.UI
         private const float StatsTop = 505f;
         private static bool BeltColumns => !BeltRows && !BeltBlocks;
         private static float StatsH => _stats != null ? _stats.Height : StatsCard.Needed;
-        private static float PanelBottom => Cfg.Minimal ? Mathf.Max(TrashTop + 60f, StatsTop + StatsH) : BeltRows ? Mathf.Max(BeltTop + SpecialRows.Count * Pitch - 7f, StatsTop + StatsH)
-            : BeltBlocks ? Mathf.Max(BlocksBottom, StatsTop + StatsH) : Mathf.Max(943f, TrashTop + 60f);
+        // the left column's end: the Stats tab's card, or the character / skills page (with other mods' slots under it); nothing folded
+        private const float StatsTabTop = 67f + 44f + 32f;
+        private static float LeftBottom => Narrow ? 0f : _eq != null && _eq.OnStats ? StatsTabTop + StatsH : 67f + 420f + 32f + Equipment.ExtraRowsBelow(_azuExtras.Count) + EsBelow;
+        private static float PanelBottom => Cfg.Minimal ? Mathf.Max(TrashTop + 60f, StatsTop + StatsH) : Folded ? Mathf.Max(GridBottom, LeftBottom)   // folded: the panel ends under the bag (the trash is an edge tab now)
+            : BeltRows ? Mathf.Max(BeltTop + BeltH - 7f, LeftBottom)
+            : BeltBlocks ? Mathf.Max(BlocksBottom, LeftBottom) : Mathf.Max(943f, TrashTop + 60f);
         private static StatsCard _stats;
         internal static float FrameH => PanelBottom + 18f - 32f;
 
@@ -366,6 +553,89 @@ namespace Jatify.UI
             var t = nm.GetComponent<TMPro.TextMeshProUGUI>(); var want = it == null && slot.Known ? slot.Name : "";
             if (t.text != want) t.text = want;
             AzuBind(c);
+        }
+
+        // ---- ExtraSlots: its slot cells (vanilla cells of our grid, which it places in its floating panel each update) go where
+        // our own slots sit (user): armour and its first two extra utilities on the doll, quick slots under Tools, food under Food,
+        // the rest under the doll: rings first, then ammo on a row of its own (with no rings it takes the hands' row), then the rest.
+        // It keeps storing and equipping them; we only move and show its cells, and hide its panel.
+        private static readonly Dictionary<string, (int row, int col)> _esPlace = new Dictionary<string, (int, int)>();
+        private static readonly Dictionary<string, int> _esMods = new Dictionary<string, int>();   // other mods' slots: the Mod slots tab
+        private static float EsBelow;   // how much further down the doll's column goes for its rows
+        private static void EsPanels(InventoryGui g)
+        {
+            var panel = g.m_player != null ? g.m_player.Find("ExtraSlotsEquipmentPanel") : null;
+            if (panel != null) { var cg = panel.GetComponent<CanvasGroup>(); if (cg == null) { cg = panel.gameObject.AddComponent<CanvasGroup>(); _azuHidden.Add(cg); } if (cg.alpha != 0f) { cg.alpha = 0f; cg.blocksRaycasts = false; cg.interactable = false; } }
+            // our bottom row's shape: its extra utilities 3 and 4 where our rings sit (the ends), ammo 1 and 2 between them where our
+            // ammo and keys sit, ammo 3 centred above those two; then a row for other mods' slots (rings, necklace, lantern...) and a Misc slot that holds
+            // something (keys go in our pouch, user: empty Misc slots stay out of sight)
+            _esPlace.Clear(); _esMods.Clear(); int row = 1, col = 0; var inv = Player.m_localPlayer?.GetInventory();
+            void Put(string id) { if (col == Equipment.EsPerRow) { row++; col = 0; } _esPlace[id] = (row, col++); }
+            var all = Es.Slots;
+            foreach (var s in all)
+            {
+                if (!s.Active) continue;
+                if (s.Id == "ExtraUtility3") _esPlace[s.Id] = (0, 0); else if (s.Id == "ExtraUtility4") _esPlace[s.Id] = (0, 3);
+                else if (s.Id == "Ammo1") _esPlace[s.Id] = (0, 1); else if (s.Id == "Ammo2") _esPlace[s.Id] = (0, 2);
+            }
+            foreach (var s in all) if (s.Active && s.Id == "Ammo3") _esPlace[s.Id] = (-1, 0);   // centred above ammo 1 and 2
+            // everything else (other mods' slots, a Misc slot holding something) on the Mod slots tab (user)
+            foreach (var s in all)
+                if (s.Active && !_esPlace.ContainsKey(s.Id) && Es.DollCell(s.Id) == null && Es.Quick(s.Id) < 0 && Es.Food(s.Id) < 0 && Es.Ammo(s.Id) < 0
+                    && (!s.Id.StartsWith("Misc") || inv != null && inv.GetItemAt(s.Cell.x, s.Cell.y) != null)) _esMods[s.Id] = _esMods.Count;
+            Equipment.ModsCount = _esMods.Count;
+            int rows = col > 0 ? row : row - 1;
+            EsBelow = rows >= 1 ? rows * Equipment.EsPitch + 12f : 0f;   // each extra row pushes the strip down (the doll's 420 ends at our bottom row)
+        }
+
+        private static void EsCell(Transform c, InventoryElement el, Inventory inv, Vector2 origin)
+        {
+            var rt = (RectTransform)c;
+            if (!Es.At(el.Position.x, el.Position.y, out var sl) || !sl.Active) { if (c.gameObject.activeSelf) c.gameObject.SetActive(false); return; }
+            var doll = Es.DollCell(sl.Id); int q = Es.Quick(sl.Id), f = Es.Food(sl.Id);
+            RectTransform over = null; bool strip = false;
+            if (doll != null) over = _eq?.DollCell(doll);
+            else if (q >= 0 || f >= 0) strip = !Folded && (q >= 0 ? q < SpecialRows.Width : f < SpecialRows.ShortWidth);
+            else if (_esPlace.TryGetValue(sl.Id, out var at)) over = _eq?.EsCell(at.row, at.col);
+            else if (_esMods.TryGetValue(sl.Id, out var mi)) over = _eq?.ModCell(mi);
+            bool show = over != null || strip;
+            if (c.gameObject.activeSelf != show) c.gameObject.SetActive(show);
+            if (!show) return;
+            if (strip)
+            {   // in the strip, in our grid's own space
+                var d = CellDesign(q >= 0 ? q : f, SpecialRows.Start + (q >= 0 ? 1 : 0)); var pos = origin + new Vector2(d.x, -d.y);
+                if (rt.localScale != Vector3.one) rt.localScale = Vector3.one;
+                if (rt.anchoredPosition != pos) rt.anchoredPosition = pos;
+                if (rt.sizeDelta != new Vector2(BeltSlot, BeltSlot)) rt.sizeDelta = new Vector2(BeltSlot, BeltSlot);
+            }
+            else
+            {   // over our doll cell or placeholder, in screen space (they live in another panel)
+                float k = over.lossyScale.x / Mathf.Max(0.0001f, rt.parent.lossyScale.x);
+                if (Mathf.Abs(rt.localScale.x - k) > 0.0001f) rt.localScale = new Vector3(k, k, 1f);
+                if (rt.pivot != new Vector2(0.5f, 0.5f)) rt.pivot = new Vector2(0.5f, 0.5f);
+                if (rt.sizeDelta != over.rect.size) rt.sizeDelta = over.rect.size;
+                var wp = over.TransformPoint(over.rect.center); if ((rt.position - wp).sqrMagnitude > 0.01f) rt.position = wp;
+            }
+            EsBind(c, sl);
+        }
+
+        // ExtraSlots resets its labels (size, wrapping) on its own updates, not always with auto-sizing back on: checked every frame,
+        // put back to our small top line whenever it moved (user: the names stood one letter per line)
+        // our own small top line with the slot's name (its key on quick, food and ammo slots), from ExtraSlots' slot: its own
+        // label it rewrites on its updates (sometimes off, sometimes one letter a line), so it stays off (user)
+        private static void EsBind(Transform cell, Es.Slot sl)
+        {
+            var b = cell.Find("binding")?.GetComponent<TMP_Text>(); if (b != null && b.gameObject.activeSelf) b.gameObject.SetActive(false);
+            var nm = cell.Find("jatify-esname")?.GetComponent<TMP_Text>();
+            if (nm == null)
+            {
+                nm = Kit.Text(cell, "jatify-esname", "", Fonts.Mono, 8.5f, new Color(1f, 1f, 1f, 0.5f)); nm.raycastTarget = false;
+                Label(nm, Fonts.Mono, 8.5f, new Color(1f, 1f, 1f, 0.5f), TextAlignmentOptions.Top, new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(Slot - 8f, 12f));
+                nm.textWrappingMode = TextWrappingModes.NoWrap; nm.overflowMode = TextOverflowModes.Ellipsis;
+            }
+            bool keyed = Es.Quick(sl.Id) >= 0 || Es.Food(sl.Id) >= 0 || Es.Ammo(sl.Id) >= 0;
+            var want = keyed ? sl.Key : sl.Name; if (nm.text != want) nm.text = want;
+            nm.transform.SetAsLastSibling();
         }
 
         // its slot name / key label (it sets it big, wrapped and auto-sized over the whole cell): our small top line
@@ -463,27 +733,104 @@ namespace Jatify.UI
         }
         internal static void AzuRestore() { if (_azuScreenShown) { _azuScreenShown = false; foreach (var (cg, ours, a, b) in _underScreen) { if (cg == null) continue; if (ours) UnityEngine.Object.Destroy(cg); else { cg.alpha = a; cg.blocksRaycasts = b; } } _underScreen.Clear(); } foreach (var cg in _azuHidden) if (cg != null) UnityEngine.Object.Destroy(cg); _azuHidden.Clear(); }
 
+        // the grey labels and values over a see-through panel (a light, thin glass theme over snow: user, unreadable): a dark edge on
+        // every grey text in the frame, and the darkest greys lifted to the dim tone. Ours are rebuilt with the frame; Valheim's go
+        // back through the ledger.
+        private static int _legibleCount = -1; private static float _legibleNext;
+        private static void Legible()
+        {
+            if (_frame == null || Time.unscaledTime < _legibleNext) return;
+            _legibleNext = Time.unscaledTime + 0.5f;   // texts made later (tabs, tooltips' rows) are caught within half a second
+            var texts = _for != null ? _for.GetComponentsInChildren<TMP_Text>(true) : _frame.parent.GetComponentsInChildren<TMP_Text>(true);   // the whole screen: the crafting side too (user)
+            if (texts.Length == _legibleCount) return; _legibleCount = texts.Length;
+            var dim = Theme.C(Plugin.Instance.ThemeData.dim);
+            foreach (var x in texts)
+            {
+                if (x == null || x.font == null) continue;
+                var c = x.color; float lum = 0.299f * c.r + 0.587f * c.g + 0.114f * c.b;
+                if (lum > 0.8f || c.a < 0.2f) continue;   // white and coloured text reads already
+                var edged = Fonts.Edged(x.font); if (edged == null || x.fontSharedMaterial == edged) continue;
+                var tx = x; var m0 = tx.fontSharedMaterial; var c0 = tx.color;
+                _l.Do(() => { tx.fontSharedMaterial = edged; if (lum < 0.6f) tx.color = new Color(dim.r, dim.g, dim.b, c0.a); }, () => { if (tx != null) { tx.fontSharedMaterial = m0; tx.color = c0; } });
+            }
+        }
+
+        // the belt cells again, where CellDesign now puts them (strip or two rows), from the first cell's place
+        private static void ReplaceBelt()
+        {
+            if (_for == null || !SpecialRows.On) return;
+            RectTransform c00 = null; var cells = new List<InventoryElement>();
+            foreach (Transform c in _for.m_playerGrid.m_gridRoot) { var e = c.GetComponent<InventoryElement>(); if (e == null) continue; if (e.Position.x == 0 && e.Position.y == 0) c00 = (RectTransform)c; else if (e.Position.y >= SpecialRows.Start && e.Position.y < SpecialRows.EqRow) cells.Add(e); }
+            if (c00 == null) return;
+            foreach (var e in cells) { var d = CellDesign(e.Position.x, e.Position.y); var rt = (RectTransform)e.transform; rt.anchoredPosition = c00.anchoredPosition + new Vector2(d.x, -d.y); rt.sizeDelta = new Vector2(BeltSlot, BeltSlot); }
+        }
+
+        // the Tools, Food and Meads cells: shown only while the rows are unfolded (and only as wide as each row). Every tick, not just
+        // when the layout changes: the game re-enables its cells when it redraws the grid, and a hidden cell left active took the
+        // clicks meant for the fold tab hanging over it (user: the folded rows wouldn't open)
+        private static void HideRowCells()
+        {
+            if (_for == null || !SpecialRows.On || Cfg.Minimal) return;   // Minimal: the rows are the HUD's bars, their cells stay hidden
+            foreach (Transform c in _for.m_playerGrid.m_gridRoot)
+            {
+                var e = c.GetComponent<InventoryElement>(); if (e == null || e.Position.y < SpecialRows.Start || e.Position.y >= SpecialRows.EqRow) continue;
+                bool on = !Folded && e.Position.x < SpecialRows.RowWidth(e.Position.y - SpecialRows.Start);
+                if (e.gameObject.activeSelf != on) e.gameObject.SetActive(on);
+            }
+        }
+
         private static void LayBelts()
         {
-            if (_beltLine == null || _beltsLaid == SpecialRows.Start) return;
-            _beltsLaid = SpecialRows.Start;
-            bool belts = SpecialRows.On && !Cfg.Minimal;   // AzuEPI: its cells carry their own names; Minimal: the rows are on the HUD
-            foreach (var l in _beltLabels) if (l != null && l.gameObject.activeSelf != belts) l.gameObject.SetActive(belts);
-            if (_beltLine.gameObject.activeSelf != belts) _beltLine.gameObject.SetActive(belts);
-            _trash?.MoveTo(Cfg.Minimal ? 285f + MinGridDx + 8f * Pitch - Gap - 60f : 914f - 160f, Azu.Drives ? PanelBottom - 32f - 8f : TrashTop - 32f);   // AzuEPI: its quick slots fill the row under the grid, so the bottom right corner
+            Legible();
+            TickBagTabs();
+            if (_modsTab != null)
+            {
+                bool on = Equipment.ModsCount > 0; if (_modsTab.gameObject.activeSelf != on) _modsTab.gameObject.SetActive(on);
+                _modsTab.At(Lx - 52f + 1f, 123f - 32f + 66f, 52, 60);
+                int lit = Narrow || _eq == null ? 0 : _eq.OnMods ? 2 : 1;   // the tab whose page shows is lit
+                if (lit != _colLit) { _colLit = lit; Tint(_gearTab, lit == 1); Tint(_modsTab, lit == 2); }
+            }
+            if (_fwTab != null)
+            {
+                _fwTab.At(Lx - 52f + 1f, 123f - 32f + 66f * (_modsTab != null && _modsTab.gameObject.activeSelf ? 2 : 1), 52, 60);
+                FateWoven.Park(_fwTab);
+                FateWoven.Share(InventoryGui.instance);
+                bool open = FateWoven.Open; if (open != _fwLit) { _fwLit = open; Tint(_fwTab, open); }
+            }
+            int key = SpecialRows.Start * 4 + (Folded ? 1 : 0) + (Narrow ? 2 : 0) + Mathf.RoundToInt(EsBelow) * 1000 + (UnderBag ? 1 << 24 : 0);   // ExtraSlots adding a row under the doll moves the strip
+            HideRowCells();
+            if (_beltLine == null || _beltsLaid == key) return;
+            _beltsLaid = key;
+            for (int i = 0; i < _beltLabels.Count; i++) { var l = _beltLabels[i]; bool on = (SpecialRows.On || Es.Drives) && !Folded && !Cfg.Minimal; if (l != null && l.gameObject.activeSelf != on) l.gameObject.SetActive(on); }   // ExtraSlots: its quick and food slots under Tools and Food, our meads beside them   // AzuEPI: its cells carry their own names
+            if (_fold != null) { _fold.gameObject.SetActive(SpecialRows.On || Es.Drives); Tint(_fold, Folded); }
+            float lastRow = 240f - BagLift - 32f + (InvRows - 1) * Pitch;
+            if (Cfg.Minimal) _trash?.MoveTo(285f + MinGridDx + 8f * Pitch - Gap - 60f, Azu.Drives ? PanelBottom - 32f - 8f : TrashTop - 32f);   // Minimal: under the grid, in the Bag window
+            else _trash?.MoveTo(850f - 1f, lastRow);
+            _keyTab?.At(850f - 1f, lastRow - 66f, 52, 60);   // the key pouch's tab right above the trash
+            _gearTab?.At(Lx - 52f + 1f, 123f - 32f, 52, 60); // the gear's fold off the left edge, level with the action bar
+            var pop = _frame.Find("KeyPouch") as RectTransform; if (pop != null) pop.At(850f - 208f - 10f, Mathf.Max(60f, lastRow - 66f - 140f), 208, 200);   // a lip on the panel's right edge, beside the bag's last row, however many rows (user)
+            bool lineOn = !Cfg.Minimal && !Folded && !(BeltRows && UnderBag); if (_beltLine.gameObject.activeSelf != lineOn) _beltLine.gameObject.SetActive(lineOn);   // folded, or under the bag: no divider
             if (BeltRows)
             {
-                _beltLine.At(285, BeltTop - 32f - 15f, 529, 1);
-                for (int i = 0; i < _beltLabels.Count; i++) if (_beltLabels[i] != null) _beltLabels[i].At(285, BeltTop - 32f + i * Pitch + 23f, 56, 14);
+                if (Strip) _beltLine.At(19, BeltTop - 32f - 15f, 795, 1); else _beltLine.At(285, BeltTop - 32f - 15f, 529, 1);
+                ReplaceBelt();
+
+                for (int i = 0; i < _beltLabels.Count; i++) if (_beltLabels[i] != null)
+                {   // labels: Food 0, Tools 1, Meads 2, over each group's first slot
+                    if (Strip) _beltLabels[i].At(19 + StripX(i, 0), BeltTop - 32f + 2f, 120, 14);
+                    else _beltLabels[i].At(285 + (i == 2 ? MeadsX : 0f), BeltTop - 32f + (i == 1 ? 0f : RowLabel + RowPitch) + 2f + (UnderBag ? 4f : 0f), 120, 14);
+                }
             }
             else if (BeltBlocks)
             {
                 _beltLine.At(285, GridBottom + 16f - 32f, 529, 1);
+
                 for (int i = 0; i < _beltLabels.Count; i++) if (_beltLabels[i] != null) _beltLabels[i].At(285 + i * BlockStep, BlockTop - 20f - 32f, 127, 14);
             }
             else
             {
                 _beltLine.At(19, 479, 240, 1);
+
                 for (int i = 0; i < _beltLabels.Count; i++) if (_beltLabels[i] != null) _beltLabels[i].At(19 + i * 90, 494, 60, 14);
             }
         }
@@ -522,6 +869,7 @@ namespace Jatify.UI
                 var parts = tip.Split('\n'); var ut = b.gameObject.AddComponent<UITooltip>(); ut.m_tooltipPrefab = tipPrefab; ut.Set(parts[0], parts[1]);
                 if (icon == "sort") _sortTip = ut;
             }
+            _acts.Add((rt, tx, w));
             return x + w + 6f;
         }
 
@@ -539,7 +887,49 @@ namespace Jatify.UI
                 Log.Warn("AzuEPI: no " + azuButton + " (its option may be off)");
             });
             if (tipPrefab != null) { var tip = b.gameObject.AddComponent<UITooltip>(); tip.m_tooltipPrefab = tipPrefab; tip.Set(title, text); }
+            _icons.Add(rt);
             return x + 36f;
+        }
+
+        // ---- other mods' header buttons (Look.AddHeaderButton): square icon buttons after ours, their sprite in its own colours
+        private static readonly List<RectTransform> _icons = new List<RectTransform>();   // AzuEPI's, then the mods'
+        private static readonly List<(RectTransform rt, Image line, Image icon, Look.HeadButton b)> _modBtns = new List<(RectTransform, Image, Image, Look.HeadButton)>();
+        private static GameObject _tipPrefab; private static float _litAt;
+        internal static void ModButtonsChanged() { if (_head != null) { BuildModButtons(); _narrowLaid = -1; } }
+        private static void BuildModButtons()
+        {
+            foreach (var m in _modBtns) { _icons.Remove(m.rt); if (m.rt != null) Object.Destroy(m.rt.gameObject); }
+            _modBtns.Clear();
+            if (_head == null) return;
+            var t = _t ?? Plugin.Instance.ThemeData;
+            foreach (var mb in Look.Buttons)
+            {
+                var b0 = mb;
+                var (b, f) = Kit.Box(_head, "jatify-mod-" + b0.Id, Theme.C(t.raised), Theme.C(t.glassLine), 8);
+                var rt = b.rectTransform; rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 0.5f); rt.sizeDelta = new Vector2(30f, 30f);
+                var ic = Kit.Img(rt, "Icon", b0.Icon, new Color(1f, 1f, 1f, 0.8f), false); ic.preserveAspect = true; ic.raycastTarget = false; ic.rectTransform.At(3, 3, 24, 24);   // bigger than our 16 px line icons: mod art is busier (user)
+                if (b0.Icon == null) ic.enabled = false;
+                b.raycastTarget = true; var btn = b.gameObject.AddComponent<Button>(); btn.targetGraphic = f;
+                var cb = btn.colors; cb.highlightedColor = new Color(1.3f, 1.3f, 1.35f); btn.colors = cb;
+                btn.onClick.AddListener(() => Look.Try(b0.Id, b0.Click, () => Look.RemoveHeaderButton(b0.Id)));
+                if (_tipPrefab != null) { var tip = b.gameObject.AddComponent<UITooltip>(); tip.m_tooltipPrefab = _tipPrefab; tip.Set(b0.Title, b0.Tip); }
+                _modBtns.Add((rt, b, ic, b0)); _icons.Add(rt);
+            }
+        }
+        // lit while the mod says its window is open: the outline in the accent, the icon at full strength
+        private static void TickModButtons()
+        {
+            if (_modBtns.Count == 0 || Time.unscaledTime < _litAt) return;
+            _litAt = Time.unscaledTime + 0.2f;
+            Look.HeadButton dead = null;
+            foreach (var (rt, line, icon, b) in _modBtns)
+            {
+                if (b.Lit == null || line == null) continue;
+                bool on = false; if (!Look.Try(b.Id, () => on = b.Lit(), null)) { dead = b; continue; }
+                var lc = Theme.C(on ? _t.accent : _t.glassLine); if (line.color != lc) line.color = lc;
+                var icc = new Color(1f, 1f, 1f, on ? 1f : 0.8f); if (icon.color != icc) icon.color = icc;
+            }
+            if (dead != null) Look.RemoveHeaderButton(dead.Id);
         }
 
         private static RectTransform Chip(Transform head, float right, float w, string label, ThemeData t, out TextMeshProUGUI value)
@@ -584,9 +974,10 @@ namespace Jatify.UI
             {
                 var d = CellDesign(e.Position.x, e.Position.y);   // vanilla put it at (x, -y) * pitch from the first cell
                 rt.anchoredPosition += new Vector2(d.x - e.Position.x * Pitch, -(d.y - e.Position.y * Pitch));
-                if (SpecialRows.On && (e.Position.y == SpecialRows.EqRow || (e.Position.y >= SpecialRows.Start && e.Position.x >= SpecialRows.Width))) e.gameObject.SetActive(false); // reserved rows are 6 wide; the worn-armour row is hidden (AzuEPI's cells: never hidden here)
+                if (SpecialRows.On && (e.Position.y == SpecialRows.EqRow || (e.Position.y >= SpecialRows.Start && e.Position.y < SpecialRows.EqRow && (Folded || e.Position.x >= SpecialRows.RowWidth(e.Position.y - SpecialRows.Start))))) e.gameObject.SetActive(false); // reserved rows are 6 wide; the worn-armour row is hidden (AzuEPI's cells: never hidden here)
             }
-            rt.sizeDelta = new Vector2(Slot, Slot);
+            bool belt = player && SpecialRows.On && e.Position.y >= SpecialRows.Start && e.Position.y < SpecialRows.EqRow;
+            rt.sizeDelta = belt ? new Vector2(BeltSlot, BeltSlot) : new Vector2(Slot, Slot);
             var bg = e.GetComponent<Image>();
             bg.sprite = Kit.Rounded(10); bg.type = Image.Type.Sliced; bg.color = Theme.C(t.glassLine);   // the outline
             var fill = Kit.Panel(rt, "jatify-fill", Theme.C(t.raised), 9); fill.rectTransform.Fill(1f); fill.transform.SetSiblingIndex(0);
@@ -634,8 +1025,10 @@ namespace Jatify.UI
             _trash?.Place(_for.m_playerGrid);
             _trash?.TickDelete();
             var inv = p.GetInventory(); int used = 0, locked = 0, slots = 0;
-            Vector2 origin = default; bool azu = !SpecialRows.On;
-            if (azu) { AzuPanels(_for); foreach (Transform c in _for.m_playerGrid.m_gridRoot) { var e0 = c.GetComponent<InventoryElement>(); if (e0 != null && e0.Position.x == 0 && e0.Position.y == 0) { origin = ((RectTransform)c).anchoredPosition; break; } } }
+            Vector2 origin = default; bool azu = !SpecialRows.On; RectTransform c00 = null;
+            if (azu && Es.Drives) { EsPanels(_for); foreach (Transform c in _for.m_playerGrid.m_gridRoot) { var e0 = c.GetComponent<InventoryElement>(); if (e0 != null && e0.Position.x == 0 && e0.Position.y == 0) { c00 = (RectTransform)c; origin = c00.anchoredPosition; break; } } }
+            if (Es.Drives) _eq?.TickMeads(p, c00, origin, BeltSlot, !Folded);   // our meads beside its food slots
+            else if (azu) { AzuPanels(_for); foreach (Transform c in _for.m_playerGrid.m_gridRoot) { var e0 = c.GetComponent<InventoryElement>(); if (e0 != null && e0.Position.x == 0 && e0.Position.y == 0) { origin = ((RectTransform)c).anchoredPosition; break; } } }
             foreach (Transform c in _for.m_playerGrid.m_gridRoot)
             {
                 var el = c.GetComponent<InventoryElement>(); var lk = c.Find("jatify-lock")?.GetComponent<Image>();
@@ -644,13 +1037,7 @@ namespace Jatify.UI
                     if (c.gameObject.activeSelf) c.gameObject.SetActive(false);
                     continue;
                 }
-                if (el != null && !azu && el.Position.y >= SpecialRows.Start && el.Position.y < SpecialRows.Start + SpecialRows.Count)
-                {   // a reserved cell this look hides (Minimal: food 3, tools 4, meads 3): unseen, and empty (SpecialRows.EvictClosed)
-                    bool open = SpecialRows.Open(el.Position.y - SpecialRows.Start, el.Position.x);
-                    if (c.gameObject.activeSelf != open) c.gameObject.SetActive(open);
-                    if (!open) continue;
-                }
-                if (el != null && azu && el.Position.y >= SpecialRows.Start && lk == null) { AzuCell(c, el, inv, origin); continue; }   // cells it added later (more slots), never styled: still ours to hide
+                if (el != null && azu && el.Position.y >= SpecialRows.Start && lk == null) { if (Es.Drives) EsCell(c, el, inv, origin); else AzuCell(c, el, inv, origin); continue; }   // cells it added later (more slots), never styled: still ours to hide
                 if (el == null || lk == null) continue;
                 bool isLocked = InvActions.Locked(el.Position.x, el.Position.y), ownLock = !azu || InvActions.Locks.Contains(el.Position.y * 128 + el.Position.x);   // AzuEPI's favourites: its border shows them, not our padlock
                 if (azu) { var fb = el.m_queued != null && el.m_queued.transform.childCount > 0 ? el.m_queued.transform.Find("AzuEPIFavoritingBorder")?.GetComponent<Image>() : null; if (fb != null && fb.sprite != Kit.Ring(10)) { fb.sprite = Kit.Ring(10); fb.type = Image.Type.Sliced; } }   // its square border: our rounded ring, its colours
@@ -658,7 +1045,7 @@ namespace Jatify.UI
                 if (lk.enabled != isLocked) { lk.enabled = isLocked; var dm = c.Find("jatify-dim")?.GetComponent<Image>(); if (dm) dm.enabled = isLocked; }
                 var st = c.Find("jatify-star")?.GetComponent<Image>();
                 if (st) { bool q = el.m_quality != null && el.m_quality.isActiveAndEnabled && el.m_quality.text.Length > 0 && el.m_quality.text != "1"; if (st.enabled != q) st.enabled = q; }
-                if (azu && el.Position.y >= SpecialRows.Start) AzuCell(c, el, inv, origin);
+                if (azu && el.Position.y >= SpecialRows.Start) { if (Es.Drives) EsCell(c, el, inv, origin); else AzuCell(c, el, inv, origin); }
                 if (el.Position.y >= 1 && el.Position.y < SpecialRows.Start) { slots++; if (isLocked) locked++; if (inv.GetItemAt(el.Position.x, el.Position.y) != null) used++; }
             }
             if (azu)
@@ -668,7 +1055,7 @@ namespace Jatify.UI
             }
             var counts = $"{slots} SLOTS · USED {used} · LOCKED {locked}";
             if (_invLabel != null && counts != _countsShown) { _countsShown = counts; _invLabel.text = counts; }
-            LayBelts();   // the row count can change (settings, Valheim's own rows)
+            LayNarrow(); LayBelts(); TickModButtons();   // the row count can change (settings, Valheim's own rows)
             int w = Mathf.RoundToInt(p.GetInventory().GetTotalWeight()), m = Mathf.RoundToInt(p.GetMaxCarryWeight());
             if (_weight != null && (w != _wShown || m != _wMaxShown))
             {
@@ -677,7 +1064,7 @@ namespace Jatify.UI
                 _weightFill.rectTransform.anchorMax = new Vector2(k, 1f);
                 _weightFill.color = Theme.C(k > 1f - 0.001f ? _t.health : k > 0.85f ? _t.ember : _t.stamina);
             }
-            _stats?.Place(!Cfg.Minimal && !BeltColumns && _eq != null && !_eq.OnSkills, StatsTop - 32f + Equipment.ExtraRowsBelow(_azuExtras.Count));   // Minimal: no stats / resistances / effects card   // under other mods' slots (AzuEPI)
+            _stats?.Place(!Cfg.Minimal && !BeltColumns && !Narrow && _eq != null && _eq.OnStats, StatsTabTop - 32f);   // the Stats tab's page; Minimal: no stats card
             _stats?.Tick(p, _eq != null ? _eq.Block : 0f);
         }
 
@@ -706,6 +1093,9 @@ namespace Jatify.UI
             _charShown = !_charShown;
             if (!_charShown && !_bagShown) g.Hide();
         }
+        // the right-hand column's left edge (top panel, crafting, chests: 670 wide in the design): as far from the screen's right edge
+        // as the inventory is from its left
+        internal static float RightLeft { get { var c = Root.Canvas != null ? (RectTransform)Root.Canvas.transform : null; return c != null ? Mathf.Max(1030f, c.rect.width - 160f - 670f) : 1030f; } }
 
         internal static void Layout()
         {
@@ -720,15 +1110,17 @@ namespace Jatify.UI
             if (Cfg.Minimal) { ShowCharacter(_charShown); ShowBag(_bagShown); }
             PlaceGrid();
             PlaceFrame();
-            bool chest = _for.m_container != null && _for.m_container.gameObject.activeInHierarchy;
+            bool chest = _for.m_container != null && _for.m_container.gameObject.activeInHierarchy && !ChestPanel.Docked && !FateWoven.Covers;   // Advanced_Backpacks' dock: crafting stays; Fate Woven's panel up: crafting's frame holds it
+            float rx = RightLeft - 1030f;   // the design's right-hand column moved so its gap to the right edge matches the inventory's 160 to the left (user)
             if (Cfg.Minimal) Place(_for.m_crafting, 1050f, 102f);   // Minimal: its panel at 1036, 88, level with the inventory (the tabs are at the top of the screen)
             if (Cfg.Minimal)
             {   // Layout mode: Character and bag (the player panel moves, our frame is what shows), Crafting (its panel shows)
                 Jatify.UI.Layout.Apply("inventory", _bounds ?? _frame, 1f, holder: false, mover: _for.m_player);
                 Jatify.UI.Layout.Apply("crafting", _for.m_crafting.Find("jatify-panel") as RectTransform, 1f, holder: false, ownFade: true, mover: _for.m_crafting);
             }
-            else Place(_for.m_crafting, 1044f, 204f);
+            else Place(_for.m_crafting, 1044f + rx, 204f);
             ChestPanel.Layout();
+            BagLink();
             if (_craftFade != null) { bool off = chest || HideCrafting || Cfg.Minimal && (!_bagShown || Pages.Open != null); _craftFade.alpha = off ? 0f : Jatify.UI.Layout.Alpha("crafting"); _craftFade.blocksRaycasts = !off; _craftFade.interactable = !off; }
             var page = Cfg.Minimal ? Pages.Host : null;
             if (page != null)
@@ -738,7 +1130,7 @@ namespace Jatify.UI
                 if (on) { Place(page, 1036f, 88f); Jatify.UI.Layout.Apply("pages", page, 1f, holder: false); }
             }
             if (Cfg.Minimal) { PlaceBy(_for.m_info, _for.m_info.Find("jatify-panel") as RectTransform, (1920f - 670f) / 2f, 8f); Jatify.UI.Layout.Apply("tabs", _for.m_info.Find("jatify-panel") as RectTransform, 1f, holder: false, mover: _for.m_info); }   // the tab row, panel-less, top centre where the compass sits (hidden while the inventory is open)
-            else Place(_for.m_info, 1080f, 39f); // inside the design's 670 x 140 character panel at (1030, 32); vanilla's name sits above its box
+            else Place(_for.m_info, 1080f + rx, 39f); // inside the design's 670 x 140 character panel at (1030, 32); vanilla's name sits above its box
         }
 
         // the first action-bar cell's top-left to 445, 123 (design)
@@ -749,7 +1141,7 @@ namespace Jatify.UI
                 var el = c.GetComponent<InventoryElement>();
                 if (el == null || el.Position.x != 0 || el.Position.y != 0) continue;
                 var canvas = (RectTransform)Root.Canvas.transform;
-                float gx = Cfg.Minimal ? 445f + MinDx + MinGridDx - BagSlide : 445f, gy = Cfg.Minimal ? 123f + MinDy : 123f;
+                float gx = Cfg.Minimal ? 445f + MinDx + MinGridDx - BagSlide : 445f - Lx, gy = Cfg.Minimal ? 123f + MinDy : 123f;
                 var target = canvas.TransformPoint(new Vector3(gx - canvas.rect.width / 2f, canvas.rect.height / 2f - gy, 0f));
                 ((RectTransform)c).GetWorldCorners(_c);
                 _for.m_player.position += target - _c[1];
@@ -764,9 +1156,10 @@ namespace Jatify.UI
             var canvas = (RectTransform)Root.Canvas.transform;
             _frame.anchorMin = _frame.anchorMax = new Vector2(0.5f, 0.5f); _frame.pivot = new Vector2(0f, 1f);
             _frame.sizeDelta = new Vector2(850f, FrameH);
+            _fold?.At(285f + 7f * Pitch, FrameH - 1f, 60, 52);   // the bars' fold hangs off the bottom edge under the last column (user); the height moves with the open tab
             float k = canvas.lossyScale.x / _frame.parent.lossyScale.x;
             if (Mathf.Abs(_frame.localScale.x - k) > 0.0001f) _frame.localScale = new Vector3(k, k, 1f);
-            float fx = Cfg.Minimal ? 160f + MinDx - BagSlide : 160f, fy = Cfg.Minimal ? 32f + MinDy : 32f;
+            float fx = Cfg.Minimal ? 160f + MinDx - BagSlide : 160f - Lx, fy = Cfg.Minimal ? 32f + MinDy : 32f;
             _frame.position = canvas.TransformPoint(new Vector3(fx - canvas.rect.width / 2f, canvas.rect.height / 2f - fy, 0f));
             if (_charPanel != null)
             {
@@ -846,8 +1239,9 @@ namespace Jatify.UI
             ChestPanel.Restore();
             _eq?.Destroy(); _eq = null; _tabs.Clear(); _tabOn = null; _badge = null; _badgeShown = -1;
             _trash?.Destroy(); _trash = null; _stats?.Destroy(); _stats = null;
-            _off.Clear(); _ours.Clear(); _frame = null; _charPanel = _bagPanel = _bounds = null; _charTitle = null; _charLine = null;
-            foreach (var cg in _bagGroups) if (cg != null) Object.Destroy(cg); _bagGroups.Clear(); _bagApplied = true; _beltLine = null; _beltLabels.Clear(); _for = null; _armor = _weight = null; _weightFill = null;
+            _charPanel = _bagPanel = _bounds = null; _charTitle = null; _charLine = null;
+            foreach (var cg in _bagGroups) if (cg != null) Object.Destroy(cg); _bagGroups.Clear(); _bagApplied = true;
+            _off.Clear(); _ours.Clear(); _frame = null; _beltLine = null; _fold = null; _keyTab = null; _gearTab = null; _modsTab = null; _fwTab = null; _fwLit = false; FateWoven.Unhide(); _colLit = -1; _bagTabs.Clear(); _bagFor.Clear(); _bagLit.Clear(); _link = _linkLine = _linkDot = null; _bagsAt = 0f; _foldText = null; _legibleCount = -1; _panel = _head = _headLine = null; _narrowLaid = -1; _acts.Clear(); _icons.Clear(); _modBtns.Clear(); _beltLabels.Clear(); _for = null; _armor = _weight = null; _weightFill = null;
         }
     }
 

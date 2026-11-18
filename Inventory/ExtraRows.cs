@@ -42,7 +42,7 @@ namespace Jatify.UI
         private static void OnExtraChanged(object _, EventArgs __)
         {
             var p = Player.m_localPlayer;
-            if (_busy || p == null || _applied < 0 || Extra.Value == _applied || Azu.Drives) return;   // AzuEPI: its own Extra Inventory Rows
+            if (_busy || p == null || _applied < 0 || Extra.Value == _applied || SlotHost.Other) return;   // AzuEPI: its own Extra Inventory Rows
             var inv = p.GetInventory(); int oldStart = Base + _applied, newStart = Base + Extra.Value, bands = SpecialRows.Rows;
             int newH = newStart + bands;
             var moves = new List<(ItemDrop.ItemData it, Vector2i to)>();
@@ -87,7 +87,7 @@ namespace Jatify.UI
         // After a (re)load while a player is already in the world.
         internal static void Apply()
         {
-            var p = Player.m_localPlayer; if (p == null || Azu.Drives) return;   // AzuEPI owns the grid
+            var p = Player.m_localPlayer; if (p == null || SlotHost.Other) return;   // AzuEPI owns the grid
             var inv = p.GetInventory();
             Base = Mathf.Clamp(inv.GetHeight(), 1, 9);
             if (p.TryGetUniqueKeyValue("invrows", out var v) && int.TryParse(v, out var r)) Base = Mathf.Clamp(r, 1, 9);
@@ -116,13 +116,22 @@ namespace Jatify.UI
             {
                 int band = it.m_gridPos.y - SpecialRows.Start;
                 bool inGrid = it.m_gridPos.x < w && it.m_gridPos.y < h && it.m_gridPos.x >= 0 && it.m_gridPos.y >= 0;
-                bool wrongBand = inGrid && band >= 0 && band < SpecialRows.Count && !SpecialRows.Accepts(band, it);   // left there by an older layout
+                bool wrongBand = inGrid && band >= 0 && band < SpecialRows.Count && (!SpecialRows.Accepts(band, it) || it.m_gridPos.x >= SpecialRows.RowWidth(band));   // left there by an older layout (6 food / mead slots before)
                 if (inGrid && !wrongBand) continue;
                 Vector2i cell = new Vector2i(-1, -1);
-                for (int y = 0; y < SpecialRows.Start && cell.x < 0; y++)
+                for (int k = 1; k <= SpecialRows.Start && cell.x < 0; k++)
+                {   // the bag rows first, the 1-8 bar last (it was getting the food from a closed slot)
+                    int y = k % SpecialRows.Start;
                     for (int x = 0; x < w && cell.x < 0; x++) if (inv.GetItemAt(x, y) == null && !InvActions.Locked(x, y)) cell = new Vector2i(x, y);
+                }
                 for (int b = 0; b < SpecialRows.Count && cell.x < 0; b++)
                     for (int x = 0; x < SpecialRows.Shown(b) && cell.x < 0; x++) if (inv.GetItemAt(x, SpecialRows.Start + b) == null && SpecialRows.Accepts(b, it)) cell = new Vector2i(x, SpecialRows.Start + b);
+                if (cell.x < 0 && wrongBand && band != 1 && it.m_gridPos.x >= SpecialRows.RowWidth(band) && Player.m_localPlayer is Player me && inv == me.GetInventory())
+                {   // a food / mead slot that closed, the bag full: on the ground at your feet (user), never kept out of sight
+                    Log.Info($"extra rows: {it.m_shared.m_name} x{it.m_stack} from a closed {(band == 0 ? "food" : "mead")} slot, bag full: dropped");
+                    if (me.DropItem(inv, it, it.m_stack)) n++;
+                    continue;
+                }
                 if (cell.x < 0) { if (!inGrid) Log.Warn($"extra rows: no room for {it.m_shared.m_name} outside the grid; it stays in the inventory list"); continue; }   // misplaced but visible: waits for room
                 it.m_gridPos = cell; n++;
             }
@@ -132,7 +141,7 @@ namespace Jatify.UI
         // Before unload: everything into vanilla rows, then the vanilla size (nothing dropped).
         internal static void Remove()
         {
-            var p = Player.m_localPlayer; if (p == null || Azu.Drives) return;   // AzuEPI: shrinking would cut off its rows
+            var p = Player.m_localPlayer; if (p == null || SlotHost.Other) return;   // AzuEPI: shrinking would cut off its rows
             var inv = p.GetInventory();
             int left = Pack(inv);
             inv.SetHeight(Base);
@@ -186,6 +195,23 @@ namespace Jatify.UI
         internal static int InOurRows(Inventory inv) { int n = 0; foreach (var it in Items(inv)) if (it.m_gridPos.y >= Base) n++; return n; }
     }
 
+    // A brand-new character: Valheim never resizes its inventory at login, so it played its whole first session without the
+    // extra rows and the Tools, Food and Meads rows (found in the 0.3.0 release tests). On spawn, a grid shorter than vanilla
+    // + ours gets them, as a reload would; one that has them is left alone.
+    [HarmonyPatch(typeof(Player), "OnSpawned")]
+    internal static class SpawnRowsPatch
+    {
+        private static void Postfix(Player __instance)
+        {
+            if (__instance != Player.m_localPlayer || SlotHost.Other) return;   // AzuEPI sizes the grid
+            int rows = __instance.TryGetUniqueKeyValue("invrows", out var v) && int.TryParse(v, out var r) ? Mathf.Clamp(r, 1, 9) : 4;
+            if (__instance.GetInventory().GetHeight() >= rows + ExtraRows.Extra.Value + SpecialRows.Rows) return;
+            __instance.AddUniqueKeyValue("invrows", rows.ToString());
+            ExtraRows.Apply();
+            Log.Info($"extra rows: a new character's inventory grown to {__instance.GetInventory().GetHeight()} rows");
+        }
+    }
+
     // Vanilla's resize (login, console "inventorysize"): keep its row count in the save, give the
     // inventory vanilla + extra rows, then put tagged items back.
     [HarmonyPatch(typeof(Player), nameof(Player.SetInventorySize))]
@@ -196,7 +222,7 @@ namespace Jatify.UI
             if (Player.m_localPlayer != null && __instance != Player.m_localPlayer) return true;
             rows = Mathf.Clamp(rows, 0, 9);
             ExtraRows.Base = rows;
-            if (Azu.Drives) return true;   // AzuEPI sizes the grid (vanilla + its rows + its equipment rows)
+            if (SlotHost.Other) return true;   // AzuEPI sizes the grid (vanilla + its rows + its equipment rows)
             __instance.AddUniqueKeyValue("invrows", rows.ToString());
             var inv = __instance.GetInventory();
             inv.SetHeight(rows + ExtraRows.Extra.Value + SpecialRows.Rows);
@@ -214,7 +240,7 @@ namespace Jatify.UI
         private static void Prefix(Player __instance, out bool __state)
         {
             __state = false;
-            if (__instance != Player.m_localPlayer || Azu.Drives) return;   // AzuEPI saves its own layout
+            if (__instance != Player.m_localPlayer || SlotHost.Other) return;   // AzuEPI saves its own layout
             var inv = __instance.GetInventory();
             int before = ExtraRows.InOurRows(inv);
             if (before == 0) return;

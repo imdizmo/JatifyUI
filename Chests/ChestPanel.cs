@@ -35,14 +35,18 @@ namespace Jatify.UI
         internal static int Sort = 0; private static float _lastSort = -9f;
         private static readonly HashSet<int> _locks = new HashSet<int>(); private static string _locksRaw;
 
-        internal static Container Open => _g != null && _g.m_container != null && _g.m_container.gameObject.activeInHierarchy ? Current(_g) : null;
+        internal static RectTransform Frame => _frame;
+        internal static Container Open => _g != null && _g.m_container != null && _g.m_container.gameObject.activeInHierarchy && !AdvPacks.IsDock(Current(_g)) ? Current(_g) : null;
+        // Advanced_Backpacks' portal and ship slots shown as a chest (#28): no chest for us. Crafting and the character panel stay,
+        // and the grid is left to it (it moves it into its own panel)
+        internal static bool Docked => _g != null && AdvPacks.IsDock(Current(_g));
 
         // an inventory another mod shows in the container panel that is no chest (EpicLoot's socket grid): our frame and
         // grid layout, its own title, none of the chest tools (they act on a Container)
         private static System.Reflection.FieldInfo _socketItem; private static bool _socketLooked;
         private static ItemDrop.ItemData OpenFor()
         {
-            if (!_socketLooked) { _socketLooked = true; var t = Epic.On ? AccessTools.TypeByName("EpicLoot.ShardStones.SocketsUI") : null; _socketItem = t != null ? AccessTools.Field(t, "OpenEquipment") : null; }
+            if (!_socketLooked) { _socketLooked = true; var t = Epic.On ? Types.Find("EpicLoot.ShardStones.SocketsUI") : null; _socketItem = t != null ? AccessTools.Field(t, "OpenEquipment") : null; }
             return _socketItem?.GetValue(null) as ItemDrop.ItemData;
         }
 
@@ -51,7 +55,7 @@ namespace Jatify.UI
         // ---- build ------------------------------------------------------------------------------
         internal static void Build(InventoryGui g, ThemeData t, Ledger l)
         {
-            _g = g; _t = t; var c = g.m_container; if (c == null) return;
+            _g = g; _t = t; _l = l; var c = g.m_container; if (c == null) return;
             foreach (var n in new[] { "Bkg", "Darken", "Weight/bkg", "Weight/weight_icon", "ContainerScroll" }) l.Off(c.Find(n)?.GetComponent<Graphic>());
             // Valheim's name, weight and two buttons step aside: ours do their jobs
             foreach (var rt in new[] { (RectTransform)g.m_containerName?.transform, c.Find("Weight") as RectTransform, (RectTransform)g.m_stackAllButton?.transform, (RectTransform)g.m_takeAllButton?.transform })
@@ -73,9 +77,10 @@ namespace Jatify.UI
             // tools: icon buttons right-aligned, a card under each on hover
             _tools = Kit.Node(_frame, "Tools");
             float x = 0f;
-            x = Icon("take-all", "Take all", "Takes every stack out of the chest into your bag (locked slots stay).", () => Keys(HotKeys.TakeAll, "Ctrl E"), () => Say(Take(false)), x);
+            // user: the arrows read from the chest's side, up and out to take, down and in to put (they were swapped)
+            x = Icon("put-all", "Take all", "Takes every stack out of the chest into your bag (locked slots stay).", () => Keys(HotKeys.TakeAll, "Ctrl E"), () => Say(Take(false)), x);
             x = Icon("from-chest", "Top up", "Fills up the stacks you already carry from this chest.", () => Keys(HotKeys.TakeSimilar, null), () => Say(Take(true)), x);
-            x = Icon("put-all", "Put all", "Puts everything in your bag into the chest (not the action bar, worn or locked slots).", () => Keys(HotKeys.PutAll, null), () => Say(Put(false)), x);
+            x = Icon("take-all", "Put all", "Puts everything in your bag into the chest (not the action bar, worn or locked slots).", () => Keys(HotKeys.PutAll, null), () => Say(Put(false)), x);
             x = Icon("stack", "Stack similar", "Moves everything you carry that this chest already has into it.", () => Keys(HotKeys.PutSimilar, "Ctrl Q"), () => Say(Put(true)), x);
             var sep = Kit.Img(_tools, "Sep", null, new Color(1f, 1f, 1f, 0.12f)); sep.rectTransform.At(x + 4f, 5, 1, 22); x += 9f + 4f;
             x = Icon("sort-ud", "Sort", null, () => Keys(HotKeys.ChestSort, null), () =>
@@ -87,6 +92,13 @@ namespace Jatify.UI
             _renameW = x - rx;
             x = Icon("x", "Close", "Closes the chest and your inventory.", () => "Esc", () => InventoryGui.instance?.Hide(), x);
             _toolsW = x - 4f; _close = (RectTransform)_tools.GetChild(_tools.childCount - 1); _closeX = rx + _renameW;
+            // another mod's bag: the tools are off, this closes just the bag (Backpacks' own wooden X tab is hidden, ForeignButtons)
+            var (bc, bcf) = Kit.Box(_frame, "jatify-bag-close", new Color(0.173f, 0.173f, 0.196f, 0.85f), new Color(1f, 1f, 1f, 0.1f), 8);
+            _bagClose = bc.rectTransform; _bagClose.anchorMin = _bagClose.anchorMax = _bagClose.pivot = new Vector2(1f, 1f); _bagClose.anchoredPosition = new Vector2(-Pad, -12f); _bagClose.sizeDelta = new Vector2(Btn, Btn);
+            var bci = Kit.IconImg(_bagClose, "x", new Color(0.91f, 0.91f, 0.925f), 17f); bci.rectTransform.At(7.5f, 7.5f, 17, 17);
+            bc.raycastTarget = true; var bcb = bc.gameObject.AddComponent<Button>(); bcb.targetGraphic = bcf; bcb.onClick.AddListener(() => { if (InventoryGui.instance != null) Bags.CloseAll(InventoryGui.instance); });
+            Hover(bc, "Close", "Closes the bag.", () => "", bc, bci);
+            _bagClose.gameObject.SetActive(false);
             // search: dims the slots whose item doesn't match
             var (box, _) = Kit.Box(_frame, "jatify-search", new Color(0.173f, 0.173f, 0.196f, 0.6f), new Color(1f, 1f, 1f, 0.08f), 8); _searchBox = box.rectTransform;
             var mag = Kit.IconImg(box.rectTransform, "search", Theme.C(t.mute), 15f); mag.rectTransform.At(10, 8.5f, 15, 15);
@@ -126,7 +138,8 @@ namespace Jatify.UI
             _shown = null; _used = -1; _locksRaw = null; _query = ""; _found = null; _tipFor = null;
         }
 
-        private static float _toolsW, _renameW, _craftW = 110f, _closeX; private static RectTransform _close;
+        private static float _toolsW, _renameW, _craftW = 110f, _closeX; private static RectTransform _close, _bagClose;
+        private static Inventory _iconInv; private static readonly List<ItemDrop.ItemData> _worn = new List<ItemDrop.ItemData>();
 
         // a 32 px icon button; keys: what to show on its card ("" none)
         private static float Icon(string icon, string title, string what, System.Func<string> keys, System.Action on, float x)
@@ -187,10 +200,12 @@ namespace Jatify.UI
             return s;
         }
 
-        // containers that can be named (another mod's TextReceiver on them): Valheim's own text box
+        // containers that can be named (another mod's TextReceiver on them): Valheim's own text box. Not a tamed animal's: a
+        // saddlebag (OdinHorse, #26) is a container on the horse, and its name is the horse's.
+        private static TextReceiver Namer(Container c) { var r = c != null ? c.GetComponentInParent<TextReceiver>() : null; return r is Tameable ? null : r; }
         private static void Rename()
         {
-            var c = Open; var r = c != null ? c.GetComponentInParent<TextReceiver>() : null;
+            var r = Namer(Open);
             if (r != null && TextInput.instance != null) TextInput.instance.RequestText(r, "$hud_rename", 32);
         }
 
@@ -210,7 +225,7 @@ namespace Jatify.UI
             cols = shownCols; rows = shownRows;
             var canvas = (RectTransform)Root.Canvas.transform;
             float gridW = cols * Pitch - 7f, gridH = rows * Pitch - 7f, pw = Mathf.Max(MinW, gridW + 2f * Pad);   // the panel is the grid's width (at least the header's)
-            float h = GridTop + gridH + Foot, left = Mathf.Min(Left, canvas.rect.width - 16f - pw);
+            float h = GridTop + gridH + Foot, left = Mathf.Min(InventoryStyle.RightLeft, canvas.rect.width - 16f - pw);
             // ponytail: a container taller than the screen (modded) keeps vanilla's scroll view and the panel stops at the screen edge
             bool fits = Top + h <= canvas.rect.height - 16f; if (!fits) h = canvas.rect.height - 16f - Top;
             var gsr = Grid(_g).GetComponent<ScrollRect>(); var gmask = Grid(_g).GetComponent<RectMask2D>();
@@ -231,7 +246,7 @@ namespace Jatify.UI
             float k = canvas.lossyScale.x / _frame.parent.lossyScale.x;
             if (Mathf.Abs(_frame.localScale.x - k) > 0.0001f) _frame.localScale = new Vector3(k, k, 1f);
             _frame.position = canvas.TransformPoint(new Vector3(left - canvas.rect.width / 2f, canvas.rect.height / 2f - Top, 0f));
-            float tw = chest ? _toolsW - (_canRename ? 0f : _renameW) : 0f;
+            float tw = chest ? _toolsW - (_canRename ? 0f : _renameW) : _bagClose != null && _bagClose.gameObject.activeSelf ? Btn + 8f : 0f;   // a bag's title stops short of its close button
             _tools.At(pw - Pad - tw, 13, tw, Btn);
             _name.rectTransform.At(58, 10, pw - 58 - tw - Pad - 12, 23); _sub.rectTransform.At(58, 33, pw - 58 - tw - Pad - 12, 16);
             float only = 190f; _searchBox.At(Pad, 56, pw - 2 * Pad - only - 8, Search); _onlyTile.At(pw - Pad - only, 57, only, 30);
@@ -265,17 +280,59 @@ namespace Jatify.UI
             }
         }
 
+        // other mods' buttons on the chest panel (RustyBags' Auto / Hide): our quiet raised button instead of Valheim's gold.
+        // Looked for once a second (they come when a bag opens); each styled once, put back on unload
+        private static Ledger _l; private static float _btnAt; private static readonly HashSet<int> _btnDone = new HashSet<int>();
+        private static void ForeignButtons()
+        {
+            if (Time.unscaledTime < _btnAt || _g?.m_container == null || _l == null) return; _btnAt = Time.unscaledTime + 1f;
+            foreach (var b in _g.m_container.GetComponentsInChildren<Button>(false))
+            {
+                if (b == null || b == _g.m_takeAllButton || b == _g.m_stackAllButton || _frame != null && b.transform.IsChildOf(_frame) || b.name.StartsWith("jatify") || !_btnDone.Add(b.GetInstanceID())) continue;
+                if (b.name == "UPGRADE(Clone)" && b.transform.parent != null && b.transform.parent.name == "Weight(Clone)")
+                {   // Backpacks' close: a wooden tab with an X beside the panel; our close in the panel's corner does it
+                    var tabGo = b.transform.parent.gameObject; var cg = tabGo.GetComponent<CanvasGroup>() ?? _l.Added(tabGo.AddComponent<CanvasGroup>());
+                    _l.Do(() => { cg.alpha = 0f; cg.blocksRaycasts = false; cg.interactable = false; }, () => { if (cg != null) { cg.alpha = 1f; cg.blocksRaycasts = true; cg.interactable = true; } });
+                    continue;
+                }
+                var img = b.GetComponent<Image>(); var fill = Theme.C(_t.raised);
+                if (img != null)
+                {
+                    _l.Img(img, Kit.Rounded(8), Color.white);
+                    var (tg0, tr0, cb0) = (b.targetGraphic, b.transition, b.colors); var bb = b;
+                    var cb = ColorBlock.defaultColorBlock; cb.normalColor = fill; cb.highlightedColor = fill * 1.25f; cb.pressedColor = fill * 0.85f; cb.selectedColor = fill; cb.fadeDuration = 0.08f;
+                    _l.Do(() => { bb.targetGraphic = img; bb.transition = Selectable.Transition.ColorTint; bb.colors = cb; }, () => { if (bb != null) { bb.targetGraphic = tg0; bb.transition = tr0; bb.colors = cb0; } });
+                    var line = Kit.Img(b.transform, "jatify-line", Kit.Ring(8), Theme.C(_t.line2), false); line.type = Image.Type.Sliced; line.rectTransform.Fill(); line.raycastTarget = false;
+                    var lg = line.gameObject; _l.Do(() => { }, () => { if (lg != null) Object.Destroy(lg); });
+                }
+                foreach (var m in b.GetComponentsInChildren<MonoBehaviour>(true))
+                {   // Valheim's ButtonTextColor / ButtonImageColor repaint it gold every frame
+                    if (m == null || !(m is ButtonTextColor || m is ButtonImageColor) || !m.enabled) continue;
+                    var mb = m; _l.Do(() => mb.enabled = false, () => { if (mb != null) mb.enabled = true; });
+                }
+                foreach (var tx in b.GetComponentsInChildren<TMPro.TMP_Text>(true)) _l.Txt(tx, Fonts.Medium, 14f, Color.white);
+            }
+        }
+
         internal static void Tick()
         {
+            ForeignButtons();
             var c = Open;
             if (c == null && _frame != null && Foreign is Inventory other)
             {   // another mod's grid: its title (EpicLoot: "Sockets: <item>"), how full it is
                 _shown = null;
-                var of = OpenFor(); _icon.sprite = of != null ? of.GetIcon() : null; _icon.enabled = _icon.sprite != null;   // EpicLoot's sockets: the item they belong to
+                var of = OpenFor();
+                bool bagX = of == null;   // EpicLoot's sockets close their own way
+                if (_bagClose != null && _bagClose.gameObject.activeSelf != bagX) _bagClose.gameObject.SetActive(bagX);   // EpicLoot's sockets: the item they belong to; else the worn bag it is (read when another opens)
+                if (of != null) { _icon.sprite = of.GetIcon(); _iconInv = null; }
+                else if (other != _iconInv) { _iconInv = other; var bag = Bags.Worn(Player.m_localPlayer, _worn).FirstOrDefault(b => Bags.Contents(b) == other); _icon.sprite = bag?.GetIcon(); }
+                _icon.enabled = _icon.sprite != null;
                 var title = _g.m_containerName != null ? _g.m_containerName.text : ""; if (_name.text != title) _name.text = title;
                 var sub = $"{other.NrOfItems()} of {other.GetWidth() * other.GetHeight()} slots"; if (_sub.text != sub) _sub.text = sub;
                 return;
             }
+            if (_bagClose != null && _bagClose.gameObject.activeSelf) _bagClose.gameObject.SetActive(false);
+            _iconInv = null;
             if (c == null || _frame == null) { _shown = null; return; }
             var inv = c.GetInventory();
             if (c != _shown)
@@ -283,7 +340,7 @@ namespace Jatify.UI
                 _shown = c; _used = -1; _locksRaw = null; _found = null;
                 if (_search != null && _search.text.Length > 0) _search.text = "";
                 var piece = c.GetComponentInParent<Piece>(); _icon.sprite = piece != null ? piece.m_icon : null; _icon.enabled = _icon.sprite != null;
-                _canRename = c.GetComponentInParent<TextReceiver>() != null; _rename.gameObject.SetActive(_canRename);
+                _canRename = Namer(c) != null; _rename.gameObject.SetActive(_canRename);
                 _close.anchoredPosition = new Vector2(_canRename ? _closeX : _closeX - _renameW, _close.anchoredPosition.y);   // Close takes Rename's place when there is none
             }
             ReadLocks(c); ChestAssign.TickTile(c, _t);
@@ -294,7 +351,7 @@ namespace Jatify.UI
             if (items.Count != _used || stacks != _stacks || kg != _wKg || cap != _wCap || craft != _craft)
             {
                 _used = items.Count; _stacks = stacks; _total = inv.GetWidth() * inv.GetHeight(); _wKg = kg; _wCap = cap; _craft = craft; _found = null;
-                var r = c.GetComponentInParent<TextReceiver>(); var own = r != null ? r.GetText() : null;
+                var r = Namer(c); var own = r != null ? r.GetText() : null;
                 _name.text = !string.IsNullOrEmpty(own) ? Kit.Plain(own) : Localization.instance.Localize(c.m_name);
                 int merge = Mergeable(items);
                 _sub.text = $"{_used} of {_total} slots" + (merge > 0 ? $" · {merge} stack{(merge == 1 ? "" : "s")} merge" : "");
@@ -417,7 +474,7 @@ namespace Jatify.UI
             var chest = c.GetInventory(); var bag = p.GetInventory();
             var names = new HashSet<string>(chest.GetAllItems().Select(i => i.m_shared.m_name));
             var assigned = ChestAssign.SharedName(c); if (assigned != null) names.Add(assigned);
-            var list = bag.GetAllItems().Where(i => Putable(i) && (!similar || names.Contains(i.m_shared.m_name)) && ChestAssign.Allows(c, i)).ToList();
+            var list = bag.GetAllItems().Where(i => Putable(i) && (!similar || names.Contains(i.m_shared.m_name)) && ChestAssign.Allows(c, i)).OrderBy(i => i.m_gridPos.y).ThenBy(i => i.m_gridPos.x).ToList();   // in the bag's reading order: the chest fills the same way each time (user)
             if (list.Count == 0) return similar ? "Nothing you carry is in this chest" : "Nothing to put away";
             int n = Move(bag, chest, list);
             return n == 0 ? "The chest is full" : $"Put {n} stack{(n == 1 ? "" : "s")} in the chest" + (n < list.Count ? $" · {list.Count - n} did not fit" : "");
@@ -427,7 +484,7 @@ namespace Jatify.UI
         {
             var c = Open; var p = Player.m_localPlayer; if (c == null || p == null) return null;
             var chest = c.GetInventory(); var bag = p.GetInventory();
-            var list = chest.GetAllItems().Where(i => !IsLocked(i.m_gridPos.x, i.m_gridPos.y)).ToList();
+            var list = chest.GetAllItems().Where(i => !IsLocked(i.m_gridPos.x, i.m_gridPos.y)).OrderBy(i => i.m_gridPos.y).ThenBy(i => i.m_gridPos.x).ToList();   // the chest's reading order
             if (!similar && c.GetComponent<TombStone>() != null)
             {   // a grave: Valheim's own grave take-all (as the use key on it), so what you wore goes back on (ours, and AzuEPI's into its
                 // slots and quick slots). It refuses a grave that is open, so the panel closes first.
@@ -485,6 +542,6 @@ namespace Jatify.UI
 
         private static string N(ItemDrop.ItemData i) => Localization.instance.Localize(i.m_shared.m_name);
 
-        internal static void Restore() { _chestMode = true; _socketLooked = false; _socketItem = null; _frame = null; _g = null; _infoFade = null; _shown = null; _tip = null; _tipFor = null; _search = null; _query = ""; _found = null; _tipShow = null; }
+        internal static void Restore() { _iconInv = null; _bagClose = null; _btnDone.Clear(); _l = null; _chestMode = true; _socketLooked = false; _socketItem = null; _frame = null; _g = null; _infoFade = null; _shown = null; _tip = null; _tipFor = null; _search = null; _query = ""; _found = null; _tipShow = null; }
     }
 }

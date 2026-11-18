@@ -1,4 +1,4 @@
-## 0.3.0
+## Unreleased (feature/minimal)
 
 ### A new look: Minimal
 
@@ -22,10 +22,124 @@ Valheim (the most common comment on the launch post). **Classic** is the look up
 - **Keys:** each look has its own slot keys (Minimal's are under "Keys (Minimal)" in the config), so switching characters
   or looks never changes a key you set.
 
+## 0.4.0
+
+### Colours
+
+- Jatify UI settings have a Colours page: the accent, panels, text, health, stamina and eitr, each with a few ready colours and a hex field (#40).
+- The colour wheel on each row opens a picker for any other colour: a saturation and brightness square, a hue strip (and an opacity strip for Panels), R G B and H S V fields (0 to 1) and a hex field, the colour you started with one click away, and a slice of the UI drawn in the new colour.
+- Preview, in a world: the menu closes, the inventory opens and the real UI takes the colour each time you let go of the mouse. Apply keeps it; Cancel, or closing the inventory, puts the old one back. Nothing is saved before Apply.
+- This is a first look at the colours: they get a bigger rework in the next update.
+
+### HUD
+
+- The key hints at the bottom right stack in a column at the screen's right edge, no longer above the action bar.
+- Looking at a chest, its card opens up and right from the crosshair, its corner at the crosshair.
+- The building card sits above the right-hand slots and left of the key hints; it covered both.
+- Pause screens also hide what other mods add to Valheim's HUD (Fate Woven's ability bar showed through the menu).
+
+### Windows
+
+- Split stack is a Jatify card in the middle of the screen with Jatify's slider and buttons; it was a bare wooden panel over the character column.
+- Valheim's yes / no and message popups are Jatify cards too. Other mods that use them take the look: Fate Woven's first-time tips, and Quick Stack Store's trash prompt (a copy of Split stack).
+
+### Menus
+
+- Continue lights up on hover like the other entries.
+- The section lists on the Jatify UI and Mods pages, and Back, slide forward and light up on hover like the pause menu.
+
+### Mod support
+
+- Fate Woven (0.2.1957): a tab on the inventory's left edge, with Fate Woven's icon, opens and closes its panel, and lights up while it's open; its floating button is tucked away. Its panel and a chest or backpack take turns in crafting's spot: opening a chest or a bag's tab closes it, and opening it hides the chest until it closes. Its ability bar sits above Jatify's health bars and stays there while you build, repair or open the inventory (it jumped up, and flashed over the inventory as it opened).
+- Advanced_Backpacks (1.1.0): crafting and the character panel stay while you wear one of its backpacks (#28). Crafting from chests never takes one of its backpacks, and Jatify's trash refuses a backpack that still holds items.
+- Backpacks: your pack no longer opens by itself with the inventory (its Auto Open Backpack); its tab on the panel's edge opens it, and a second click closes it. A line joins a bag's lit tab to its open panel, for every bag mod. A Backpacks or RustyBags bag shows its own icon and a close button in the panel's corner (Backpacks' wooden X tab is gone).
+- For mod authors, `Jatify.UI.Look` version 2: buttons in the inventory header, where Jatify's windows are on screen, a bar under stamina, a reserved part of health, stamina or eitr, and a theme-changed event. See *For mod authors* in the README.
+
+## 0.3.0
+
+### Look
+
+- Orange is the new default colour. Colours you picked yourself in `theme.json` stay as they are; the old green defaults move to orange on their own.
+- A new icon: the knot in orange.
+- What's new: a window with the changes, shown at each world load after an update until you tick Don't show again. Close unlocks once you have scrolled to the end. It is always there afterwards: Esc, then What's new! on the world card (and on the title screen).
+- The title screen: Jatify's Discord and What's new! above the bottom-left links.
+
+### Inventory
+
+- Tools, Food and Meads sit in one strip along the bottom of the panel. With a short bag they sit under it beside the character column, and the panel is shorter.
+- Food and Meads have 3 slots each. Anything that was in slots 4 to 6 moves into your bag, or drops at your feet if the bag is full.
+- Tabs on the panel's edges: the helmet shows or hides the character column, the crossed axe and sword folds the Tools, Food and Meads rows away (both remembered), and the key pouch, the trash and each worn bag (Backpacks, AdventureBackpacks, RustyBags) have tabs of their own.
+- A new Stats tab beside Character and Skills: your stats, resistances and effects.
+- The character column no longer has hand slots: what you hold is on the action bar and on the figure.
+- PvP moved to the top panel, next to the settings button.
+- A new character has the extra rows and the Tools, Food and Meads rows from its first spawn (they only appeared after a relog).
+- The trash works: drop an item on it, let go of it over it, or click it while holding one. Click it again within 15 seconds to bring the item back (#15).
+- Grey labels and values get a dark edge, so they read over the see-through panel.
+
+### HUD
+
+- Food and Meads have their own bar right of the action bar; the guardian power sits right of the health bars, bigger (#31).
+- Buffs and food timers are Valheim's plain icons, a little bigger. Ailments move under the buffs when there are many.
+- The minimap has no panel behind it; its text and wind arrow have a dark edge so they read over snow. Its clock no longer runs under the wind (#22).
+- The compass is one faint line with the letters (Compass minimal, on by default).
+- Nameplates and the boss bar are finer: the name between two small red knots and a slim bar in the health bar's red. Nameplate numbers and the boss icon are settings, off at first. Nameplates no longer show through the inventory, menus, the map or text boxes.
+- The cheat flags sit in a tab at the top left.
+- An effect with no timer shows its own text (#25). Seasonality's time left shows under the season.
+
+### Crafting and building
+
+- Weapons and Armour get a second row of kinds (Swords, Axes, Helmets...) (#38).
+- Recipes you can't craft yet are as readable as the rest, and the list has a scroll bar (#16, #35).
+- The recipe search starts empty at each station. Long stat lines wrap, and the details scroll when they run long.
+- The build menu has an Everything category, shows the piece's name by the cursor, fits its region filters and no longer stalls with every piece unlocked (#17, #18, #34).
+- The cultivator and hoe sort their pieces into Crops, Saplings and Terrain.
+
+### Mod support
+
+- ExtraSlots: its slots sit in Jatify's panel and HUD in place of ours (armour and utilities on the doll, quick slots and food under Tools and Food, ammo in a bar of its own bottom left). Slots other mods add (backpacks, jewellery, tomes, lanterns) get a Mod slots tab on the left edge (#29).
+- Backpacks, AdventureBackpacks, RustyBags: a tab for each bag you wear opens it.
+- Quick Stack Store: To chests, Restock, Sort and the trash use its actions, its own buttons are hidden, and its sort and quick stack leave locked slots, worn gear and slot rows alone.
+- Valheim Enchantment System: the Enchant button can be clicked again.
+- RustyBags: its chest buttons in Jatify's look.
+- Warnings: a mod made for an older Valheim that fails is named once, in the log and on screen; a known broken mod (Sleepover) gets a warning to remove it; so does a screen shape that makes clicks miss the cursor.
+
+### Elsewhere
+
+- Map: the Add pin name box is easy to see (#33).
+- Find servers opens the community server list in Jatify's look (#20).
+- Deleting a cloud character or world works (#19). The Mods settings list scrolls (#21). A mod's page in Texts keeps its Back button working.
+- A horse's saddlebag no longer offers Rename (#26). Take all and Put all have the right icons.
+- No missing-character font warnings (#23).
+
+## 0.2.1
+
+Tested with Valheim Enchantment System 1.9.18 (sighsorry) and on a Valheim dedicated server.
+
+### Mod support
+
+#### Valheim Enchantment System
+
+- Its enchant button sits beside Repair in the crafting window, in Jatify UI's look (in Repair's place without a station); the wooden tile it left behind Craft / Upgrade is gone.
+- Item tooltips and the crafting details show the scrolls that enchant an item, normal and blessed, with their icons and how many you have, instead of the "Can be enchanted with" line.
+- Hovering the scroll in its enchant window shows the scroll's tooltip.
+- Its info list scrolls at the same speed as Jatify UI's lists.
+
+Reported by Lucare on Discord ([#5](https://github.com/imdizmo/JatifyUI/issues/5)).
+
+### Servers
+
+- A server running Jatify UI (dedicated, or you hosting) now hands its gameplay settings to the players who join: Automation (stations on Auto, area pickup), chest range, crafting and building from chests, coin weight, and ore and dungeon detection. Each player's own settings come back when they leave. Looks and keys stay each player's own ([#4](https://github.com/imdizmo/JatifyUI/issues/4)).
+- The new Server > LockConfiguration (on by default) lets only the server's admins change those settings in game; off, anyone on the server can. On the settings page a synced setting shows the server's value instead of its control.
+- Nobody is turned away for not having Jatify UI, and a server without it changes nothing.
+
+### Improvements
+
+- Skills tab: an A to Z order on the sort button, by the names as shown in your language (suggested by omegabattle on Discord, [#12](https://github.com/imdizmo/JatifyUI/issues/12)).
+
 ### Bug fixes
 
-- Campfire's server list showed crossplay favourites as a string of letters (their join code) instead of their name
-  (reported on Nexus).
+- Character screen: favourite crossplay servers show their names instead of their join ID (reported on Nexus).
+- Quitting the game no longer logs an error from the character screen.
 
 ## 0.2.0
 

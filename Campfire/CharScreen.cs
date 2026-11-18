@@ -78,7 +78,10 @@ namespace Jatify.Campfire
         {
             if (_root != null) _root.gameObject.SetActive(false);
             if (_dialog != null) { _dialog.Show(false); _statsDialog.Show(false); AchView.Hide(); SavesView.Hide(); ModsView.Hide(); }
-            if (_sel != null && Fejd.Profiles.Contains(_sel)) Fejd.ProfileIndex = Fejd.Profiles.IndexOf(_sel);   // the title screen's party has it (user: not the last played)
+            // the title screen's party has it (user: not the last played); on quitting the game Valheim's save system is already gone
+            // (its profile list throws), and there is no title screen to tell
+            try { if (_sel != null && Fejd.Profiles.Contains(_sel)) Fejd.ProfileIndex = Fejd.Profiles.IndexOf(_sel); }
+            catch (System.NullReferenceException) { }
         }
 
         internal static void Unload()
@@ -186,11 +189,12 @@ namespace Jatify.Campfire
             // Servers: the warning, Remember passwords, the list's actions
             _serversOpts = Place(Node(left, "sopts"), Pad, LH - Pad - ServerOpts, LI, ServerOpts);
             Rule(_serversOpts, 0f, 0f, LI);
-            Para(_serversOpts, "Your favourite servers. Joining an online server puts your character at risk.", "medium", 12.5f, C("mute"), 0f, 10f, LI, 36f);
+            Para(_serversOpts, "Your favourite servers. Find servers searches community ones. Joining an online server puts your character at risk.", "medium", 12.5f, C("mute"), 0f, 10f, LI, 36f);
             _remember = SwitchRow(_serversOpts, "Remember passwords", 0f, 56f, Module.RememberPasswords.Value, on => Module.RememberPasswords.Value = on, 220f);
             _remember.SetEnabled(Passwords.Available);
             Acts(_serversOpts, 88f, LI, true,
-                ("+ Add server", AddServerDialog, true),
+                ("Find servers", Fejd.ServerBrowser, true),   // Valheim's own browser: community servers, search, crossplay (#20)
+                ("+ Add", AddServerDialog, true),
                 ("Refresh", () => { _servers = Fejd.FavoriteServers(); Repaint(); Toast($"{_servers.Count} favourite servers"); }, true),
                 ("Remove", RemoveServerDialog, true));
 
@@ -540,10 +544,10 @@ namespace Jatify.Campfire
             var p = _sel;
             ConfirmByName("Delete character", $"{p.GetName()} will be deleted.", p.GetName(), () =>
             {
-                Fejd.DeleteCharacter(p);
+                if (!Fejd.DeleteCharacter(p)) { Show(); if (!GuardDelete.Refused) Toast($"Could not delete {p.GetName()}"); return; }   // refused by the backup: its toast says why
                 _sel = null;
                 Show();
-                Toast($"{p.GetName()} deleted (backup in campfire-backups)");
+                Toast($"{p.GetName()} deleted. A copy is kept in campfire-backups");
             });
         }
 
@@ -553,10 +557,10 @@ namespace Jatify.Campfire
             var w = _world;
             ConfirmByName("Delete world", $"{w.m_name} will be deleted.", w.m_name, () =>
             {
-                Fejd.DeleteWorld(w);
+                if (!Fejd.DeleteWorld(w)) { Show(); if (!GuardDelete.Refused) Toast($"Could not delete {w.m_name}"); return; }
                 _world = null;
                 Show();
-                Toast($"{w.m_name} deleted (backup in campfire-backups)");
+                Toast($"{w.m_name} deleted. A copy is kept in campfire-backups");
             });
         }
 

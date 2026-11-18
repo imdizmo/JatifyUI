@@ -34,6 +34,7 @@ namespace Jatify.UI
             if (set.Count == 0) p.m_customData.Remove(FavKey); else p.m_customData[FavKey] = string.Join(",", set);
         }
 
+        private RectTransform _sep, _bar, _ctop, _desc; private float _top;
         private struct Entry { public Recipe Recipe; public ItemDrop.ItemData Item; public bool Can; public int Index; }
 
         internal RecipeView(RectTransform crafting, ThemeData t, Ledger l)
@@ -52,9 +53,17 @@ namespace Jatify.UI
             var hit = _root.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0);
             _root.gameObject.AddComponent<RectMask2D>();
             var sep = Kit.Img(crafting, "jatify-listline", null, Theme.C(t.glassLine)); l.Own(sep); if (Cfg.Minimal) sep.rectTransform.At(204, 44, 1, 448); else sep.rectTransform.At(244, 191, 1, 599);
+            _sep = sep.rectTransform;
+            _ctop = crafting.Find("jatify-ctopline") as RectTransform; _desc = crafting.Find("Decription") as RectTransform;
             _content = Kit.Node(_root, "Content");
             _content.anchorMin = new Vector2(0f, 1f); _content.anchorMax = new Vector2(1f, 1f); _content.pivot = new Vector2(0.5f, 1f); _content.anchoredPosition = Vector2.zero;
             var sr = _root.gameObject.AddComponent<ScrollRect>(); sr.content = _content; sr.horizontal = false; sr.scrollSensitivity = Kit.ScrollSpeed; sr.movementType = ScrollRect.MovementType.Clamped;
+            // a thin thumb on the right shows how far down you are (#35), only while the list is longer than its view; it can be dragged
+            var bar = _bar = Kit.Node(_root, "Bar").At(231, 2, 4, 586);
+            var track = bar.gameObject.AddComponent<Image>(); track.color = Color.clear; track.raycastTarget = true;   // a click beside the thumb pages
+            var thumb = Kit.Panel(bar, "Handle", Theme.C(t.line2), 2); thumb.rectTransform.Fill(); thumb.raycastTarget = true;
+            var sb = bar.gameObject.AddComponent<Scrollbar>(); sb.direction = Scrollbar.Direction.BottomToTop; sb.handleRect = thumb.rectTransform; sb.targetGraphic = thumb;
+            sr.verticalScrollbar = sb; sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
         }
 
         // RecipeDataPair's getters, looked up once (Traverse per recipe per frame cost ~2 ms with 177 recipes)
@@ -78,6 +87,13 @@ namespace Jatify.UI
         internal void Tick(InventoryGui g)
         {
             if (g == null || !InventoryGui.IsVisible()) return;
+            float top = !Cfg.Minimal && CraftFilter.SubRow ? 32f : 0f;   // under Weapons / Armour the kinds' row takes the list's top (Minimal has no kinds row)
+            if (top != _top)
+            {
+                _top = top; _root.At(4, 196 + top, 236, 590 - top); _sep.At(244, 191 + top, 1, 599 - top); _bar.At(231, 2, 4, 586 - top);
+                if (_ctop != null) _ctop.At(-14, 191 + top, 670, 1);
+                if (_desc != null) { _desc.anchoredPosition = new Vector2(-4f, -196f - top); _desc.sizeDelta = new Vector2(386f, 590f - top); }   // as CraftingStyle sets it; its undo puts vanilla's back
+            }
             int sel = (int)Selected.Invoke(g, new object[] { false });
             if (sel == _selShown && Time.unscaledTime < _next && !_force) return;
             _force = false;   // a pick shows at once; the rest is checked 4 times a second
@@ -180,9 +196,10 @@ namespace Jatify.UI
             var (bg, fill) = Kit.Box(_content, "Row", on ? Theme.C(_t.accentSoft) : new Color(0, 0, 0, 0), on ? Theme.C(_t.accent) : new Color(0, 0, 0, 0), 8);
             bg.rectTransform.At(4, y, 226, h);
             if (e.Item != null && Epic.On) { var tile = Kit.Node(bg.rectTransform, "RarityTile").At(6, (h - 32) / 2f, 32, 32); new RarityBg(tile, null, null, 7).Set(e.Item); }   // upgrading your own item: its rarity
-            var icon = Kit.Img(bg.rectTransform, "Icon", e.Recipe.m_item.m_itemData.GetIcon(), e.Can ? Color.white : new Color(0.6f, 0.6f, 0.6f, 0.9f), false);
+            // a row you can't craft yet reads as clearly as the others: its Missing line says so (#16; dimmed, the names were hard to make out)
+            var icon = Kit.Img(bg.rectTransform, "Icon", e.Recipe.m_item.m_itemData.GetIcon(), Color.white, false);
             icon.rectTransform.At(8, (h - 28) / 2f, 28, 28); icon.preserveAspect = true;
-            var name = Kit.Text(bg.rectTransform, "Name", Name(e), Fonts.Medium, 15.5f, e.Can ? Theme.C(_t.text) : Theme.C(_t.mute));
+            var name = Kit.Text(bg.rectTransform, "Name", Name(e), Fonts.Medium, 15.5f, Theme.C(_t.text));
             bool fav = IsFav(e.Recipe);
             name.rectTransform.At(46, miss.Length > 0 ? 6 : 0, fav ? 160 : 176, miss.Length > 0 ? 22 : h); name.alignment = TextAlignmentOptions.MidlineLeft; name.overflowMode = TextOverflowModes.Ellipsis;
             if (fav) { var fs = Kit.Img(bg.rectTransform, "Fav", Kit.Star(), Theme.C(_t.stamina), false); fs.rectTransform.At(208, miss.Length > 0 ? 11 : (h - 10) / 2f, 10, 10); }

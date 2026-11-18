@@ -14,14 +14,17 @@ namespace Jatify.UI
     {
         internal const int Count = 3, Width = 6, Rows = Count + 1;   // + the hidden equipment row
         internal static int EqRow => Start + Count;
+        // Food and Meads keep 3 slots, Tools 6 (user): what sits further along those two rows is moved to the bag (ExtraRows.Rescue)
+        internal const int ShortWidth = 3;
+        internal static int RowWidth(int band) => band == 1 ? Width : ShortWidth;
         internal static readonly string[] Names = { "FOOD", "TOOLS", "MEADS" };
-        internal static bool On => !Azu.Drives;   // AzuEPI owns the grid: no rows of ours (it has its own equipment and quick-slot cells)
-        internal static int Start => On ? ExtraRows.Base + ExtraRows.Extra.Value : Azu.NormalRows;   // first reserved row (AzuEPI: its first equipment row; the bag is above either way)
+        internal static bool On => !SlotHost.Other;   // AzuEPI or ExtraSlots owns the grid: no rows of ours (it has its own equipment and quick-slot cells)
+        internal static int Start => On ? ExtraRows.Base + ExtraRows.Extra.Value : Es.Drives ? Es.NormalRows : Azu.NormalRows;   // first reserved row (AzuEPI / ExtraSlots: their first slot row; the bag is above either way)
         internal static bool Is(Inventory inv, int y) => On && IsPlayer(inv) && y >= Start && y < Start + Rows;
         internal static bool IsPlayer(Inventory inv) => inv != null && Player.m_localPlayer != null && inv == Player.m_localPlayer.GetInventory();
         // how many cells of each row (Food, Tools, Meads) the look shows; the rest stay empty (EvictClosed)
         private static readonly int[] MinimalShown = { 3, 4, 3 };
-        internal static int Shown(int row) => Cfg.Minimal ? MinimalShown[row] : Width;
+        internal static int Shown(int row) => Cfg.Minimal ? MinimalShown[row] : RowWidth(row);
         internal static bool Open(int row, int x) => row >= 0 && row < Count && x >= 0 && x < Shown(row);
 
         // anything in a cell the look hides goes out through Stow (bag, hold, feet); before Rescue, every half second
@@ -109,14 +112,22 @@ namespace Jatify.UI
         internal static void TickKeys()
         {
             var p = Player.m_localPlayer;
-            if (!On || Keys == null || p == null || InventoryGui.IsVisible() || Menu.IsVisible() || Chat.instance != null && Chat.instance.HasFocus() || Console.IsVisible() || TextInput.IsVisible() || Minimap.IsOpen()) return;
+            if (!(On || Es.Drives) || Keys == null || p == null || InventoryGui.IsVisible() || Menu.IsVisible() || Chat.instance != null && Chat.instance.HasFocus() || Console.IsVisible() || TextInput.IsVisible() || Minimap.IsOpen()) return;
             for (int r = 0; r < Count; r++)
                 for (int i = 0; i < Shown(r); i++)
                 {
+                    if (!On && r != 2) continue;   // ExtraSlots: its own keys for its quick and food slots; ours for the meads
                     var k = Keys[r, i].Value; if (!Pressed(k)) continue;
-                    var it = p.GetInventory().GetItemAt(i, Start + r);
-                    if (it != null) p.UseItem(p.GetInventory(), it, true);
+                    var it = Item(p, r, i, out var from);
+                    if (it != null) p.UseItem(from, it, true);
                 }
+        }
+
+        // what slot i of row r holds: our grid rows, or under ExtraSlots our store's mead row
+        private static ItemDrop.ItemData Item(Player p, int r, int i, out Inventory from)
+        {
+            from = On ? p.GetInventory() : ModSlots.For(p);
+            return from == null ? null : On ? from.GetItemAt(i, Start + r) : r == 2 && i < ModSlots.Meads ? from.GetItemAt(i, ModSlots.MeadRow) : null;
         }
 
         // the main key goes down with its modifiers held, whatever else is (BepInEx's IsDown fails while any other key is
@@ -153,7 +164,7 @@ namespace Jatify.UI
 
         internal static bool Blocks(string name)
         {
-            if (!On || Keys == null || name == null) return false;   // AzuEPI's quick-slot keys are its own
+            if (!(On || Es.Drives) || Keys == null || name == null) return false;   // AzuEPI's quick-slot keys are its own; under ExtraSlots only our meads' are ours
             if (_frame != UnityEngine.InputSystem.LowLevel.InputState.updateCount) { _frame = UnityEngine.InputSystem.LowLevel.InputState.updateCount; Claim(); }   // per input update, not per frame: Valheim updates input mid-frame
             return _blocked.Count > 0 && _blocked.Contains(name);
         }
@@ -163,10 +174,11 @@ namespace Jatify.UI
             _blocked.Clear(); _latched.RemoveWhere(k => !ZInput.GetKey(k, false));
             var p = Player.m_localPlayer; if (p == null) { _latched.Clear(); return; }
             for (int r = 0; r < Count; r++)
-                for (int i = 0; i < Width; i++)
+                for (int i = 0; i < RowWidth(r); i++)
                 {
+                    if (!On && r != 2) continue;
                     var k = Keys[r, i].Value; if (k.MainKey == KeyCode.None || _latched.Contains(k.MainKey) || !ZInput.GetKey(k.MainKey, false) || !Mods(k)) continue;
-                    if ((k.Modifiers.Any() || p.GetInventory().GetItemAt(i, Start + r) != null) && _latched.Add(k.MainKey) && Dev.Build) Log.Info($"slot keys: {k} claims {k.MainKey}");
+                    if ((k.Modifiers.Any() || Item(p, r, i, out _) != null) && _latched.Add(k.MainKey) && Dev.Build) Log.Info($"slot keys: {k} claims {k.MainKey}");
                 }
             foreach (var k in _latched) foreach (var n in ButtonsOn(k)) _blocked.Add(n);
         }
@@ -275,11 +287,13 @@ namespace Jatify.UI
     [HarmonyPatch(typeof(Humanoid), nameof(Humanoid.UnequipItem))]
     internal static class EqRowUnequipPatch
     {
+#if JATIFY_DEV
         private static void Prefix(Humanoid __instance, ItemDrop.ItemData item)
         {   // ponytail: temporary, dev only (user: the wisp comes off now and then on opening/closing the inventory) - who took it off
             if (Dev.Build && item != null && __instance == Player.m_localPlayer && __instance.IsItemEquiped(item))
                 Log.Info($"unequip {item.m_shared.m_name} (inventory {(InventoryGui.IsVisible() ? "open" : "closed")}) from:\n{string.Join("\n", new System.Diagnostics.StackTrace(1).GetFrames().Take(8).Select(f => "  " + f.GetMethod()?.DeclaringType?.Name + "." + f.GetMethod()?.Name))}");
         }
+#endif
         private static void Postfix(Humanoid __instance) { if (__instance == Player.m_localPlayer) EqRow.Park((Player)__instance); }
     }
 

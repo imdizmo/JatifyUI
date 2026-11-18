@@ -126,12 +126,17 @@ namespace Jatify.Campfire
 
         internal static void NewCharacter() { CharScreen.Hide(); F.OnCharacterNew(); NewCharView.Show(); }
 
-        internal static void DeleteCharacter(PlayerProfile p)
+        // true when the save is gone (a failed backup refuses the delete)
+        internal static bool DeleteCharacter(PlayerProfile p)
         {
             T.Field("m_tempRemoveCharacterName").SetValue(p.GetFilename());
             T.Field("m_tempRemoveCharacterSource").SetValue(p.m_fileSource);
             T.Field("m_tempRemoveCharacterIndex").SetValue(Profiles.IndexOf(p));
-            F.OnButtonRemoveCharacterYes();   // backed up first by BackupBeforeDelete
+            GuardDelete.Refused = false;
+            F.OnButtonRemoveCharacterYes();   // backed up first by GuardDelete
+            if (!PlayerProfile.HaveProfile(p.GetFilename())) return true;
+            T.Field("m_profiles").SetValue(SaveSystem.GetAllPlayerProfiles());   // Valheim dropped it from its list anyway
+            return false;
         }
 
         internal static void NewWorld(string name, string seed)
@@ -141,10 +146,11 @@ namespace Jatify.Campfire
             F.OnNewWorldDone(false);         // ends in ShowStartGame, which comes back to our screen
         }
 
-        internal static void DeleteWorld(World w)
+        internal static bool DeleteWorld(World w)
         {
-            World = w;
-            F.OnButtonRemoveWorldYes();       // backed up first by BackupBeforeDelete
+            World = w; GuardDelete.Refused = false;
+            F.OnButtonRemoveWorldYes();       // backed up first by GuardDelete
+            return !(SaveSystem.TryGetSaveByName(w.m_worldName, SaveDataType.World, out var save) && !save.IsDeleted);
         }
 
         // Valheim's modifier window lives on its world panel: open that, come back on Done/Cancel.
@@ -159,9 +165,10 @@ namespace Jatify.Campfire
 
         internal static void ManageSaves(bool worlds) { CharScreen.Hide(); F.OnManageSaves(worlds ? 0 : 1); }
 
-        // Opens Valheim's own server browser (add / remove favourites); its Back returns here.
+        // Opens Valheim's own server browser (add / remove favourites) in our look (Campfire.ServerBrowser); its Back returns here.
         internal static void ServerBrowser()
         {
+            Campfire.ServerBrowser.Opening();
             CharScreen.Hide();
             F.m_characterSelectScreen.SetActive(false);
             F.m_startGamePanel.SetActive(true);
@@ -339,6 +346,7 @@ namespace Jatify.Campfire
                 foreach (var p in paths)
                 {
                     var found = Resolve(p);
+                    if (found == null && file.m_source == FileHelpers.FileSource.Cloud && FromCloud(p, file.IsChunked, dest)) { n++; continue; }
                     if (found == null) { Log.Warn($"backup: can't find {p} ({file.m_source})"); continue; }
                     Directory.CreateDirectory(dest);
                     var target = Path.Combine(dest, Path.GetFileName(found.TrimEnd('/', '\\')));
@@ -349,6 +357,24 @@ namespace Jatify.Campfire
                 return n > 0 && n == paths.Length;
             }
             catch (Exception e) { Log.Warn($"backup before {why} of '{file.Name}' failed: {e}"); return false; }
+        }
+
+        // A cloud save with no copy on disk (Steam installed away from its usual folder, say): read it through Valheim's own
+        // cloud storage, as moving a save out of the cloud does. A folder (a chunked world) is copied file by file.
+        private static bool FromCloud(string path, bool folder, string dest)
+        {
+            try
+            {
+                var name = Path.GetFileName(path.TrimEnd('/', '\\'));
+                if (folder)
+                {   // Valheim's folder path has no trailing slash (and backslashes on Windows): the folder copy needs one
+                    path = path.Replace('\\', '/').TrimEnd('/') + "/";
+                    FileHelpers.FileCopyOutFromCloud(new List<string> { path }, new List<string> { Path.Combine(dest, name) + "/" }, false);
+                }
+                else { Directory.CreateDirectory(dest); FileHelpers.FileCopyOutFromCloud(path, Path.Combine(dest, name), false); }
+                return File.Exists(Path.Combine(dest, name)) || Directory.Exists(Path.Combine(dest, name));
+            }
+            catch (Exception e) { Log.Warn($"backup: can't read {path} from the cloud: {e.Message}"); return false; }
         }
 
         private static string Safe(string s) => string.Join("_", (s ?? "save").Split(Path.GetInvalidFileNameChars()));
@@ -388,9 +414,11 @@ namespace Jatify.Campfire
     [HarmonyPatch(typeof(SaveSystem), nameof(SaveSystem.Delete))]
     internal static class GuardDelete
     {
+        internal static bool Refused;   // the last delete was refused here (its toast says why)
         private static bool Prefix(SaveFile file, ref bool __result)
         {
             if (SaveBackup.Copy("delete", file)) return true;
+            Refused = true;
             CharScreen.Toast($"Could not back up {file?.Name}: NOT deleted");
             __result = false;
             return false;

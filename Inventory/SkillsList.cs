@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Jatify.UI
 {
     // The Skills tab of the equipment column (design): every skill with icon, name, level and a bar for
-    // progress to the next level; a button cycles the order: game order, highest first, lowest first.
+    // progress to the next level; a button cycles the order: game order, highest first, lowest first, A to Z.
     // Names and progress as Valheim keeps them ($skill_<type>, GetLevelPercentage).
     internal sealed class SkillsList
     {

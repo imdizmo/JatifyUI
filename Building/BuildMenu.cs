@@ -43,7 +43,7 @@ namespace Jatify.UI
             { "piece_preptable", "Stations" }, { "piece_chest_warderobe", "Storage" }, { "piece_cloth_hanging_door", "Decor" }, { "piece_cloth_hanging_door_blue2", "Decor" }, { "piece_FairylightGarland", "Decor" },
             { "piece_TrainingDummy", "Defense" }, { "piece_ArcheryTarget", "Defense" },
         };
-        private static readonly string[] TypeOrder = { "Stations", "Station upgrades", "Portals", "Stairs", "Doors & gates", "Defense", "Roofs", "Floors", "Walls", "Blocks", "Beams", "Arches", "Lights & fires", "Storage", "Seating & beds", "Tables", "Ships & carts", "Decor", "Other" };
+        private static readonly string[] TypeOrder = { "Stations", "Station upgrades", "Portals", "Stairs", "Doors & gates", "Defense", "Roofs", "Floors", "Walls", "Blocks", "Beams", "Arches", "Lights & fires", "Storage", "Seating & beds", "Tables", "Ships & carts", "Decor", "Crops", "Saplings", "Terrain", "Other" };
         internal static readonly (string name, Color color)[] Regions =
         {
             ("Meadows", Hex("7cc35d")), ("Black Forest", Hex("3f9a5a")), ("Swamp", Hex("a08b52")), ("Mountain", Hex("cfd8e3")),
@@ -82,6 +82,9 @@ namespace Jatify.UI
         private static string TypeOf(Piece p, string name)
         {
             if (p.GetComponent<StationExtension>() != null) return "Station upgrades";
+            // the cultivator's and hoe's pieces by what they are, not by name (user: the potato came up as a station, oats as decor)
+            if (p.GetComponent<Plant>() is Plant pl) return pl.m_grownPrefabs != null && pl.m_grownPrefabs.Any(g => g != null && g.GetComponent<Pickable>() != null) ? "Crops" : "Saplings";
+            if (p.GetComponent<TerrainOp>() != null) return "Terrain";
             if (TypeOverride.TryGetValue(Utils.GetPrefabName(p.gameObject), out var o)) return o;
             foreach (var (type, re) in Types) if (re.IsMatch(name)) return type;
             return "Other";
@@ -105,6 +108,9 @@ namespace Jatify.UI
         // ---- state ------------------------------------------------------------------------------------
         private sealed class P { internal Piece Piece; internal string Name, Type; internal int Region, Cat; }
         private static RectTransform _root, _grid, _cats, _regionChips, _detail, _picked_tile;
+        private static TMPro.TextMeshProUGUI _regionL;
+        // regions only for building: the hoe's and cultivator's pieces don't belong to one (user)
+        private static bool Regional(Player me) { var n = Table(me)?.name ?? ""; return n.IndexOf("Hoe", System.StringComparison.OrdinalIgnoreCase) < 0 && n.IndexOf("Cultivator", System.StringComparison.OrdinalIgnoreCase) < 0; }
         private static TMP_InputField _search;
         private static ThemeData _t;
         private static readonly List<P> _all = new List<P>();
@@ -112,7 +118,8 @@ namespace Jatify.UI
         private static Piece _picked; private static float _nextCheck; private static int _paintFrom;
 
         // favourites (asked for on Nexus): starred pieces, saved on the character, listed in their own tab at the top
-        private const int FavCat = -2; internal const string FavKey = "jatify.piecefavs";
+        private static GameObject _tipPrefab;
+        private const int FavCat = -2, AllCat = -3; internal const string FavKey = "jatify.piecefavs";
         private static readonly HashSet<string> _favs = new HashSet<string>(); private static TextMeshProUGUI _favCount; private static int _lastVc = int.MinValue;
         private static string FavId(Piece p) => Utils.GetPrefabName(p.gameObject);
         internal static bool IsFav(Piece p) => p != null && _favs.Contains(FavId(p));
@@ -192,7 +199,12 @@ namespace Jatify.UI
             Pages.T = Pages.T ?? t;
             var sb = Kit.Node(w, "jatify-search").At(0, 0, W, H);
             _search = Pages.Search(sb, "Search pieces, stations", ColX, 128, ColW, q => { _q = (q ?? "").Trim().ToLowerInvariant(); Refresh(); });
-            _cats = Kit.Node(w, "Categories").At(ColX, 174, ColW, H - 174 - Foot);
+            // the categories scroll when there are more than fit (other mods add their own)
+            var catView = Kit.Node(w, "CategoryView").At(ColX, 174, ColW, H - 174 - Foot - 8);
+            catView.gameObject.AddComponent<RectMask2D>();
+            var catHit = catView.gameObject.AddComponent<Image>(); catHit.color = Color.clear; catHit.raycastTarget = true;
+            _cats = Kit.Node(catView, "Categories").At(0, 0, ColW, 0);
+            var csr = catView.gameObject.AddComponent<ScrollRect>(); csr.content = _cats; csr.horizontal = false; csr.scrollSensitivity = Kit.ScrollSpeed; csr.movementType = ScrollRect.MovementType.Clamped;
             var table = Table(me); float y = 0f;
             LoadFavs(me);
             {   // Favourites, first
@@ -202,6 +214,14 @@ namespace Jatify.UI
                 _favCount = Kit.Text(row.rectTransform, "N", _all.Count(x => IsFav(x.Piece)).ToString(), Fonts.Mono, 11f, Theme.C(t.mute)); _favCount.alignment = TextAlignmentOptions.MidlineRight; _favCount.rectTransform.At(ColW - 50, 0, 40, 36);
                 row.gameObject.AddComponent<Button>().onClick.AddListener(() => { _cat = FavCat; _type = null; _region = -1; if (_search != null) _search.text = ""; Refresh(); });
                 _catTabs[FavCat] = (row, tx); y += 40f;
+            }
+            {   // Everything: every piece the hammer has, in one grid (#34)
+                var (row, fill) = Kit.Box(_cats, "Cat", Color.clear, Color.clear, 8); row.rectTransform.At(0, y, ColW, 36); row.raycastTarget = true;
+                var ic = Kit.IconImg(row.rectTransform, "view-grid", Theme.C(t.dim), 16f); ic.rectTransform.At(12, 10, 16, 16);
+                var tx = Kit.Text(row.rectTransform, "T", "Everything", Fonts.Medium, 13.5f, Color.white); tx.alignment = TextAlignmentOptions.MidlineLeft; tx.rectTransform.At(42, 0, ColW - 90, 36);
+                var n = Kit.Text(row.rectTransform, "N", _all.Count.ToString(), Fonts.Mono, 11f, Theme.C(t.mute)); n.alignment = TextAlignmentOptions.MidlineRight; n.rectTransform.At(ColW - 50, 0, 40, 36);
+                row.gameObject.AddComponent<Button>().onClick.AddListener(() => { _cat = AllCat; _type = null; _region = -1; if (_search != null) _search.text = ""; Refresh(); });
+                _catTabs[AllCat] = (row, tx); y += 40f;
             }
             for (int i = 0; i < table.m_categories.Count; i++)
             {
@@ -214,8 +234,9 @@ namespace Jatify.UI
                 row.gameObject.AddComponent<Button>().onClick.AddListener(() => { _cat = cat; table.SetCategory((Piece.PieceCategory)cat); _type = null; _region = -1; if (_search != null) _search.text = ""; Refresh(); });
                 _catTabs[cat] = (row, tx); y += 40f;
             }
+            _cats.sizeDelta = new Vector2(ColW, y);
             // right: region strip, then the grid
-            var rl = Kit.Text(w, "RegionL", "REGION", Fonts.Mono, 10f, Theme.C(t.mute)); rl.characterSpacing = 8f; rl.rectTransform.At(RX, 62, 70, 28); rl.alignment = TextAlignmentOptions.MidlineLeft;
+            var rl = _regionL = Kit.Text(w, "RegionL", "REGION", Fonts.Mono, 10f, Theme.C(t.mute)); rl.characterSpacing = 8f; rl.rectTransform.At(RX, 62, 70, 28); rl.alignment = TextAlignmentOptions.MidlineLeft;
             _regionChips = Kit.Node(w, "Regions").At(RX + 70, 62, RW - 70, 28);
             var line = Kit.Img(w, "Line", null, Theme.C(t.line2)); line.rectTransform.At(RX, 102, RW, 1);
             Knots.Divider(line, false, Theme.C(t.accent));   // design .kdiv: between the region strip and the pieces
@@ -260,13 +281,18 @@ namespace Jatify.UI
                 var type = TypeOf(piece, name);
                 _all.Add(new P { Piece = piece, Name = name, Type = type, Region = RegionOf(piece), Cat = (int)(piece.m_category == Piece.PieceCategory.DeepNorth ? Fold(piece, type) : piece.m_category) });
             }
-            _all.Sort((a, b) => Table(me).m_pieces.FindIndex(g => g == a.Piece.gameObject).CompareTo(Table(me).m_pieces.FindIndex(g => g == b.Piece.gameObject)));   // the hammer's own order
+            // the hammer's own order, each piece's place looked up once (#18: searching the list on every comparison stalled the
+            // game for a second with every piece unlocked, no-cost building)
+            var order = new Dictionary<GameObject, int>(); var all = Table(me).m_pieces;
+            for (int i = 0; i < all.Count; i++) if (all[i] != null && !order.ContainsKey(all[i])) order[all[i]] = i;
+            int At(P x) => order.TryGetValue(x.Piece.gameObject, out var i) ? i : -1;
+            _all.Sort((a, b) => At(a).CompareTo(At(b)));
         }
 
         // ---- filters and grid -------------------------------------------------------------------------
         private static List<P> InTab()
         {
-            if (_q.Length == 0) return _cat == FavCat ? _all.FindAll(p => IsFav(p.Piece)) : _all.FindAll(p => p.Cat == _cat);   // Repair (category All) has its own button
+            if (_q.Length == 0) return _cat == FavCat ? _all.FindAll(p => IsFav(p.Piece)) : _cat == AllCat ? new List<P>(_all) : _all.FindAll(p => p.Cat == _cat);   // Repair (category All) has its own button
             return _all.FindAll(p => (p.Name + " " + (p.Piece.m_craftingStation != null ? Localization.instance.Localize(p.Piece.m_craftingStation.m_name) : "") + " " + Regions[p.Region].name).ToLowerInvariant().Contains(_q));
         }
 
@@ -300,6 +326,8 @@ namespace Jatify.UI
             foreach (var p in inTab) { if (!types.Contains(p.Type)) types.Add(p.Type); if (!regions.Contains(p.Region)) regions.Add(p.Region); }
             types.Sort((a, b) => System.Array.IndexOf(TypeOrder, a).CompareTo(System.Array.IndexOf(TypeOrder, b))); regions.Sort();
             if (_type != null && !types.Contains(_type)) _type = null;
+            bool regional = Regional(me); if (!regional) regions.Clear();
+            if (_regionL) _regionL.gameObject.SetActive(regional);
             if (_region >= 0 && !regions.Contains(_region)) _region = -1;
             Chips(_regionChips, regions.ConvertAll(r => (Regions[r].name, inTab.FindAll(p => p.Region == r).Count, r == _region, (Color?)Regions[r].color)), i => { _region = _region == regions[i] ? -1 : regions[i]; Refresh(); });
             var list = inTab.FindAll(p => (!_avail || CanPlace(me, p.Piece)) && (_region < 0 || p.Region == _region));
@@ -309,22 +337,28 @@ namespace Jatify.UI
             ShowDetail();
         }
 
-        private static void Chips(RectTransform host, List<(string label, int n, bool on, Color? dot)> chips, System.Action<int> click)
+        // all on one line (#17: with every region they ran past the panel): the counts go first, then the strip shrinks to fit
+        private static void Chips(RectTransform host, List<(string label, int n, bool on, Color? dot)> chips, System.Action<int> click, bool counts = true)
         {
             var t = _t;
             foreach (Transform c in host) Object.Destroy(c.gameObject);
+            host.localScale = Vector3.one;
             float x = 0f;
             for (int i = 0; i < chips.Count; i++)
             {
                 var (label, n, on, dot) = chips[i]; int k = i;
                 var (b, f) = Kit.Box(host, "Chip", on ? Theme.C(t.accentSoft) : Color.clear, on ? Theme.C(t.accent) : Theme.C(t.line2), 15); b.raycastTarget = true;
                 float lead = dot.HasValue ? 26f : 12f;
-                var tx = Kit.Text(b.rectTransform, "T", $"{label} <size=85%><color=#{ColorUtility.ToHtmlStringRGB(Theme.C(t.mute))}>{n}</color></size>", Fonts.Medium, 12.5f, on ? Color.white : Theme.C(t.text)); tx.alignment = TextAlignmentOptions.MidlineLeft;
+                var tx = Kit.Text(b.rectTransform, "T", (counts ? $"{label} <size=85%><color=#{ColorUtility.ToHtmlStringRGB(Theme.C(t.mute))}>{n}</color></size>" : label), Fonts.Medium, 12.5f, on ? Color.white : Theme.C(t.text)); tx.alignment = TextAlignmentOptions.MidlineLeft;
                 float cw = lead + Kit.W(tx) + 12f; b.rectTransform.At(x, 0, cw, 28); tx.rectTransform.At(lead, 0, cw - lead, 28);
                 if (dot.HasValue) { var d = Kit.Img(b.rectTransform, "Dot", Kit.Circle(), dot.Value, false); d.rectTransform.At(11, 10, 8, 8); }
                 b.gameObject.AddComponent<Button>().onClick.AddListener(() => click(k));
                 x += cw + 6f;
             }
+            float room = host.rect.width; x -= 6f;
+            if (x <= room) return;
+            if (counts) { Chips(host, chips, click, false); return; }
+            float s = room / x; host.localScale = new Vector3(s, s, 1f);   // pivot top-left: it shrinks towards the REGION label
         }
 
         // icon tiles under a small heading per type (Walls 24, Floors 12...): region dot, comfort, a lock while its station is missing
@@ -334,6 +368,7 @@ namespace Jatify.UI
             if (key == _shown) return; _shown = key;
             foreach (Transform c in _grid) Object.Destroy(c.gameObject);
             _tiles.Clear(); _paintFrom = 0;
+            _tipPrefab = InventoryGui.instance != null ? InventoryGui.instance.m_playerGrid.m_elementPrefab.GetComponent<UITooltip>()?.m_tooltipPrefab : null;
             int cols = Mathf.Max(1, (int)((RW + Gap) / (Tile + Gap)));
             float y = 0f; int col = 0; string type = null;
             foreach (var p in list)
@@ -364,6 +399,7 @@ namespace Jatify.UI
                 var th = line.gameObject.AddComponent<TileHover>(); th.Piece = piece; th.Star = fav ? null : fs.gameObject;
                 line.gameObject.AddComponent<RightPick>().Piece = piece;   // right click: Valheim's quick select (pick and close)
                 line.gameObject.AddComponent<Button>().onClick.AddListener(() => Pick(piece));
+                if (_tipPrefab != null) { var tip = line.gameObject.AddComponent<UITooltip>(); tip.m_tooltipPrefab = _tipPrefab; tip.Set(p.Name, ""); }   // its name by the cursor too (#34), not only in the card
                 _tiles[p.Piece] = (bg, line, g, lockTag);
                 if (++col == cols) { col = 0; y += Tile + Gap; }
             }
@@ -434,7 +470,7 @@ namespace Jatify.UI
             }
             if (piece.m_craftingStation != null) { bool st = StationOk(piece); x += FootChip(piece.m_craftingStation.m_icon, Localization.instance.Localize(piece.m_craftingStation.m_name), st, st ? Theme.C(t.accent) : Theme.C(t.ember), x) + 6f; }
             if (x == 0f) { var free = Kit.Text(_detail, "Free", "No cost", Fonts.Medium, 12.5f, Theme.C(t.mute)); free.rectTransform.At(0, 0, 120, Foot); }
-            var keys = Kit.Node(_detail, "Keys").At(W - 2 * ColX - 340, 0, 340, Foot); float kx = 0f;
+            var keys = Kit.Node(_detail, "Keys").At(W - 2 * ColX - 340, 0, 340, Foot); float kx = 0f; HintRows.Register(keys.gameObject);
             float ky = (Foot - 20f) / 2f;
             kx += HoverCard.Row(keys, "Click", "place", kx, ky, t) + 16f;
             {   // the star you click, as it looks on the tiles (a text star drew as nothing in the key font)

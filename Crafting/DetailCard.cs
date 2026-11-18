@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using TMPro;
 using UnityEngine;
@@ -61,6 +62,12 @@ namespace Jatify.UI
             _root = Kit.Node(_view, "Content");
             _root.anchorMin = new Vector2(0f, 1f); _root.anchorMax = new Vector2(1f, 1f); _root.pivot = new Vector2(0.5f, 1f); _root.anchoredPosition = Vector2.zero;
             var sr = _view.gameObject.AddComponent<ScrollRect>(); sr.content = _root; sr.horizontal = false; sr.scrollSensitivity = Kit.ScrollSpeed; sr.movementType = ScrollRect.MovementType.Clamped;
+            // the recipe list's thin thumb (#35), only when the card is taller than its room: the kinds row (#38) leaves less of it,
+            // and the last stats sat cut off under REQUIRES with nothing saying the card scrolls (user)
+            var bar = Kit.Node(_view, "Bar"); bar.anchorMin = new Vector2(1f, 0f); bar.anchorMax = Vector2.one; bar.pivot = new Vector2(1f, 0.5f); bar.sizeDelta = new Vector2(4f, -8f); bar.anchoredPosition = new Vector2(-2f, 0f);
+            var thumb = Kit.Panel(bar, "Handle", Theme.C(t.line2), 2); thumb.rectTransform.Fill();
+            var sb = bar.gameObject.AddComponent<Scrollbar>(); sb.direction = Scrollbar.Direction.BottomToTop; sb.handleRect = thumb.rectTransform; sb.targetGraphic = thumb;
+            sr.verticalScrollbar = sb; sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
             var req = _reqLabel = Kit.Text(desc, "jatify-requires", M ? "MATERIALS" : "REQUIRES", Fonts.Mono, M ? 10f : 12.5f, Theme.C(t.mute));   // crafting text: +2 px (user) l.Own(req); req.characterSpacing = 8f;
             req.rectTransform.anchorMin = req.rectTransform.anchorMax = req.rectTransform.pivot = new Vector2(0f, 0f); req.rectTransform.anchoredPosition = new Vector2(14f, 244f); req.rectTransform.sizeDelta = new Vector2(200f, 16f);
             l.Rect(desc.Find("requirements") as RectTransform, r => r.localScale = Vector3.zero);   // replaced by our chips
@@ -166,15 +173,21 @@ namespace Jatify.UI
             _shown = key;
             foreach (Transform c in _root) UnityEngine.Object.Destroy(c.gameObject);
             if (string.IsNullOrEmpty(name)) return;
-            Build(name, _g.m_recipeIcon != null ? _g.m_recipeIcon.sprite : null, text);
+            var item = rec != null && rec.m_item != null ? rec.m_item.gameObject.name : !_g.InCraftTab() ? SelectedItem()?.m_dropPrefab?.name : null;
+            Build(name, _g.m_recipeIcon != null ? _g.m_recipeIcon.sprite : null, text, item);
             if (rec != null) FavBtn(rec);
         }
 
-        private void Build(string name, Sprite icon, string tooltip)
+        private void Build(string name, Sprite icon, string tooltip, string prefab)
         {
             var dmg = new HashSet<string>(); foreach (var k in DamageKeys) dmg.Add(Localization.instance.Localize(k));
             var def = new HashSet<string>(); foreach (var k in DefenceKeys) def.Add(Localization.instance.Localize(k));
             var lines = Tags.Replace(tooltip ?? "", "").Split('\n');
+            // Valheim Enchantment System: its "Can be enchanted with" line drawn as the scrolls (below); taken out first, so a
+            // short description doesn't leave it to be read as the description
+            var scrolls = Ves.Scrolls(prefab); var phrase = scrolls.Count > 0 ? Ves.Phrase : null;
+            int had = lines.Length; if (phrase != null) lines = lines.Where(x => !x.Contains(phrase)).ToArray();
+            if (lines.Length == had) scrolls.Clear();
             var damage = new List<(string, string)>(); var stats = new List<(string, string)>(); var notes = new List<string>(); string desc = null;
             foreach (var raw in lines)
             {
@@ -199,6 +212,20 @@ namespace Jatify.UI
                 var d = Kit.Text(_root, "Desc", desc, Fonts.Lore, M ? 12.5f : 16f, Theme.C(_t.dim)); d.fontStyle = FontStyles.Italic;
                 d.textWrappingMode = TextWrappingModes.Normal; d.rectTransform.At(P + (M ? 0f : 4f), y, w, 46);
                 y += Mathf.Min(M ? 54f : 68f, d.GetPreferredValues(desc, w, 0f).y) + (M ? 8f : 12f);
+            }
+            if (scrolls.Count > 0)
+            {   // the req chips' look: icon, name, how many you have
+                var l = Kit.Text(_root, "Label", "ENCHANT WITH", Fonts.Mono, 12.5f, Theme.C(_t.mute)); l.characterSpacing = 8f; l.rectTransform.At(18, y, 300, 16);
+                y += 22f;
+                for (int i = 0; i < scrolls.Count && i < 2; i++)
+                {
+                    var d = scrolls[i].GetComponent<ItemDrop>().m_itemData; int have = Ves.Count(scrolls[i]);
+                    var (chip, _) = Kit.Box(_root, "Scroll", Theme.C(_t.raised), Theme.C(_t.glassLine), 9); chip.rectTransform.At(18 + i * 183, y, 175, 45);
+                    var ic = Kit.Img(chip.rectTransform, "I", d.GetIcon(), Color.white, false); ic.rectTransform.At(8, 9.5f, 26, 26); ic.preserveAspect = true;
+                    var nm = Kit.Text(chip.rectTransform, "N", Localization.instance.Localize(d.m_shared.m_name), Fonts.Medium, 15f, Theme.C(_t.text)); nm.rectTransform.At(42, 4, 127, 20); nm.overflowMode = TextOverflowModes.Ellipsis;
+                    var hv = Kit.Text(chip.rectTransform, "H", $"have {have}", Fonts.Mono, 13f, have > 0 ? Theme.C(_t.mute) : Theme.SoftEmber(_t)); hv.rectTransform.At(42, 24, 127, 18);
+                }
+                y += 45f + 16f;
             }
             y = Table("DAMAGE & DEFENCE", damage, y);
             y = Table("STATS", stats, y + 6f);
@@ -272,10 +299,16 @@ namespace Jatify.UI
                 var a = Kit.Text(_root, "K", label, Fonts.Medium, fs, Theme.C(_t.dim)); a.rectTransform.At(x, y, 200, rh);
                 int p = value.IndexOf(" (", StringComparison.Ordinal);
                 string main = p > 0 ? value.Substring(0, p) : value, extra = p > 0 ? value.Substring(p + 1) : "";
-                var v = Kit.Text(_root, "V", extra.Length > 0 ? $"{main} <size={(M ? 11 : 13)}><color=#{ColorUtility.ToHtmlStringRGB(Theme.C(_t.mute))}>{extra}</color></size>" : main, Fonts.Mono, fs, Color.white);
-                v.richText = true; v.alignment = TextAlignmentOptions.MidlineRight; v.rectTransform.At(x + w - 200f, y, 200, rh);
-                var sep = Kit.Img(_root, "Line", null, new Color(1f, 1f, 1f, 0.05f)); sep.rectTransform.At(x, y + rh + 1, w, 1);
-                y += rh + (M ? 2f : 4f);
+                var v = Kit.Text(_root, "V", extra.Length > 0 ? $"{main} <size=13><color=#{ColorUtility.ToHtmlStringRGB(Theme.C(_t.mute))}>{extra}</color></size>" : main, Fonts.Mono, 15f, Color.white);
+                v.richText = true; v.alignment = TextAlignmentOptions.MidlineRight; v.rectTransform.At(168, y, 200, 22);
+                if (v.GetPreferredValues(v.text).x > 200f)
+                {   // a sentence, not a number (a trinket's effect): under its label, wrapped across the card, instead of running out left (user)
+                    v.font = Fonts.Medium; v.fontSize = 14f; v.color = Theme.C(_t.text); v.alignment = TextAlignmentOptions.TopLeft; v.textWrappingMode = TextWrappingModes.Normal;
+                    float h = v.GetPreferredValues(v.text, 350f, 0f).y; v.rectTransform.At(18, y + 22, 350, h);
+                    y += h + 2f;
+                }
+                var sep = Kit.Img(_root, "Line", null, new Color(1f, 1f, 1f, 0.05f)); sep.rectTransform.At(18, y + 23, 350, 1);
+                y += 26f;
             }
             return y;
         }

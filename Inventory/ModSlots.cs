@@ -11,6 +11,8 @@ namespace Jatify.UI
     //  * Row 0: x0 Wishbone, x1 Wisplight. Their equip status effects are applied by hand and re-added
     //    after vanilla rebuilds the equipment effects (it drops ones it does not know).
     //  * Rows 1-3: a 4 x 3 key pouch. Keys found in the bag move in; doors accept pouch keys.
+    //  * Row 4: three mead slots while ExtraSlots owns the grid (it has no meads row; ours are rows of that grid otherwise).
+    //    Without ExtraSlots they go back to the bag on load.
     //  * Death: just before the tombstone, everything moves into the bag, so the grave gets it like any
     //    other item (and world modifiers that keep or delete items apply to it as to the rest).
     //  * Without the mod the items stay in m_customData, unseen but kept; they come back with the mod.
@@ -19,14 +21,14 @@ namespace Jatify.UI
     internal static class ModSlots
     {
         internal const string Key = "jatify.store";
-        internal const int W = 4, H = 4, KeyRow = 1;
+        internal const int W = 4, H = 5, KeyRow = 1, MeadRow = 4, Meads = 3;
         internal static readonly string[] Utility = { "$item_wishbone", "$item_demister" };
         internal const int RingX = 2;   // row 0: cells 2 and 3 are the two ring slots
 
         // rings (EpicLoot's and other mods'): utility items, so worn alone they push the belt off; here two of them sit
         // beside it. A mod with its own ring slots (AzuEPI) keeps them its way.
         // only when the game has rings at all (vanilla has none: EpicLoot and other mods add them), and AzuEPI isn't there with its own
-        internal static bool RingsOn => !BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("Azumatt.AzuExtendedPlayerInventory") && AnyRings;
+        internal static bool RingsOn => !SlotHost.Other && AnyRings;
         private static bool? _anyRings;
         private static bool AnyRings
         {
@@ -55,7 +57,7 @@ namespace Jatify.UI
         // UtilityTogether off: of the belt, Wishbone and Wisplight only one is worn. _active: which of our two slots (-1: the belt / none)
         internal const string ActiveKey = "jatify.utility";
         private static int _active = -1;
-        internal static bool Together => Azu.Drives || Cfg.UtilityTogether.Value;   // AzuEPI wears them, by its rule (which our setting sets)
+        internal static bool Together => SlotHost.Other || Cfg.UtilityTogether.Value;   // AzuEPI wears them, by its rule (which our setting sets)
         internal static bool Active(int x) => x >= Utility.Length || Together || _active == x;   // rings are not part of it
         private static readonly AccessTools.FieldRef<Humanoid, ItemDrop.ItemData> Belt = AccessTools.FieldRefAccess<Humanoid, ItemDrop.ItemData>("m_utilityItem");
         internal static ItemDrop.ItemData WornUtility(Player p) => Belt(p);
@@ -80,6 +82,7 @@ namespace Jatify.UI
                 try { _inv.Load(new ZPackage(data)); }
                 catch (Exception e) { Log.Warn("mod slots: the saved slots could not be read, left as they are: " + e.Message); _inv = null; _for = null; return null; }
             }
+            if (!Es.Drives) for (int x = 0; x < W; x++) { var m = _inv.GetItemAt(x, MeadRow); if (m != null && p.GetInventory().AddItem(m)) _inv.RemoveItem(m); }   // meads kept while ExtraSlots ran: back to the bag (full: they wait here)
             _inv.m_onChanged = (Action)Delegate.Combine(_inv.m_onChanged, (Action)(() => Sync(_for)));   // vanilla drags items out too
             Sync(p);
             return _inv;
@@ -90,8 +93,9 @@ namespace Jatify.UI
         internal static bool Allows(int x, int y, ItemDrop.ItemData it)
         {
             if (it == null) return false;
-            if (y == 0) return !Azu.Drives && (x < Utility.Length ? it.m_shared.m_name == Utility[x] : x < RingX + 2 && RingsOn && IsRing(it));   // AzuEPI: its own Wishbone / Demister / ring slots
-            return y >= KeyRow && IsKey(it);
+            if (y == 0) return !SlotHost.Other && (x < Utility.Length ? it.m_shared.m_name == Utility[x] : x < RingX + 2 && RingsOn && IsRing(it));   // AzuEPI: its own Wishbone / Demister / ring slots
+            if (y == MeadRow) return x < Meads && Es.Drives && SpecialRows.Accepts(2, it);
+            return y >= KeyRow && y < MeadRow && IsKey(it);
         }
 
         internal static bool IsKey(ItemDrop.ItemData it)
@@ -145,7 +149,7 @@ namespace Jatify.UI
         {
             var inv = For(p); var it = inv?.GetItemAt(x, y); var bag = p.GetInventory(); var g = InventoryGui.instance;
             if (it == null || g == null) return false;
-            var stage = Azu.Drives ? FreeBagCell(bag) : Stage;   // AzuEPI: no hidden row of ours, so a free bag cell holds it while it is in hand
+            var stage = SlotHost.Other ? FreeBagCell(bag) : Stage;   // AzuEPI: no hidden row of ours, so a free bag cell holds it while it is in hand
             if (stage.x < 0) { p.Message(MessageHud.MessageType.Center, "Make room in your bag to take a key out", 0, Kit.Icon("key")); return false; }
             if (bag.GetHeight() <= stage.y || bag.GetItemAt(stage.x, stage.y) != null) return false;
             if (!bag.AddItem(it, stage)) return false;   // into the player's inventory first; the store lets go only then
@@ -178,7 +182,7 @@ namespace Jatify.UI
             return new Vector2i(-1, -1);
         }
 
-        internal static int KeyCount(Player p) { var inv = For(p); int n = 0; if (inv != null) foreach (var it in inv.GetAllItems()) if (it.m_gridPos.y >= KeyRow) n++; return n; }
+        internal static int KeyCount(Player p) { var inv = For(p); int n = 0; if (inv != null) foreach (var it in inv.GetAllItems()) if (it.m_gridPos.y >= KeyRow && it.m_gridPos.y < MeadRow) n++; return n; }
 
         // a key picked up from the world lands in the bag; move it into a free pouch cell. Only on pickup,
         // so a key you drag out of the pouch stays where you put it.
@@ -195,7 +199,7 @@ namespace Jatify.UI
 
         private static Vector2i FreeKeyCell(Inventory inv)
         {
-            for (int y = KeyRow; y < H; y++) for (int x = 0; x < W; x++) if (inv.GetItemAt(x, y) == null) return new Vector2i(x, y);
+            for (int y = KeyRow; y < MeadRow; y++) for (int x = 0; x < W; x++) if (inv.GetItemAt(x, y) == null) return new Vector2i(x, y);
             return new Vector2i(-1, -1);
         }
 
@@ -204,7 +208,7 @@ namespace Jatify.UI
         {
             if (p == null || _inv == null) return;
             var seman = Seman(p); var want = new HashSet<StatusEffect>();
-            if (!Azu.Drives) for (int x = 0; x < W; x++) { var se = _inv.GetItemAt(x, 0)?.m_shared.m_equipStatusEffect; if (se != null && Active(x)) want.Add(se); }   // AzuEPI wears them itself
+            if (!SlotHost.Other) for (int x = 0; x < W; x++) { var se = _inv.GetItemAt(x, 0)?.m_shared.m_equipStatusEffect; if (se != null && Active(x)) want.Add(se); }   // AzuEPI wears them itself
             foreach (var se in want) if (!seman.HaveStatusEffect(se.NameHash())) seman.AddStatusEffect(se, false, 0, 0f);
             foreach (var se in _applied) if (!want.Contains(se) && !VanillaSe(p).Contains(se)) seman.RemoveStatusEffect(se.NameHash(), true);
             _applied.Clear(); _applied.UnionWith(want);
@@ -302,7 +306,7 @@ namespace Jatify.UI
     {
         private static bool Prefix(Humanoid __instance, ItemDrop.ItemData item, ref bool __result)
         {
-            if (!(__instance is Player p) || p != Player.m_localPlayer || item == null || item.m_equipped || Azu.Drives) return true;   // AzuEPI: its own slots   // m_equipped: a load re-equipping; left to Valheim
+            if (!(__instance is Player p) || p != Player.m_localPlayer || item == null || item.m_equipped || SlotHost.Other) return true;   // AzuEPI: its own slots   // m_equipped: a load re-equipping; left to Valheim
             int x = Array.IndexOf(ModSlots.Utility, item.m_shared.m_name); var inv = ModSlots.For(p);
             if (x < 0 && ModSlots.RingsOn && ModSlots.IsRing(item) && inv != null) x = inv.GetItemAt(ModSlots.RingX, 0) == null || inv.GetItemAt(ModSlots.RingX + 1, 0) != null ? ModSlots.RingX : ModSlots.RingX + 1;   // a ring: the free ring slot (both full: the first)
             if (x < 0 || inv == null || !p.GetInventory().ContainsItem(item)) return true;
@@ -331,7 +335,7 @@ namespace Jatify.UI
     {
         private static void Prefix(Player __instance)
         {
-            if (__instance != Player.m_localPlayer || Azu.Drives) return;
+            if (__instance != Player.m_localPlayer || SlotHost.Other) return;
             var inv = ModSlots.For(__instance); if (inv == null) return; int n = 0;
             foreach (var it in __instance.GetInventory().GetAllItems().Where(i => i.m_equipped).ToList())
             {
@@ -357,6 +361,7 @@ namespace Jatify.UI
     }
 }
 
+#if JATIFY_DEV
 namespace Jatify.UI
 {
     // ponytail: temporary, dev only (user: the wisp is released now and then on opening/closing the inventory) - who removes its effect
@@ -385,3 +390,4 @@ namespace Jatify.UI
         }
     }
 }
+#endif

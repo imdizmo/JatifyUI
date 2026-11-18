@@ -43,6 +43,7 @@ namespace Jatify.UI
             // bottom left (Changelog, the licence, Player.log) and the merch panel stay Valheim's own (user), but the links line
             // up on the left: vanilla centres each in a 300 px row, so they stagger
             var links = menu.Find("BottomLeftButtons");
+            MenuEntries.AddLinks(links, _l);
             if (links != null) foreach (Transform b in links)
                 {
                     var h = b.GetComponent<HorizontalLayoutGroup>(); if (h == null) continue; var a0 = h.childAlignment;

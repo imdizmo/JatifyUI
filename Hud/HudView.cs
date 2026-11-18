@@ -18,16 +18,17 @@ namespace Jatify.UI
         private readonly TextMeshProUGUI _held, _heldQ;
         private readonly Image _heldStar;
         private readonly Bar _hp, _st, _ei;
-        private readonly Bar[] _gauges = new Bar[3];
+        private readonly Bar[] _gauges = new Bar[6];   // adrenaline, mod gauges and Look.AddStatusBar bars, sharing eitr's row
         private readonly Slot[] _slots = new Slot[8];
-        private readonly Slot[] _tools = new Slot[8], _food = new Slot[6], _meads = new Slot[6];   // tools: 6, or AzuEPI's quick slots (up to 8)
+        private readonly Slot[] _tools = new Slot[8], _food = new Slot[SpecialRows.ShortWidth], _meads = new Slot[SpecialRows.ShortWidth], _ammo = new Slot[3];   // ammo: ExtraSlots' three, in a bar of their own bottom left   // tools: 6, or AzuEPI's quick slots (up to 8)
         private readonly RectTransform _power;
         private readonly Image _powerIcon, _powerCd;
         private EpicAbilities _abilities;
         private readonly RectTransform _buffs;
-        private readonly List<Buff> _buffPool = new List<Buff>();
+        private readonly List<Buff> _buffPool = new List<Buff>(), _foodPool = new List<Buff>();
+        private readonly RectTransform _foodRow;
         private readonly List<StatusEffect> _effects = new List<StatusEffect>();
-        private readonly Compass _compass;
+        private Compass _compass;
         private readonly RaidBanner _raid;
         private readonly CheatFlags _flags;
         private readonly MountFrame _mount;
@@ -38,12 +39,16 @@ namespace Jatify.UI
         private RectTransform _hintsL, _hintsR, _hintsPlace, _side, _chestKeys, _setHints;
         private string _setKey = ""; private float _setNext;
         internal readonly Deeds.AchHud Ach;
+        // for Look.WindowRect: the bars of the health column, and the 1-8 bar with the bars beside it
+        internal List<RectTransform> HealthParts { get { _parts.Clear(); _parts.Add(_hp.Root); _parts.Add(_st.Root); _parts.Add(_ei.Root); foreach (var g in _gauges) _parts.Add(g.Root); return _parts; } }
+        internal List<RectTransform> HotbarParts { get { _parts.Clear(); foreach (var (line, _) in _barPanels) if (line != null) _parts.Add(line.rectTransform); return _parts; } }
+        private readonly List<RectTransform> _parts = new List<RectTransform>();
         internal RectTransform MapHole => _root.gameObject.activeSelf ? _minimap.Hole : null;
         private string _heldName;
 
         internal HudView(Transform canvas, ThemeData t)
         {
-            _t = t;
+            _t = t; _emberC = C(t.ember);
             _root = Kit.Node(canvas, "Hud").Fill();
 
             // dock: 534 wide (8 slots of 60, gaps of 6, padding 6), bottom 26
@@ -68,22 +73,29 @@ namespace Jatify.UI
             var (tb, tbFill) = Kit.Box(dock, "ToolsBar", C(t.glass), C(t.glassLine), 12); _barPanels[1] = (tb, tbFill);
             tb.rectTransform.At(-14 - 318, 96 + 14, 318, 58);
             for (int i = 0; i < _tools.Length; i++) { _tools[i] = new Slot(tb.transform, "", 6 + i * 52, 6, 46f, t).Cap(1); _tools[i].Bar = true; _tools[i].Shown(i < 6); }
-            // food and meads: stacked labelled columns on the right edge from y 290
-            var side = _side = Kit.Node(_root, "Sidebars");
-            side.anchorMin = side.anchorMax = side.pivot = new Vector2(1f, 1f); side.anchoredPosition = new Vector2(-28f, -290f); side.sizeDelta = new Vector2(58f, 700f);
-            Column(side, "FOOD", 0f, _food, null, t);
-            Column(side, "MEADS", 342f, _meads, null, t);   // key labels: KeyLabels, from the settings
+            // FoodTimersAsBuffs off (#31): eaten food's timers in a centred row above the health bar (user), over the held item's name
+            _foodRow = Kit.Node(dock, "FoodTimers").At(0, -(Size + 19f) + 24f, 534, Size + 19f);   // icons just over the bar (user: less gap); the held item's name moves above them
+            // food and meads (user): one bar like the tools bar, 3 food then 3 meads, 14 px right of the hotbar, bottoms aligned;
+            // key labels: KeyLabels
+            var side = _side = Kit.Node(dock, "Sidebars").At(534 + 14, 96 + 14, RightBars - 14, 58);
+            _barPanels[2] = Kit.Box(side, "FoodMeadsBar", C(t.glass), C(t.glassLine), 12); _barPanels[2].line.rectTransform.At(0, 0, RightBars - 14, 58);
+            for (int i = 0; i < 6; i++) { var s = new Slot(_barPanels[2].line.transform, "", 6 + i * 52, 6, 46f, t).Cap(1); s.Bar = true; if (i < 3) _food[i] = s; else _meads[i - 3] = s; }
+            // ExtraSlots' ammo slots (user): bottom left, above the key hints, as long as it has slots
+            _barPanels[3] = Kit.Box(_root, "AmmoBar", C(t.glass), C(t.glassLine), 12); _ammoBar = _barPanels[3].line.rectTransform;
+            _ammoBar.anchorMin = _ammoBar.anchorMax = _ammoBar.pivot = Vector2.zero; _ammoBar.anchoredPosition = new Vector2(28f, 36f + 20f + 12f); _ammoBar.sizeDelta = new Vector2(6 + 3 * 52, 58);
+            for (int i = 0; i < 3; i++) { _ammo[i] = new Slot(_ammoBar, "", 6 + i * 52, 6, 46f, t).Cap(1); _ammo[i].Bar = true; }
+            _ammoBar.gameObject.SetActive(false);
             // guardian power: 52 px circle, 18 px right of the hotbar, 8 px up from its bottom
-            _power = Kit.Node(dock, "Power").At(534 + 18, 168 - 8 - 52, 52, 52);
-            Kit.Img(_power, "Line", Kit.Circle(), C(t.glassLine), false).rectTransform.Fill();
-            Kit.Img(_power, "Fill", Kit.Circle(), C(t.glass), false).rectTransform.Fill(1f);
-            _powerIcon = Kit.Img(_power, "Icon", null, Color.white, false); _powerIcon.rectTransform.Fill(10f); _powerIcon.preserveAspect = true;
+            _power = Kit.Node(dock, "Power").At(487 + 12, 24, 64, 64);   // 64: bigger (user)   // right of the health and stamina bars, over the food and meads bar (user)
+            _powerLine = Kit.Img(_power, "Line", Kit.Circle(), C(t.glassLine), false); _powerLine.rectTransform.Fill();
+            _powerFill = Kit.Img(_power, "Fill", Kit.Circle(), C(t.glass), false); _powerFill.rectTransform.Fill(1f);
+            _powerIcon = Kit.Img(_power, "Icon", null, Color.white, false); _powerIcon.rectTransform.Fill(6f); _powerIcon.preserveAspect = true;
             _powerCd = Kit.Img(_power, "Cooldown", Kit.Circle(), new Color(0f, 0f, 0f, 0.65f), false);
             _powerCd.rectTransform.Fill(1f); _powerCd.type = Image.Type.Filled; _powerCd.fillMethod = Image.FillMethod.Radial360;
             _powerCd.fillOrigin = (int)Image.Origin360.Top; _powerCd.fillClockwise = false;
             // the key as a keycap, like the corner hints, hanging 8 px below the circle (design: .power .key bottom -8px)
             var (cap, _) = Kit.Box(_power, "Key", C(t.raised), C(t.line2), 5);
-            cap.rectTransform.At(16, 42, 20, 18);
+            cap.rectTransform.At(22, 54, 20, 18);   // centred under the 64 px circle
             var key = Kit.Text(cap.rectTransform, "K", "F", Fonts.Mono, 10.5f, C(t.text)); key.alignment = TextAlignmentOptions.Center; key.rectTransform.Fill();
 
             _abilities = Epic.On ? new EpicAbilities(dock, t) : null;   // EpicLoot's abilities beside it
@@ -99,7 +111,7 @@ namespace Jatify.UI
             _minimap = new MinimapFrame(_root, t);
             Ach = new Deeds.AchHud(_root, t);
             _hintsL = Hints(_root, false, t, ("Tab", "Inventory"), ("M", "Map"), (Short(HotKeys.Tracker?.Value ?? new BepInEx.Configuration.KeyboardShortcut(KeyCode.U)), "Tracker"));
-            _hintsR = Hints(_root, true, t, ("LMB", "Attack"), ("RMB", "Block"), ("MMB", "Secondary"), ("Space", "Dodge"));
+            _hintsR = Hints(_root, true, t, ("LMB", "Attack"), ("RMB", "Block"), ("MMB", "Secondary"), ("RMB+Space", "Dodge"));   // a dodge roll is jump while blocking (user: "Space" alone is a jump)
             _hintsPlace = Hints(_root, true, t, ("LMB", "Place"), ("MMB", "Remove"), ("RMB", "Menu"), ("Wheel", "Rotate"), ("Q / E", "Snap"));
             _invKeys = KeyBar(_root, t, ("LMB", "Move"), ("RMB", "Use / equip"), ("Shift+LMB", "Split stack"), ("Alt+LMB", Azu.Favouriting ? "Favourite" : "Lock slot"), ("Del", "Delete"), ("Shift", "Craft ×5"), ("Ctrl F", "Search"), ("Esc", "Close"));
             if (Cfg.Minimal)
@@ -115,17 +127,34 @@ namespace Jatify.UI
         }
 
         // ActionBarPanels (user): the glass panel behind each bar on or off, the slots unchanged; read every tick so a change shows at once
-        private readonly (Image line, Image fill)[] _barPanels = new (Image, Image)[2];
+        private readonly (Image line, Image fill)[] _barPanels = new (Image, Image)[4];   // 1-8, tools, food and meads, ExtraSlots' ammo
+        private RectTransform _ammoBar;
         private bool _panelsShown = true;
+        private Image _powerLine, _powerFill;
         private void TickBarPanels()
         {
+            bool pp = Cfg.PowerPanel != null && Cfg.PowerPanel.Value;   // PowerPanel (user, off by default): the power's round panel
+            if (_powerLine != null && _powerLine.enabled != pp) { _powerLine.enabled = pp; _powerFill.enabled = pp; }
             bool on = Cfg.SlotBackdrops == null || Cfg.SlotBackdrops.Value; if (on == _panelsShown) return; _panelsShown = on;
             foreach (var (line, fill) in _barPanels) { if (line != null) line.enabled = on; if (fill != null) fill.enabled = on; }
+        }
+
+        // other mods' HUD pieces live under the game's HUD root (Fate Woven's ability bar): faded out with ours on pause screens
+        private bool _paused;
+        private void Paused()
+        {
+            bool paused = Menu.IsVisible() || ConfigPage.Open != null;
+            if (paused == _paused || Hud.instance == null) return;
+            _paused = paused;
+            var root = Hud.instance.m_rootObject;
+            var cg = root.GetComponent<CanvasGroup>() ?? root.AddComponent<CanvasGroup>();
+            cg.alpha = paused ? 0f : 1f;
         }
 
         internal void Tick()
         {
             TickBarPanels();
+            Paused();
             var p = Player.m_localPlayer;
             bool show = p != null && Hud.instance != null && !Hud.IsUserHidden() && !Minimap.IsOpen() && Hud.instance.m_rootObject.activeInHierarchy
                         && !Menu.IsVisible() && ConfigPage.Open == null;               // pause screens show the dimmed game, not the HUD
@@ -137,20 +166,26 @@ namespace Jatify.UI
             else ClassicDock(p, inv);
             _abilities?.Tick();
             TickBuffs(p);
+            if (_compass.MinimalBuilt != Compass.WantMinimal)
+            {   // CompassMinimal switched: built again in the other look, where it was
+                int at = _compass.Root.GetSiblingIndex(); Object.Destroy(_compass.Root.gameObject); _compass = new Compass(_root, _t); _compass.Root.SetSiblingIndex(at);
+            }
             _compass.Tick(); _raid.Tick(); _flags.Tick(); _mount.Tick(p); KeyLabels();
             _minimap.Tick(p);
             Ach.Tick();
             bool invOpen = InventoryGui.IsVisible();
             bool chestOpen = invOpen && ChestPanel.Open != null;
-            bool hints = _min == null;   // Minimal: no key hints for now (user: until a place for them is found)
+            HintRows.Tick(); bool hints = HintRows.On && _min == null;   // Minimal: no key hints for now (user: until a place for them is found)
             if (_invKeys.gameObject.activeSelf != (hints && invOpen && !chestOpen)) _invKeys.gameObject.SetActive(hints && invOpen && !chestOpen);
             if (_chestKeys.gameObject.activeSelf != (hints && chestOpen)) _chestKeys.gameObject.SetActive(hints && chestOpen);
             bool screen = invOpen || StoreGui.IsVisible();   // a full window open: the inventory, or the trader's shop (user: the HUD drew over it)
-            foreach (var r in new[] { _buffs, _compass.Root, _flags.Box }) if (r.gameObject.activeSelf == screen) r.gameObject.SetActive(!screen); // the inventory screen has no dock
             if (_hintsL.gameObject.activeSelf != (hints && !screen)) _hintsL.gameObject.SetActive(hints && !screen);
+            foreach (var r in new[] { _buffs, _compass.Root, _flags.Box }) if (r.gameObject.activeSelf == screen) r.gameObject.SetActive(!screen); // the inventory screen has no dock
             var bottom = _min != null ? _min.Root : _dock; bool bottomOn = _min != null ? !StoreGui.IsVisible() : !screen;   // Minimal: the bars stay up with the inventory open (drop items onto them)
             if (bottom.gameObject.activeSelf != bottomOn) bottom.gameObject.SetActive(bottomOn);
-            bool side = _min == null && !screen && !Azu.Drives; if (_side.gameObject.activeSelf != side) _side.gameObject.SetActive(side);   // AzuEPI: no Food / Meads rows to show; Minimal: none
+            bool side = _min == null && !screen && (SpecialRows.On || Es.Drives); if (_side.gameObject.activeSelf != side) _side.gameObject.SetActive(side);   // Minimal: none
+            if (Time.unscaledTime >= _hintsAt) { _hintsAt = Time.unscaledTime + 2f; ClearHints(_hintsR); ClearHints(_hintsPlace); }   // every 2 s: a resolution change re-checks
+            bool ammo = !screen && Es.Drives && _ammoShown > 0; if (_ammoBar != null && _ammoBar.gameObject.activeSelf != ammo) _ammoBar.gameObject.SetActive(ammo);   // AzuEPI: no Food / Meads rows to show
             bool placing = !invOpen && p.InPlaceMode();   // hammer, hoe, cultivator: the corner shows placing keys instead of combat
             if (_hintsR.gameObject.activeSelf != (hints && !screen && !placing)) _hintsR.gameObject.SetActive(hints && !screen && !placing);
             SetHints(hints && !screen && !placing);
@@ -160,23 +195,24 @@ namespace Jatify.UI
         // the Classic dock and side bars: vitals, hotbar, tools, food and meads, the held item's name, the power
         private void ClassicDock(Player p, Inventory inv)
         {
-            _hp.Set(p.GetHealth(), p.GetMaxHealth());
-            _st.Set(p.GetStamina(), p.GetMaxStamina());
-            float maxE = p.GetMaxEitr();
+            float maxH = p.GetMaxHealth(), maxS = p.GetMaxStamina(), maxE = p.GetMaxEitr();
+            _hp.Set(p.GetHealth(), maxH); _hp.Reserve(maxH > 0f ? Look.Reserve("health") / maxH : 0f);   // other mods' reserved part (Look.SetReserve)
+            _st.Set(p.GetStamina(), maxS); _st.Reserve(maxS > 0f ? Look.Reserve("stamina") / maxS : 0f);
             if (_ei.Root.gameObject.activeSelf != maxE > 0f) _ei.Root.gameObject.SetActive(maxE > 0f);
-            if (maxE > 0f) _ei.Set(p.GetEitr(), maxE);
+            if (maxE > 0f) { _ei.Set(p.GetEitr(), maxE); _ei.Reserve(Look.Reserve("eitr") / maxE); }
             Gauges();
 
             for (int i = 0; i < 8; i++) { var it = inv.GetItemAt(i, 0); _slots[i].Set(it, Ammo(inv, it)); }
             int sr = SpecialRows.Start; bool have = SpecialRows.On && inv.GetHeight() >= sr + SpecialRows.Count;   // AzuEPI: no Food / Tools / Meads rows
             for (int i = 0; i < 6; i++)
             {
-                _food[i].Set(have ? inv.GetItemAt(i, sr) : null);
-                if (!Azu.Drives) { var it = have ? inv.GetItemAt(i, sr + 1) : null; _tools[i].Set(it, Ammo(inv, it)); }
-                _meads[i].Set(have ? inv.GetItemAt(i, sr + 2) : null);
+                if (i < _food.Length) _food[i].Set(have ? inv.GetItemAt(i, sr) : null);
+                if (SpecialRows.On) { var it = have ? inv.GetItemAt(i, sr + 1) : null; _tools[i].Set(it, Ammo(inv, it)); }
+                if (i < _meads.Length) _meads[i].Set(have ? inv.GetItemAt(i, sr + 2) : null);
             }
 
             if (Azu.Drives) AzuQuick(p, inv);
+            if (Es.Drives) EsBars(inv);
 
             var held = p.GetCurrentWeapon();
             if (held != null && held.m_dropPrefab == null) held = null; // bare hands are a weapon too, without a prefab
@@ -210,24 +246,30 @@ namespace Jatify.UI
             var foods = p.GetFoods();
             // debuffs first in the pool (red frames), then buffs and food
             int n = 0, bad = 0;
-            foreach (var se in _effects) { if (se.m_icon == null || !IsDebuff(se)) continue; Pool(n++).Set(se.m_icon, se.m_ttl > 0f ? se.GetRemaningTime() : -1f, false, true); bad++; }
-            foreach (var se in _effects) { if (se.m_icon == null || IsDebuff(se)) continue; Pool(n++).Set(se.m_icon, se.m_ttl > 0f ? se.GetRemaningTime() : -1f, false, false); }
+            foreach (var se in _effects) { if (se.m_icon == null || !IsDebuff(se)) continue; Pool(n++).Set(se.m_icon, se.m_ttl > 0f ? se.GetRemaningTime() : -1f, false, true, -1f, se.m_ttl > 0f ? null : se.GetIconText()); bad++; }
+            foreach (var se in _effects) { if (se.m_icon == null || IsDebuff(se)) continue; Pool(n++).Set(se.m_icon, se.m_ttl > 0f ? se.GetRemaningTime() : -1f, false, false, -1f, se.m_ttl > 0f ? null : se.GetIconText()); }
+            bool asBuffs = Cfg.FoodAsBuffs == null || Cfg.FoodAsBuffs.Value; int nf = 0;
             if (_min == null) foreach (var f in foods)   // Minimal: food has its own place above the health bar
             {
                 var burn = f.m_item.m_shared.m_foodBurnTime;
-                Pool(n++).Set(f.m_item.GetIcon(), f.m_time, burn > 0f && f.m_time / burn < 0.3f, false, burn > 0f ? f.m_time / burn : -1f);
+                (asBuffs ? Pool(n++) : FoodPool(nf++)).Set(f.m_item.GetIcon(), f.m_time, burn > 0f && f.m_time / burn < 0.3f, false, burn > 0f ? f.m_time / burn : -1f);
             }
+            float up = !asBuffs && nf > 0 ? Size + 21f : 0f;   // the held item's name (y 0 in the dock) over the food row while it shows
+            foreach (var (rt, y) in new[] { (_held.rectTransform, 0f), (_heldStar.rectTransform, 4f), (_heldQ.rectTransform, 0f) }) rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, up - y);
+            for (int i = 0; i < _foodPool.Count; i++) { bool on = i < nf; if (_foodPool[i].Root.gameObject.activeSelf != on) _foodPool[i].Root.gameObject.SetActive(on); if (on) _foodPool[i].Root.At((534f - (nf * Pitch - (Pitch - Size))) / 2f + i * Pitch, 0, Size, Size + 19f); }
             for (int i = 0; i < _buffPool.Count; i++) { bool on = i < n; if (_buffPool[i].Root.gameObject.activeSelf != on) _buffPool[i].Root.gameObject.SetActive(on); }
             // WoW style (user): buffs from the top, right to left, 46 px apart, a new row 64 px lower once 420 px is used;
             // debuffs on their own row, frames level with the bottom edge of the minimap (y 260 on screen, this block starts at 24)
-            float x = 0f, step = _min != null ? 42f : 46f, rowH = _min != null ? 50f : 64f; int row = 0;   // Minimal: 28 px icons 14 apart
+            float x = 0f; int row = 0;
             for (int i = bad; i < n; i++)
             {
-                if (x + 40f > 420f) { x = 0f; row++; }
-                _buffPool[i].Root.At(420 - 40 - x, row * rowH, 40, 58);
-                x += step;
+                if (x + Size > 420f) { x = 0f; row++; }
+                _buffPool[i].Root.At(420 - Size - x, row * (Size + 24f), Size, Size + 19f);
+                x += Pitch;
             }
-            for (int i = 0; i < bad; i++) _buffPool[i].Root.At(420 - 40 - i * step, _min != null ? (row + 1) * rowH : 260 - 24 - 42, 40, 58);
+            // debuffs on their own row level with the minimap's foot, or under the last buff row when the buffs run that far (user: they overlapped)
+            float dy = Mathf.Max(260 - 24 - Size, n > bad ? (row + 1) * (Size + 24f) : 0f);
+            for (int i = 0; i < bad; i++) _buffPool[i].Root.At(420 - Size - i * Pitch, dy, Size, Size + 19f);
             BuffSample(_sampleOn && n == 0);
         }
 
@@ -243,7 +285,7 @@ namespace Jatify.UI
                 foreach (var (name, time) in new[] { ("Rested", 420f), ("Wet", 75f), ("Shelter", -1f) })
                 {
                     var se = ObjectDB.instance != null ? ObjectDB.instance.GetStatusEffect(name.GetStableHashCode()) : null; if (se == null || se.m_icon == null) continue;
-                    var b = new Buff(_sampleBuffs, _t); b.Set(se.m_icon, time, false, false); b.Root.At(420 - 40 - i++ * (_min != null ? 42f : 46f), 0, 40, 58);
+                    var b = new Buff(_sampleBuffs, _t); b.Set(se.m_icon, time, false, false); b.Root.At(420 - Size - i++ * Pitch, 0, Size, Size + 19f);
                 }
             }
             if (!_sampleBuffs.gameObject.activeSelf) _sampleBuffs.gameObject.SetActive(true);
@@ -266,18 +308,32 @@ namespace Jatify.UI
             var row = Kit.Node(parent, right ? "HintsRight" : "HintsLeft");
             row.anchorMin = row.anchorMax = row.pivot = new Vector2(right ? 1f : 0f, 0f);
             row.anchoredPosition = new Vector2(right ? -28f : 28f, 36f);
-            float x = 0f; var parts = new List<RectTransform>();
+            // the left row runs along the bottom; the right one is a column at the screen's edge, one key a line, right-aligned,
+            // so it stays beside the Food / Meads slots instead of above them (user)
+            float x = 0f; var lines = new List<(RectTransform cap, RectTransform what, float kw, float w)>();
             foreach (var (key, what) in items)
             {
                 var (cap, _) = Kit.Box(row, "Key", C(t.raised), C(t.line2), 5);
                 var kt = Kit.Text(cap.rectTransform, "K", key, Fonts.Mono, 10.5f, C(t.text)); kt.alignment = TextAlignmentOptions.Center;
-                float kw = Mathf.Max(20f, Kit.W(kt) + 10f);
-                cap.rectTransform.At(x, 0, kw, 20); kt.rectTransform.Fill();
+                float kw = Mathf.Max(20f, Kit.W(kt) + 10f); kt.rectTransform.Fill();
                 var wt = Kit.Text(row, "What", what, Fonts.Medium, 12f, C(t.dim)); wt.alignment = TextAlignmentOptions.MidlineLeft;
-                wt.rectTransform.At(x + kw + 6f, 0, Kit.W(wt) + 2f, 20);
-                x += kw + 6f + Kit.W(wt) + 16f;
+                lines.Add((cap.rectTransform, wt.rectTransform, kw, Kit.W(wt) + 2f));
             }
-            row.sizeDelta = new Vector2(x - 16f, 20f);
+            if (right)
+            {
+                float wide = 0f; foreach (var l in lines) wide = Mathf.Max(wide, l.kw + 6f + l.w);
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    var l = lines[i]; float lx = wide - (l.kw + 6f + l.w);
+                    l.cap.At(lx, i * 24f, l.kw, 20); l.what.At(lx + l.kw + 6f, i * 24f, l.w, 20);
+                }
+                row.sizeDelta = new Vector2(wide, lines.Count * 24f - 4f);
+            }
+            else
+            {
+                foreach (var l in lines) { l.cap.At(x, 0, l.kw, 20); l.what.At(x + l.kw + 6f, 0, l.w, 20); x += l.kw + 6f + l.w + 14f; }
+                row.sizeDelta = new Vector2(x - 14f, 20f);
+            }
             var cg = row.gameObject.AddComponent<CanvasGroup>(); cg.alpha = 0.85f; cg.blocksRaycasts = false;
             return row;
         }
@@ -287,6 +343,8 @@ namespace Jatify.UI
         // each one's fill and text; theirs hidden (a copy made later inherits the hiding, and shows here too)
         private readonly List<(GuiBar bar, TMP_Text text, string label)> _gaugeSrc = new List<(GuiBar, TMP_Text, string)>();
         private float _gaugeScan;
+        private readonly List<(Look.ModBar bar, float v, float max)> _modUp = new List<(Look.ModBar, float, float)>();
+        private readonly Color _emberC;
         private static readonly AccessTools.FieldRef<Humanoid, ItemDrop.ItemData> TrinketOf = AccessTools.FieldRefAccess<Humanoid, ItemDrop.ItemData>("m_trinketItem");
         private void Gauges()
         {
@@ -310,6 +368,15 @@ namespace Jatify.UI
             System.Func<(GuiBar bar, TMP_Text text, string label), bool> up = g => g.bar != null && (g.label == "ADRENALINE" ? trinket : g.bar.transform.parent.gameObject.activeInHierarchy);
             int n = 0;
             foreach (var g in _gaugeSrc) if (up(g) && n < _gauges.Length) n++;
+            _modUp.Clear();
+            for (int j = 0; j < Look.Bars.Count; j++)
+            {   // other mods' bars (Look.AddStatusBar), after the game's gauges, while their max is above 0
+                var mb = Look.Bars[j];
+                float mx = Look.Read(mb.Id, mb.Max, out var bad1), v = bad1 ? 0f : Look.Read(mb.Id, mb.Value, out bad1);
+                if (bad1) { Look.Bars.RemoveAt(j--); continue; }
+                if (mx > 0f && n + _modUp.Count < _gauges.Length) _modUp.Add((mb, v, mx));
+            }
+            n += _modUp.Count;
             bool eitr = _ei.Root.gameObject.activeSelf; int cells = n + (eitr ? 1 : 0);   // they share Eitr's row (the action bar is right under it)
             float gap = 8f, w = cells > 0 ? (440f - gap * (cells - 1)) / cells : 440f; int i = 0;
             _ei.Width(47f, eitr && n > 0 ? w : 440f);
@@ -323,7 +390,12 @@ namespace Jatify.UI
                 else { var bar = g.bar.transform.Find("bar") as RectTransform; var area = (RectTransform)g.bar.transform; k = bar != null && area.rect.width > 0f ? bar.rect.width / area.rect.width : 0f; txt = g.text != null ? g.text.text : ""; }
                 if (ks != null) { ks.Add(k); i++; continue; }   // Minimal: slim bars in its vitals, no labels
                 var gb = _gauges[i++]; if (!gb.Root.gameObject.activeSelf) gb.Root.gameObject.SetActive(true);
-                gb.Width(x0 + (i - 1) * (w + gap), w); gb.SetRaw(k, txt, g.label);
+                gb.Width(x0 + (i - 1) * (w + gap), w); gb.Tint(_emberC); gb.SetRaw(k, txt, g.label);
+            }
+            foreach (var (mb, v, mx) in _modUp)
+            {
+                var gb = _gauges[i++]; if (!gb.Root.gameObject.activeSelf) gb.Root.gameObject.SetActive(true);
+                gb.Width(x0 + (i - 1) * (w + gap), w); gb.Tint(mb.Colour); gb.SetRaw(v / mx, Mathf.CeilToInt(v).ToString(), mb.Label);
             }
             if (ks != null) { _min.Gauges(ks); return; }
             for (; i < _gauges.Length; i++) if (_gauges[i].Root.gameObject.activeSelf) _gauges[i].Root.gameObject.SetActive(false);
@@ -351,7 +423,7 @@ namespace Jatify.UI
                 if (sig != _setKey)
                 {
                     _setKey = sig; if (_setHints != null) Object.Destroy(_setHints.gameObject); _setHints = null;
-                    if (_setItems.Count > 0) { _setHints = Hints(_root, true, _t, _setItems.ToArray()); _setHints.anchoredPosition = new Vector2(_setHints.anchoredPosition.x, 64f); }
+                    if (_setItems.Count > 0) { _setHints = Hints(_root, true, _t, _setItems.ToArray()); _setHints.anchoredPosition = new Vector2(_setHints.anchoredPosition.x, _hintsR.anchoredPosition.y + _hintsR.sizeDelta.y + 12f); }   // above the combat column
                 }
             }
             if (_setHints != null && _setHints.gameObject.activeSelf != show) _setHints.gameObject.SetActive(show);
@@ -384,18 +456,70 @@ namespace Jatify.UI
             return rt;
         }
 
-        private static void Column(RectTransform side, string label, float y, Slot[] slots, string[] keys, ThemeData t)
-        {
-            var l = Kit.Text(side, label, label, Fonts.Mono, 10f, C(t.dim)); l.characterSpacing = 8f; l.alignment = TextAlignmentOptions.Center; l.rectTransform.At(-20, y, 98, 14);
-            var (g, _) = Kit.Box(side, label + "Group", C(t.glass), C(t.glassLine), 12); g.rectTransform.At(0, y + 18, 58, 318);
-            for (int i = 0; i < slots.Length; i++) slots[i] = new Slot(g.transform, keys != null && i < keys.Length ? keys[i] : "", 6, 6 + i * 52, 46f, t).Cap(2);
-        }
+        internal const float RightBars = 14f + 318f;   // what the food and meads bar takes right of the hotbar
 
         // the slot keys as set (SpecialRows.Keys: food, tools, meads), once a second so a rebind shows without a reload
         private float _nextKeys;
         // AzuEPI: its quick slots (Alt + Z ...) in the tools bar, its keys on the caps; the bar as wide as it has slots.
         // Its own HUD bar is hidden by InventoryStyle.AzuQuickBar. Looked up every 2 s (its slots can change with its config).
         private readonly List<Vector2i> _quick = new List<Vector2i>(); private readonly List<string> _quickKeys = new List<string>(); private float _quickAt; private int _quickShown = -1;
+        // ExtraSlots: its quick slots on the tools bar, its food slots then our meads (ModSlots' mead row) then its ammo slots on the
+        // right bar, with its own keys and ours for the meads; its three hotbars unseen (put back on unload)
+        private readonly List<CanvasGroup> _esBars = new List<CanvasGroup>(); private float _esBarsAt; private int _ammoShown;
+        private void EsBars(Inventory inv)
+        {
+            if (Time.unscaledTime >= _esBarsAt && Hud.instance != null)
+            {
+                _esBarsAt = Time.unscaledTime + 2f;
+                if (SpecialRows.Keys != null) for (int i = 0; i < _meads.Length; i++) _meads[i].Key(Short(SpecialRows.Keys[2, i].Value));   // our meads' keys (a rebind shows within 2 s)
+                foreach (var n in new[] { "ExtraSlotsQuickSlotsHotBar", "ExtraSlotsAmmoHotBar", "ExtraSlotsFoodHotBar" })
+                {
+                    var b = Hud.instance.m_rootObject.transform.Find(n); if (b == null) continue;
+                    var cg = b.GetComponent<CanvasGroup>(); if (cg == null) { cg = b.gameObject.AddComponent<CanvasGroup>(); _esBars.Add(cg); }
+                    cg.alpha = 0f; cg.blocksRaycasts = false;
+                }
+            }
+            int nq = 0;
+            for (int i = 0; i < _tools.Length; i++) _tools[i].Set(null);
+            for (int i = 0; i < _food.Length; i++) _food[i].Set(null);
+            var store = ModSlots.For(Player.m_localPlayer); int na = 0;
+            for (int i = 0; i < _meads.Length; i++) _meads[i].Set(store?.GetItemAt(i, ModSlots.MeadRow));
+            for (int i = 0; i < _ammo.Length; i++) _ammo[i].Set(null);
+            foreach (var sl in Es.Slots)
+            {
+                if (!sl.Active) continue; var it = inv.GetItemAt(sl.Cell.x, sl.Cell.y); var key = sl.Key.Replace(" + ", " ").Replace("+", " ");
+                int q = Es.Quick(sl.Id), f = Es.Food(sl.Id), a = Es.Ammo(sl.Id);
+                if (q >= 0 && q < 6) { _tools[q].Set(it, Ammo(inv, it)); _tools[q].Key(key); nq = Mathf.Max(nq, q + 1); }
+                else if (f >= 0 && f < _food.Length) { _food[f].Set(it); _food[f].Key(key); }
+                else if (a >= 0 && a < _ammo.Length) { _ammo[a].Set(it); _ammo[a].Key(key); na = Mathf.Max(na, a + 1); }
+            }
+            if (na != _ammoShown)
+            {   // the ammo bar as long as it has slots
+                _ammoShown = na; _ammoBar.sizeDelta = new Vector2(6 + Mathf.Max(1, na) * 52, 58);
+                for (int i = 0; i < _ammo.Length; i++) _ammo[i].Shown(i < na);
+            }
+            if (nq != _quickShown)
+            {
+                _quickShown = nq; float w = 6 + nq * 52;
+                _barPanels[1].line.rectTransform.At(-14 - w, 96 + 14, w, 58);
+                _barPanels[1].line.gameObject.SetActive(nq > 0);
+                for (int i = 0; i < _tools.Length; i++) _tools[i].Shown(i < nq);
+            }
+        }
+        // the food and meads bar can reach the corner's key hints (1920 wide it does): then they sit above the bar
+        private static readonly Vector3[] _c = new Vector3[4];
+        private void ClearHints(RectTransform h)
+        {
+            if (h == null || _barPanels[2].line == null) return;
+            _barPanels[2].line.rectTransform.GetWorldCorners(_c); float barRight = _c[2].x, barTop = _c[1].y;
+            h.GetWorldCorners(_c); float left = _c[0].x, bottom = _c[0].y, k = Mathf.Max(0.0001f, h.lossyScale.y);
+            float y = left < barRight + 8f * k ? h.anchoredPosition.y + (barTop + 10f * k - bottom) / k : 36f;
+            if (Mathf.Abs(h.anchoredPosition.y - y) > 0.5f) h.anchoredPosition = new Vector2(h.anchoredPosition.x, y);
+        }
+        private float _hintsAt;
+
+        internal void EsRestore() { foreach (var cg in _esBars) if (cg != null) Object.Destroy(cg); _esBars.Clear(); }
+
         private void AzuQuick(Player p, Inventory inv)
         {
             if (Time.unscaledTime >= _quickAt)
@@ -429,7 +553,7 @@ namespace Jatify.UI
 
         private void KeyLabels()
         {
-            if (Azu.Drives) return;   // the tools bar carries AzuEPI's keys
+            if (!SpecialRows.On) return;   // the tools bar carries AzuEPI's keys
             if (SpecialRows.Keys == null || Time.unscaledTime < _nextKeys) return;
             _nextKeys = Time.unscaledTime + 1f;
             var rows = new[] { _food, _tools.Take(6).ToArray(), _meads };
@@ -468,13 +592,19 @@ namespace Jatify.UI
             tx.text = text; cap.sizeDelta = new Vector2(Kit.W(tx) + 10f, 16f); cap.anchoredPosition = new Vector2(0f, 8f);   // straddles the top edge
         }
 
+        private Buff FoodPool(int i)
+        {
+            while (_foodPool.Count <= i) _foodPool.Add(new Buff(_foodRow, _t, true));
+            return _foodPool[i];
+        }
+
         private Buff Pool(int i)
         {
             while (_buffPool.Count <= i) _buffPool.Add(new Buff(_buffs, _t));
             return _buffPool[i];
         }
 
-        internal void Destroy() { foreach (var g in _gaugeSrc) { var cg = g.bar != null ? g.bar.transform.parent.parent.GetComponent<CanvasGroup>() : null; if (cg != null) cg.alpha = 1f; } _abilities?.Restore(); if (_root != null) Object.Destroy(_root.gameObject); }
+        internal void Destroy() { EsRestore(); foreach (var g in _gaugeSrc) { var cg = g.bar != null ? g.bar.transform.parent.parent.GetComponent<CanvasGroup>() : null; if (cg != null) cg.alpha = 1f; } _abilities?.Restore(); if (_root != null) Object.Destroy(_root.gameObject); }
 
         internal static Color C(string hex) => Theme.C(hex);
 
@@ -507,6 +637,17 @@ namespace Jatify.UI
                 k = Mathf.Clamp01(k);
                 _fill.sizeDelta = new Vector2(k <= 0f ? 0f : Mathf.Max(_h, _w * k), 0f); _fill.gameObject.SetActive(k > 0f);
                 if (_val.text != text) _val.text = text; if (_label.text != label) _label.text = label;
+            }
+            internal void Tint(Color c) { var im = _fill.GetComponent<Image>(); if (im != null && im.color != c) im.color = c; }
+
+            // the reserved part (0..1 of the bar) at its right end, darker; made on first use
+            private Image _res;
+            internal void Reserve(float k)
+            {
+                k = Mathf.Clamp01(k);
+                if (_res == null) { if (k <= 0f) return; _res = Kit.Panel(Root, "Reserve", new Color(0f, 0f, 0f, 0.55f), _h / 2f); var r = _res.rectTransform; r.anchorMin = new Vector2(1f, 0f); r.anchorMax = Vector2.one; r.pivot = new Vector2(1f, 0.5f); r.anchoredPosition = Vector2.zero; r.SetSiblingIndex(_fill.GetSiblingIndex() + 1); _res.raycastTarget = false; }   // over the fill, under the texts
+                bool on = k > 0f; if (_res.gameObject.activeSelf != on) _res.gameObject.SetActive(on);
+                if (on) _res.rectTransform.sizeDelta = new Vector2(Mathf.Max(_h, _w * k), 0f);
             }
             internal void Width(float x, float w)
             {
@@ -625,61 +766,76 @@ namespace Jatify.UI
 
         // An effect or food: its icon in a frame, the time left on a small dark pill under it (detail pass: readable over a bright
         // sky; ember in the last two minutes). Food fills from the bottom with what's left of it (ember tint), its frame ember.
+        internal const float Size = 48f, Pitch = 54f;   // buff icons: 48 px, 54 apart
         private sealed class Buff
         {
             internal readonly RectTransform Root;
-            private readonly Image _line, _icon, _pill;
+            private readonly Image _line, _icon, _pill, _fill; private readonly Mask _mask; private int _framed = -1;
             private readonly RectTransform _left;
             private readonly TextMeshProUGUI _time;
             private readonly ThemeData _t;
-            private int _shown = int.MinValue, _leftPct = -2, _frame = -1; private bool _warn;
+            private int _shown = int.MinValue, _leftPct = -2, _frame = -1; private bool _warn; private string _text;
 
-            private readonly bool _bare;   // Minimal: the icon and its time only, no frame or pill
-            internal Buff(Transform parent, ThemeData t)
+            // top: the timer over the icon instead of under it (the food row over the health bar, user)
+            private readonly float _py;
+            private readonly bool _bare;   // Minimal: the icon and its time only, never a frame or pill
+            internal Buff(Transform parent, ThemeData t, bool top = false)
             {
-                _t = t; _bare = Cfg.Minimal;
+                _t = t; _py = top ? 0f : Size + 3f; _bare = Cfg.Minimal;
                 Root = Kit.Node(parent, "Buff");
-                Image fill; (_line, fill) = Kit.Box(Root, "Frame", C(t.glass), C(t.line2), 8);
-                _line.rectTransform.At(-1, 0, 42, 42);
-                fill.gameObject.AddComponent<Mask>().showMaskGraphic = true;   // the food fill keeps to the frame's round corners
+                // Valheim's look (user): the icon alone and a bit bigger, no frame or panel behind it
+                Image fill; (_line, fill) = Kit.Box(Root, "Frame", Color.clear, Color.clear, 8); _fill = fill;
+                _line.rectTransform.At(0, top ? 19 : 0, Size, Size);
+                _mask = fill.gameObject.AddComponent<Mask>(); _mask.showMaskGraphic = false;   // BuffFrames on: the panel shows and the food fill keeps to its corners
                 _left = Kit.Img(fill.rectTransform, "Left", null, new Color(0.949f, 0.439f, 0.227f, 0.22f)).rectTransform;   // design: rgba(242,112,58,.22)
                 _left.anchorMin = Vector2.zero; _left.anchorMax = new Vector2(1f, 0f); _left.offsetMin = _left.offsetMax = Vector2.zero; _left.gameObject.SetActive(false);
-                _icon = Kit.Img(_line.rectTransform, "Icon", null, Color.white, false); _icon.rectTransform.At(4, 4, 34, 34); _icon.preserveAspect = true;
-                _pill = Kit.Panel(Root, "Pill", new Color(0.078f, 0.078f, 0.086f, 0.86f), 8f); _pill.rectTransform.At(0, 45, 40, 16); _pill.enabled = false;   // design .timer: 16 tall, rgba(20,20,22,.86)
+                _icon = Kit.Img(_line.rectTransform, "Icon", null, Color.white, false); _icon.rectTransform.At(0, 0, Size, Size); _icon.preserveAspect = true;
+                _pill = Kit.Panel(Root, "Pill", new Color(0.078f, 0.078f, 0.086f, 0.86f), 8f); _pill.rectTransform.At(0, _py, Size, 16); _pill.enabled = false;   // design .timer: 16 tall, rgba(20,20,22,.86)
                 _time = Kit.Text(_pill.rectTransform, "Time", "", Fonts.Mono, 10.5f, Color.white); _time.alignment = TextAlignmentOptions.Center; _time.rectTransform.Fill();
-                if (_bare)
-                {
-                    _line.color = Color.clear; fill.color = Color.clear; _pill.color = Color.clear;
-                    _icon.rectTransform.At(7, 1, 28, 28); Mat(_time);
-                }
+                if (_bare) { _pill.color = Color.clear; Mat(_time); }   // the time on the bare scene, edged
             }
             private static void Mat(TextMeshProUGUI x) { var m = Fonts.Edged(Fonts.Mono); if (m != null) x.fontSharedMaterial = m; }   // readable over the sky without a pill
 
             // left: the share of a food still to go (0..1), -1 for an effect
-            internal void Set(Sprite icon, float secondsLeft, bool low, bool bad, float left = -1f)
+            // text: an effect with no timer of its own may still have something to say, as on Valheim's HUD (Seasonality: the
+            // season's time left, #25)
+            internal void Set(Sprite icon, float secondsLeft, bool low, bool bad, float left = -1f, string text = null)
             {
                 if (_icon.sprite != icon) _icon.sprite = icon;
                 int s = secondsLeft < 0f ? -1 : Mathf.CeilToInt(secondsLeft);
                 int shownKey = s < 0 ? -1 : s >= 60 ? 100000 + Mathf.CeilToInt(s / 60f) : s; // minutes above a minute, seconds below
-                if (shownKey != _shown)
+                if (s < 0 && !string.IsNullOrEmpty(text))
+                {
+                    if (_shown != -2 || _text != text) { _shown = -2; _text = text; _time.text = text; _pill.enabled = true; float w = Mathf.Ceil(Kit.W(_time)) + 12f; _pill.rectTransform.At(Size / 2f - w / 2f, _py, w, 16f); }
+                }
+                else if (shownKey != _shown)
                 {
                     _shown = shownKey; _time.text = s < 0 ? "" : s >= 60 ? Mathf.CeilToInt(s / 60f) + "m" : s + "s";
                     _pill.enabled = s >= 0;
-                    if (s >= 0) { float w = Mathf.Ceil(Kit.W(_time)) + 12f; _pill.rectTransform.At(20f - w / 2f, _bare ? 30f : 45f, w, 16f); }   // centred under the 40 px icon
+                    if (s >= 0) { float w = Mathf.Ceil(Kit.W(_time)) + 12f; _pill.rectTransform.At(Size / 2f - w / 2f, _py, w, 16f); }   // centred under the 40 px icon
                 }
                 bool warn = s >= 0 && s <= 120;
                 if (warn != _warn) { _warn = warn; _time.color = warn ? C(_t.ember) : Color.white; }
                 int pct = left < 0f ? -1 : Mathf.RoundToInt(Mathf.Clamp01(left) * 100f);
                 if (pct != _leftPct)
                 {
-                    _leftPct = pct; _left.gameObject.SetActive(pct > 0);
+                    _leftPct = pct; _left.gameObject.SetActive(pct > 0 && _framed == 1);   // the share left fills the panel, when there is one
                     if (pct > 0) _left.anchorMax = new Vector2(1f, pct / 100f);
+                    if (pct > 0) _left.anchorMax = new Vector2(1f, pct / 100f);
+                }
+                int framed = !_bare && Cfg.BuffFrames != null && Cfg.BuffFrames.Value ? 1 : 0;
+                if (framed != _framed)
+                {   // BuffFrames: the framed panel (as before) or Valheim's bare icon, switched live
+                    _framed = framed; _frame = -1; _leftPct = -2; bool f = framed == 1;
+                    _fill.color = f ? C(_t.glass) : Color.clear; _mask.showMaskGraphic = f;
+                    float pad = f ? 6f : 0f; _icon.rectTransform.At(pad, pad, Size - 2f * pad, Size - 2f * pad);
                 }
                 int frame = bad ? 0 : low ? 1 : left >= 0f ? 2 : 3;
                 if (!_bare && frame != _frame)
                 {
                     _frame = frame; var e = C(_t.ember);
-                    _line.color = frame == 0 ? C(_t.health) : frame == 1 ? e : frame == 2 ? new Color(e.r, e.g, e.b, 0.55f) : C(_t.line2);   // design .eicon.food: ember .55
+                    _line.color = _framed != 1 ? Color.clear   // no frame (user); a debuff still reads from its own icon, as in Valheim
+                        : frame == 0 ? C(_t.health) : frame == 1 ? e : frame == 2 ? new Color(e.r, e.g, e.b, 0.55f) : C(_t.line2);   // design .eicon.food: ember .55
                 }
             }
         }
