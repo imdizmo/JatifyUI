@@ -162,7 +162,7 @@ namespace Jatify.UI
             ChestPanel.Build(g, t, _l);
             if (g.m_crafting != null && g.m_crafting.GetComponent<CanvasGroup>() == null) _craftFade = _l.Added(g.m_crafting.gameObject.AddComponent<CanvasGroup>());
             var inv = g.m_inventoryRoot; if (inv != null) _fade = inv.GetComponent<CanvasGroup>() ?? _l.Added(inv.gameObject.AddComponent<CanvasGroup>());
-            if (_fade != null) { var f0 = _fade; float a0 = f0.alpha; _l.Do(() => { }, () => { if (f0 != null) f0.alpha = a0; }); }
+            if (_fade != null) { var f0 = _fade; _l.Do(() => { }, () => { if (f0 != null) f0.alpha = 1f; }); }   // never the alpha it had when built: a restyle mid-fade left the inventory faded for good after an unload
         }
 
         // Vanilla's character panel: the name and the Texts / Skills / Trophies / Achievements buttons and

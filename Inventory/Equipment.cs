@@ -47,8 +47,8 @@ namespace Jatify.UI
         {
             var line = Kit.Img(_root, "TabLine", null, Theme.C(t.glassLine)); line.rectTransform.At(0, 34, 240, 1);
             if (Cfg.Minimal) line.enabled = false;   // Minimal: the tabs are lips under the window (PlaceLips)
-            (_tabChar, _tabCharT, _tabCharI) = Tab("Character", "host_helmet_icon", 0, 96, () => _page = 0, t);
-            (_tabSkills, _tabSkillsT, _tabSkillsI) = Tab("Skills", "walknut_bw", 98, 68, () => _page = 1, t);
+            (_tabChar, _tabCharT, _tabCharI) = Tab("Character", "host_helmet_icon", 0, Cfg.Minimal ? 105 : 96, () => _page = 0, t);   // Minimal: a lip of its own, the whole word
+            (_tabSkills, _tabSkillsT, _tabSkillsI) = Tab("Skills", "walknut_bw", 98, Cfg.Minimal ? 71 : 68, () => _page = 1, t);
             (_tabStats, _tabStatsT, _tabStatsI) = Tab("Stats", "tab-book", 168, 68, () => _page = 2, t);
             if (Cfg.Minimal) { _tabStats.transform.parent.gameObject.SetActive(false); _lips.RemoveAt(2); }   // Minimal: no stats card, so no Stats lip
             // PvP: Valheim's pvp icon and a mini switch; flips vanilla's toggle, which applies it. It sits in the top panel, left of the
