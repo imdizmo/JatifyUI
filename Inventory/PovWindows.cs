@@ -36,6 +36,7 @@ namespace Jatify.UI
             var th = Plugin.Instance.ThemeData;
             // our own face, as the Repair pill has: PoV repaints its plate on hover and press, so restyling its parts never held (user)
             var face = _radius.Find("jatify-face") as RectTransform;
+            if (face != null && _radiusText == null) { UnityEngine.Object.DestroyImmediate(face.gameObject); face = null; }   // a face from before a reload: its parts are not ours any more
             if (face == null)
             {
                 var (line, fill) = Kit.Box(_radius, "jatify-face", Theme.C(th.raised), Theme.C(th.glassLine), 8); face = line.rectTransform; face.Fill(); line.raycastTarget = true;
