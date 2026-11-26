@@ -34,6 +34,9 @@ namespace Jatify.UI
             Instance = this;
             Log.Bind(Logger);
             Dev.CountLoad();
+#if JATIFY_DEV
+            if (Inert) { DevShot.Init(Paths.CachePath); Log.Info("Jatify UI is INERT (config/jatify.inert): no patches, no UI, no slot rows; only the dev request file is read"); return; }
+#endif
             if (Headless)
             {   // a dedicated server: no UI, only the world's station list and far Auto switches for players (ServerLink)
                 Cfg.Bind(Config); Smelters.Bind(Config);   // chest range and the Automation switch, for ServerAuto
@@ -97,6 +100,7 @@ namespace Jatify.UI
         // Campfire, built in: every plugin has run its Awake by now, so a standalone Campfire is in PluginInfos whatever the load order
         private void Start()
         {
+            if (Inert) return;
             if (Headless || _harmony == null) return;
             Epic.Started = true;   // every plugin has run its Awake: "not installed" is final now
             Safe("epicloot", () => Epic.Hook(_harmony));
@@ -109,9 +113,19 @@ namespace Jatify.UI
         }
 
         internal static readonly bool Headless = SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null;
+#if JATIFY_DEV
+        // Dev only, for "what does another mod do without us" runs: a file named jatify.inert in the profile's config folder makes
+        // this build do nothing at all except read the dev request file (start a world, give items, list the inventory)
+        internal static readonly bool Inert = System.IO.File.Exists(System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "jatify.inert"));
+#else
+        internal const bool Inert = false;
+#endif
 
         private void Update()
         {
+#if JATIFY_DEV
+            if (Inert) { Safe("devshot", DevShot.Tick); return; }
+#endif
             Safe("server-link", ServerLink.Tick);
             Safe("server-auto", ServerAuto.Tick);   // the server runs Auto stations nobody has loaded
             if (Headless) return;
@@ -186,7 +200,7 @@ namespace Jatify.UI
             Safe("whats-new", WhatsNew.Tick);   // release builds too (key capture, closing with the menu)
         }
 
-        private void LateUpdate() { if (Headless) return; Safe("vanilla-hud", VanillaHud.Tick); Safe("minimap", () => VanillaMinimap.Tick(Root.MapHole)); Safe("layout", InventoryStyle.Layout); Safe("fatewoven-bar", FateWoven.HoldBar); Safe("mod-layout", Look.TickLayout); Safe("notices", Notices.Tick); Safe("save-badge", SaveBadge.Tick); Safe("chest-peek", ChestPeek.Tick); Safe("graves", Graves.Tick); Safe("cursor", CursorSkin.Tick); Safe("hover-card", HoverCard.Tick); Safe("item-tip", ItemTip.Tick); Safe("tooltip-top", TooltipStyle.Tick); Safe("epic-skin", EpicSkin.Tick); Safe("azu-hold", AzuHold.Tick); } // after the game's own HUD update and animators
+        private void LateUpdate() { if (Headless || Inert) return; Safe("vanilla-hud", VanillaHud.Tick); Safe("minimap", () => VanillaMinimap.Tick(Root.MapHole)); Safe("layout", InventoryStyle.Layout); Safe("fatewoven-bar", FateWoven.HoldBar); Safe("mod-layout", Look.TickLayout); Safe("notices", Notices.Tick); Safe("save-badge", SaveBadge.Tick); Safe("chest-peek", ChestPeek.Tick); Safe("graves", Graves.Tick); Safe("cursor", CursorSkin.Tick); Safe("hover-card", HoverCard.Tick); Safe("item-tip", ItemTip.Tick); Safe("tooltip-top", TooltipStyle.Tick); Safe("epic-skin", EpicSkin.Tick); Safe("azu-hold", AzuHold.Tick); } // after the game's own HUD update and animators
 
         private static void DevTeardown()
         {
@@ -195,7 +209,7 @@ namespace Jatify.UI
 #endif
         }
 
-        private void OnDestroy() { if (!Headless) Teardown(); }
+        private void OnDestroy() { if (!Headless && !Inert) Teardown(); }
 
         // Achievements: load the model per character, re-evaluate every 3 s, announce what is earned.
         private string _deedsFor; private float _deedsNext;
