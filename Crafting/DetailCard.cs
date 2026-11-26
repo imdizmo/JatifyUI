@@ -168,6 +168,11 @@ namespace Jatify.UI
             var rec = _g.InCraftTab() ? Selected() : null;
             var key = name + "\n" + text + RecipeView.IsFav(rec);
             bool any = !string.IsNullOrEmpty(name);
+            // another mod's mode in this panel (Path of Valheiman's Salvage): nothing is required or queued there, its own text says
+            // what comes back
+            if (CraftingStyle.Salvaging) any = false;
+            if (_reqs != null && _reqs.gameObject.activeSelf == CraftingStyle.Salvaging) _reqs.gameObject.SetActive(!CraftingStyle.Salvaging);
+            if (_note != null && _note.gameObject.activeSelf == CraftingStyle.Salvaging) _note.gameObject.SetActive(!CraftingStyle.Salvaging);
             foreach (var go in new[] { _reqLabel?.gameObject, _step?.gameObject, _queue?.gameObject }) if (go != null && go.activeSelf != any) go.SetActive(any);
             if (key == _shown) return;
             _shown = key;
@@ -197,6 +202,10 @@ namespace Jatify.UI
                 var label = line.Substring(0, i).Trim(); var value = line.Substring(i + 2).Trim();
                 (dmg.Contains(label) || def.Contains(label) ? damage : stats).Add((label, value));
             }
+            // Path of Valheiman's Salvage: its text is "Salvaging returns:" and a line per material, not an item's description.
+            // Drawn as a plain list under a heading, instead of being read as type line, description and stats.
+            bool salvage = CraftingStyle.Salvaging;
+            if (salvage) { notes.Clear(); desc = null; damage.Clear(); stats.Clear(); scrolls.Clear(); }
             // header: icon tile, name, type line
             var (tile, _) = Kit.Box(_root, "Icon", Theme.C(_t.raised), Theme.C(_t.glassLine), 10); if (M) tile.rectTransform.At(12, 8, 40, 40); else tile.rectTransform.At(18, 16, 60, 60);
             if (icon != null) { var ic = Kit.Img(tile.rectTransform, "I", icon, Color.white, false); if (M) ic.rectTransform.At(6, 6, 28, 28); else ic.rectTransform.At(9, 9, 42, 42); ic.preserveAspect = true; }
@@ -207,6 +216,22 @@ namespace Jatify.UI
             if (M) type.rectTransform.At(60, 27, 190, 32); else type.rectTransform.At(90, 46, 232, 44);   // Averia's line is taller than Space Grotesk's: an 18 px box drew nothing
             float y = M ? 60f : 90f, w = M ? 280f : 350f;
             if (Knots.On) { Knots.DividerAt(_root, 18f, 88f, 350f, false, Theme.C(_t.accent)); y = 98f; }   // design .kdiv: a small knot between the name and the stats
+            if (salvage)
+            {
+                string head = null;
+                foreach (var raw in lines)
+                {
+                    var line = raw.Trim(); if (line.Length == 0) continue;
+                    if (head == null)
+                    {
+                        head = line.TrimEnd(':');
+                        var hl = Kit.Text(_root, "Label", head.ToUpperInvariant(), Fonts.Mono, 12.5f, Theme.C(_t.mute)); hl.characterSpacing = 8f; hl.rectTransform.At(18, y, w, 16); y += 24f;
+                        continue;
+                    }
+                    var row = Kit.Text(_root, "Row", line, Fonts.Medium, M ? 12.5f : 14.5f, Theme.C(_t.dim)); row.textWrappingMode = TextWrappingModes.Normal;
+                    float rh = Mathf.Max(20f, row.GetPreferredValues(line, w, 0f).y); row.rectTransform.At(18, y, w, rh); y += rh + 4f;
+                }
+            }
             if (desc != null)
             {
                 var d = Kit.Text(_root, "Desc", desc, Fonts.Lore, M ? 12.5f : 16f, Theme.C(_t.dim)); d.fontStyle = FontStyles.Italic;

@@ -99,7 +99,7 @@ namespace Jatify.UI
             _force = false;   // a pick shows at once; the rest is checked 4 times a second
             _selShown = sel; _next = Time.unscaledTime + 0.25f;
             var entries = Read(g);
-            _sb.Clear().Append(CraftFilter.Grid).Append('|').Append(CraftFilter.ByAvail).Append('|').Append(Favs).Append('|').Append(sel).Append('|');
+            _sb.Clear().Append(CraftFilter.Grid).Append('|').Append(CraftFilter.ByAvail).Append('|').Append(Favs).Append('|').Append(sel).Append('|').Append(CraftingStyle.Salvaging).Append('|');
             foreach (var c in _shut) _sb.Append(c).Append(',');
             foreach (var e in entries) _sb.Append('|').Append(e.Recipe.name).Append(e.Can ? '1' : '0').Append(e.Item?.m_quality ?? 0);
             var key = _sb.ToString();
@@ -116,7 +116,7 @@ namespace Jatify.UI
             float y = 6f;
             if (CraftFilter.ByAvail)
             {
-                y = Section($"READY TO CRAFT · {ready.Count}", Theme.C(_t.accent), ready, sel, g, y);
+                y = Section($"{(CraftingStyle.Salvaging ? "CAN SALVAGE" : "READY TO CRAFT")} · {ready.Count}", Theme.C(_t.accent), ready, sel, g, y);
                 y = Section($"MISSING SOMETHING · {missing.Count}", Theme.SoftEmber(_t), missing, sel, g, y + 8f);
             }
             else y = Section($"ALL RECIPES · {entries.Count}", Theme.C(_t.mute), entries, sel, g, y);
