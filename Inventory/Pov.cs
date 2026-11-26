@@ -353,10 +353,14 @@ namespace Jatify.UI
                 int small = 0;
                 foreach (var name in Small)
                 {
-                    var c = _sheet.Find(name) as UnityEngine.RectTransform; if (c == null || !c.gameObject.activeSelf) continue;
-                    Over(c, _extra(small++)); Label(c, false);
+                    var c = _sheet.Find(name) as UnityEngine.RectTransform; if (c == null) continue;
+                    // PoV hides a closed, empty cell; the ones a player can open get a padlocked place of ours instead (user)
+                    if (!c.gameObject.activeSelf) { if (Array.IndexOf(Reachable, name) >= 0) Locked(_extra(small++), true, name, c); continue; }
+                    var at = _extra(small++); Locked(at, false, name); Over(c, at); Label(c, false);
                 }
                 SmallCount = small;
+                for (int i = small; i < _lockedSeen; i++) Locked(_extra(i), false, null);
+                _lockedSeen = small;
                 for (int i = 0; i < _sheet.childCount; i++)
                 {   // its two tabs, by name (the portrait is also called "Character", so: the ones that are buttons)
                     var c = _sheet.GetChild(i) as UnityEngine.RectTransform; if (c == null || !c.gameObject.activeSelf || c.GetComponent<UnityEngine.UI.Button>() == null) continue;
@@ -631,6 +635,33 @@ namespace Jatify.UI
         }
 
         // PoV's label for a cell is the next child: centred above the cell, or not shown
+        // rings 7 to 10, the earring and the tome are left out: no player opens them through the tree
+        private static readonly string[] Reachable = { "Ring0", "Ring1", "Ring2", "Ring3", "Ring4", "Ring5", "Trinket2", "Trinket3", "TrinketHand" };
+        private static int _lockedSeen;
+        private static void Locked(UnityEngine.RectTransform at, bool on, string name, UnityEngine.RectTransform cell = null)
+        {
+            if (at == null) return;
+            var have = at.Find("jatify-pov-locked");
+            if (have == null)
+            {
+                if (!on) return;
+                // drawn from PoV's own closed cell (its slot hint, its padlock), so it reads as its other locked slots do (user)
+                var line = Kit.Img(at, "jatify-pov-locked", null, new UnityEngine.Color(0f, 0f, 0f, 0f), false); line.rectTransform.Fill(); line.raycastTarget = true;   // no plate, as its open cells have none here; still catches the pointer for the tooltip
+                foreach (var (part, size) in new[] { ("Slot hint", 45f / 64f), ("Lock", 35f / 64f) })
+                {
+                    var from = cell != null ? cell.Find(part)?.GetComponent<UnityEngine.UI.Image>() : null;
+                    // a ring cell that was never open has no hint picture yet: the first ring cell's
+                    if ((from == null || from.sprite == null) && part == "Slot hint" && name.StartsWith("Ring")) from = _sheet.Find("Ring0/Slot hint")?.GetComponent<UnityEngine.UI.Image>();
+                    if (from == null || from.sprite == null) continue;
+                    var im = Kit.Img(line.rectTransform, part, from.sprite, from.color, false); im.preserveAspect = true;
+                    im.rectTransform.anchorMin = new UnityEngine.Vector2(0.5f - size / 2f, 0.5f - size / 2f); im.rectTransform.anchorMax = new UnityEngine.Vector2(0.5f + size / 2f, 0.5f + size / 2f); im.rectTransform.offsetMin = im.rectTransform.offsetMax = UnityEngine.Vector2.zero;
+                }
+                var prefab = InventoryGui.instance != null && InventoryGui.instance.m_playerGrid != null ? InventoryGui.instance.m_playerGrid.m_elementPrefab?.GetComponent<UITooltip>()?.m_tooltipPrefab : null;
+                if (prefab != null) { var tip = line.gameObject.AddComponent<UITooltip>(); tip.m_tooltipPrefab = prefab; tip.Set(name.StartsWith("Ring") ? "Locked ring slot" : "Locked trinket slot", "Path of Valheiman's skill tree opens it."); }
+                return;
+            }
+            if (have.gameObject.activeSelf != on) have.gameObject.SetActive(on);
+        }
         private static void Label(UnityEngine.RectTransform cell, bool show)
         {
             int i = cell.GetSiblingIndex() + 1; if (i >= _sheet.childCount) return;
