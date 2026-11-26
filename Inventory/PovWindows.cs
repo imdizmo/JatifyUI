@@ -30,6 +30,15 @@ namespace Jatify.UI
             var th = Plugin.Instance.ThemeData;
             Color glass = Theme.C(th.glass); glass.a = Mathf.Max(glass.a, 0.97f);
             foreach (var sr in w.GetComponentsInChildren<ScrollRect>(true)) if (sr.scrollSensitivity != Kit.ScrollSpeed) sr.scrollSensitivity = Kit.ScrollSpeed;   // PoV's lists scrolled a few pixels a notch (user)
+            foreach (var sr in w.GetComponentsInChildren<ScrollRect>(false))
+                foreach (var et in sr.GetComponentsInChildren<UnityEngine.EventSystems.EventTrigger>(false))
+                {   // PoV's cells listen with an EventTrigger, which takes every pointer event, the wheel included: over an item the list
+                    // did not scroll (user). The wheel is handed on to the list.
+                    if (et.triggers.Exists(x => x.eventID == UnityEngine.EventSystems.EventTriggerType.Scroll)) continue;
+                    var list = sr; var en = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.Scroll };
+                    en.callback.AddListener(d => { if (list != null && d is UnityEngine.EventSystems.PointerEventData pd) list.OnScroll(pd); });
+                    et.triggers.Add(en);
+                }
             w.GetComponentsInChildren(false, _g);
             foreach (var g in _g)
             {
