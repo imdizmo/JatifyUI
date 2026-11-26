@@ -18,6 +18,16 @@ namespace Jatify.UI
         // Path of Valheiman's Salvage (Disenchant at its rune table): a third mode it adds to Valheim's crafting panel with a copy
         // of the Upgrade tab, which it keeps placing beside Valheim's tabs, outside our panel. Shown as a third tab of ours,
         // right of Upgrade; its logic, list and button text stay PoV's.
+        // Path of Valheiman's sheet moves Valheim's repair button (with the repair panel's parts) to its own sheet's corner at
+        // 40 px, every frame: our pill, which is that button, shrank to a speck beside the panel (user). Put back after its pass.
+        private static Vector2 _repairAt;
+        internal static void RepairHome()
+        {
+            if (_repair.line == null || _for == null || _for.m_repairButton == null) return;
+            var r = (RectTransform)_for.m_repairButton.transform;
+            if (r.localScale != Vector3.one) r.localScale = Vector3.one;
+            if (r.anchoredPosition != _repairAt) r.anchoredPosition = _repairAt;
+        }
         internal static bool Salvaging { get; private set; }
         private static Button _povTab; private static float _povTabAsked; private static TMP_Text _povTabText, _povTabOwn; private static readonly Vector3[] _pc = new Vector3[4];
         private static CanvasGroup _craftType;
@@ -194,7 +204,8 @@ namespace Jatify.UI
                 var rb = g.m_repairButton; var parent0 = rb.transform.parent;
                 Sprite vanillaIcon = null;   // Valheim's repair hammer, reused small (user)
                 foreach (var im in rb.GetComponentsInChildren<Image>(true)) if (im.sprite != null && im != g.m_repairButtonGlow) { vanillaIcon = im.sprite; if (im.sprite.name.Contains("repair") || im.sprite.name.Contains("hammer")) break; }
-                _repair = Pill(c, rb, vanillaIcon ?? Kit.Icon("hammer"), "Repair", m ? new Vector2(0f, -3f) : new Vector2(-4f, -46f), m ? 90f : 100f);
+                _repairAt = m ? new Vector2(0f, -3f) : new Vector2(-4f, -46f);
+                _repair = Pill(c, rb, vanillaIcon ?? Kit.Icon("hammer"), "Repair", _repairAt, m ? 90f : 100f);
                 // Valheim Enchantment System copies the repair button and its wooden tile (74 px higher) when the inventory is
                 // built: its button as ours, beside Repair (Tick), its tile hidden
                 var en = parent0 != null ? parent0.Find("enchantment_menu")?.GetComponent<Button>() : null;

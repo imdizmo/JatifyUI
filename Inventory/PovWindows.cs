@@ -17,7 +17,7 @@ namespace Jatify.UI
         private static readonly List<Graphic> _g = new List<Graphic>();
 
         // PoV's "Box radius" switch (shows how far its craft-from-chests reaches; there once a craft node gives that): it sat
-        // left of Valheim's craft button, which here is over our recipe list. One of our chips, on the Craft / Upgrade row's right.
+        // left of Valheim's craft button, which here is over our recipe list. On the Craft / Upgrade row, left of our Repair pill.
         private static RectTransform _radius; internal static bool ForceRadius; private static float _radiusAsked; private static PropertyInfo _radiusOn; private static readonly Vector3[] _rc = new Vector3[4];
         private static void Radius()
         {
@@ -44,7 +44,7 @@ namespace Jatify.UI
                 var c = tx.text.StartsWith("✓") ? Color.white : Theme.C(th.dim); if (tx.color != c) tx.color = c;
             }
             var panel = g.m_crafting; panel.GetWorldCorners(_rc); float unit = (_rc[2].x - _rc[0].x) / Mathf.Max(1f, panel.rect.width);
-            var want = new Vector3(_rc[2].x - (20f + 65f) * unit, _rc[1].y - 73f * unit, 0f);
+            var want = new Vector3(_rc[2].x - (118f + 65f) * unit, _rc[1].y - 73f * unit, 0f);
             _radius.GetWorldCorners(_rc); var now = (_rc[0] + _rc[2]) * 0.5f; var d = want - now; d.z = 0f;
             if (d.sqrMagnitude > 0.01f) _radius.position += d;
         }

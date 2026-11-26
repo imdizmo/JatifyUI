@@ -126,7 +126,7 @@ namespace Jatify.UI
             sz = new UnityEngine.Vector2(UnityEngine.Mathf.Abs(br.x - tl.x), UnityEngine.Mathf.Abs(tl.y - br.y));
         }
         private static object _sheetObj;
-        private static void AfterTick(object __instance) { _sheetObj = __instance; Lay(); }
+        private static void AfterTick(object __instance) { _sheetObj = __instance; Lay(); CraftingStyle.RepairHome(); }
         // PoV's buttons have no names: its sheet's own fields say which is which. (field, our spot); a null spot hides it
         private static readonly (string field, string spot)[] Buttons = { ("foldTab", null), ("settingsButton", null), ("hudEditButton", null), ("ammoButton", null), ("utilityButton", null),
             ("keysButton", null) };   // its three row switches: those rows are always on our doll, the keys in our pouch
