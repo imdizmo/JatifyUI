@@ -222,15 +222,15 @@ namespace Jatify.UI
             _skills = new SkillsList(_root, t);
             Tabs(t);
             // 286 wide: left column x 0, figure 66..220, right column x 226; hands row centred under the figure
-            // no figure (the eye, or Inventory > CharacterView off): the eight slots as two rows of four, and all under them moves up (user)
-            // T: the name and the eye in a row over the slots
-            bool C = Compact; float M = C ? 54f : 60f, L = Lift, T = C ? 30f : 0f;
+            // no figure (the eye, or Inventory > CharacterView off): the two columns stay, and two columns of other mods' small
+            // slots stand where the figure was (user); T: the name and the eye in a row over them
+            bool C = Compact; float L = Lift, T = -L;
             _slots = new[]
             {
-                new EqSlot(_doll, "Head", Head, 0, T, t, tooltipPrefab, M), new EqSlot(_doll, "Cape", Cape, C ? 3 * 62 : 0, C ? T : 68, t, tooltipPrefab, M),
-                new EqSlot(_doll, "Chest", Chest, C ? 62 : 0, C ? T : 136, t, tooltipPrefab, M), new EqSlot(_doll, "Legs", Legs, C ? 124 : 0, C ? T : 204, t, tooltipPrefab, M),
-                new EqSlot(_doll, "Trinket", Trinket, C ? 0 : 180, C ? T + 62 : 0, t, tooltipPrefab, M), new EqSlot(_doll, "Belt", Utility, C ? 62 : 180, C ? T + 62 : 68, t, tooltipPrefab, M),
-                new EqSlot(_doll, "Wishbone", null, C ? 124 : 180, C ? T + 62 : 136, t, tooltipPrefab, M, 0, 0), new EqSlot(_doll, "Wisplight", null, C ? 186 : 180, C ? T + 62 : 204, t, tooltipPrefab, M, 1, 0),
+                new EqSlot(_doll, "Head", Head, 0, T, t, tooltipPrefab), new EqSlot(_doll, "Cape", Cape, 0, T + 68, t, tooltipPrefab),
+                new EqSlot(_doll, "Chest", Chest, 0, T + 136, t, tooltipPrefab), new EqSlot(_doll, "Legs", Legs, 0, T + 204, t, tooltipPrefab),
+                new EqSlot(_doll, "Trinket", Trinket, 180, T, t, tooltipPrefab), new EqSlot(_doll, "Belt", Utility, 180, T + 68, t, tooltipPrefab),
+                new EqSlot(_doll, "Wishbone", null, 180, T + 136, t, tooltipPrefab, 60f, 0, 0), new EqSlot(_doll, "Wisplight", null, 180, T + 204, t, tooltipPrefab, 60f, 1, 0),
             }.Concat(ModSlots.RingsOn
                 ? new[]
                 {   // rings under the two columns (they replaced the hands: weapons show on the action bar and the figure); ammo and keys between
@@ -277,11 +277,12 @@ namespace Jatify.UI
 
         // other mods' slots (AzuEPI's list) in the ammo / key row and under it, 44 px: placeholders its cells are laid over
         internal const int ExtraPerRow = 5; internal const float ExtraPitch = 49f;
-        // the figure off (Classic): the doll is two rows of four slots, 118 px shorter
+        // the figure off (Classic): a name row on top (so all is 30 px lower), and the first ten extra slots in the middle
         internal static bool Compact => !Cfg.Minimal && Cfg.CharacterView != null && !Cfg.CharacterView.Value;
-        internal static float Lift => Compact ? 118f : 0f;
+        internal static float Lift => Compact ? -30f : 0f;
+        private static int Mid => Compact ? 10 : 0;
         internal static int ExtraBeside => Pov.Drives ? 5 : 3;   // PoV: no ammo cell or key pouch on the doll (they are tabs), so a full first row
-        internal static float ExtraRowsBelow(int n) => n <= ExtraBeside ? 0f : (n - ExtraBeside + ExtraPerRow - 1) / ExtraPerRow * ExtraPitch;   // what the stats card moves down
+        internal static float ExtraRowsBelow(int n) => n - Mid <= ExtraBeside ? 0f : (n - Mid - ExtraBeside + ExtraPerRow - 1) / ExtraPerRow * ExtraPitch;   // what the stats card moves down
         private readonly List<RectTransform> _extra = new List<RectTransform>();
         // ExtraSlots' other slots under the doll (InventoryStyle orders them: rings, then ammo on a row of its own, then the rest),
         // 56 px placeholders 61 apart from the hands' row down: its cells are laid over them
@@ -315,8 +316,9 @@ namespace Jatify.UI
             if (!_doll.gameObject.activeInHierarchy) return null;
             while (_extra.Count <= i)
             {   // the first 3 beside the ammo and key pouch, then rows of 5
-                int n = _extra.Count, m = n - ExtraBeside;
-                _extra.Add(Kit.Node(_doll, "Extra" + n).At(n < ExtraBeside ? (Pov.Drives ? n * ExtraPitch : 104 + n * 46) : m % ExtraPerRow * ExtraPitch, n < ExtraBeside ? 289 - Lift : 289 - Lift + ExtraPitch + m / ExtraPerRow * ExtraPitch, 44, 44));
+                int all = _extra.Count, n = all - Mid, m = n - ExtraBeside;
+                if (n < 0) { _extra.Add(Kit.Node(_doll, "Extra" + all).At(73 + all % 2 * ExtraPitch, -Lift + 12 + all / 2 * ExtraPitch, 44, 44)); continue; }
+                _extra.Add(Kit.Node(_doll, "Extra" + all).At(n < ExtraBeside ? (Pov.Drives ? n * ExtraPitch : 104 + n * 46) : m % ExtraPerRow * ExtraPitch, n < ExtraBeside ? 289 - Lift : 289 - Lift + ExtraPitch + m / ExtraPerRow * ExtraPitch, 44, 44));
             }
             return _extra[i];
         }
