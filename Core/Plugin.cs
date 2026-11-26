@@ -101,6 +101,7 @@ namespace Jatify.UI
             Epic.Started = true;   // every plugin has run its Awake: "not installed" is final now
             Safe("epicloot", () => Epic.Hook(_harmony));
             Safe("quick-stack-store", () => Qss.Hook(_harmony));
+            Safe("pov", () => Pov.Hook(_harmony));
             Safe("dead-mods", DeadMods.Start);
             if (Campfire.Module.Standalone) { Log.Warn("the standalone Campfire plugin is installed: Jatify UI's built-in Campfire stays off (remove the standalone one to use the Start Screen switches)"); return; }
             Safe("campfire-init", () => Campfire.Module.Init(string.IsNullOrEmpty(Info.Location) ? null : System.IO.Path.GetDirectoryName(Info.Location)));
