@@ -260,7 +260,7 @@ namespace Jatify.UI
 
         // other mods' slots (AzuEPI's list) in the ammo / key row and under it, 44 px: placeholders its cells are laid over
         internal const int ExtraPerRow = 5; internal const float ExtraPitch = 49f;
-        internal static int ExtraBeside => Pov.Drives ? 5 : 3;   // PoV: its quiver and arrows take the ammo and key places too, a full first row
+        internal static int ExtraBeside => Pov.Drives ? 5 : 3;   // PoV: no ammo cell or key pouch on the doll (they are tabs), so a full first row
         internal static float ExtraRowsBelow(int n) => n <= ExtraBeside ? 0f : (n - ExtraBeside + ExtraPerRow - 1) / ExtraPerRow * ExtraPitch;   // what the stats card moves down
         private readonly List<RectTransform> _extra = new List<RectTransform>();
         // ExtraSlots' other slots under the doll (InventoryStyle orders them: rings, then ammo on a row of its own, then the rest),

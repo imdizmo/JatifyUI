@@ -56,16 +56,17 @@ namespace Jatify.UI
         private static Func<int, UnityEngine.RectTransform> _extra; private static Func<int, int, UnityEngine.RectTransform> _quick;
         internal static int SmallCount { get; private set; }
         // rings and the slots PoV unlocks later, in the order they fill our small-slot rows under the doll
-        private static readonly string[] Small = { "Quiver", "Arrow0", "Arrow1", "Arrow2", "Ring0", "Ring1", "Ring2", "Ring3", "Ring4", "Ring5", "Ring6", "Ring7", "Ring8", "Ring9",
-            "Trinket2", "Trinket3", "TrinketHand", "Utility", "Earring", "Tome", "BeltLantern" };
+        private static readonly string[] Small = { "Ring0", "Ring1", "Ring2", "Ring3", "Ring4", "Ring5", "Ring6", "Ring7", "Ring8", "Ring9", "Trinket2", "Trinket3", "TrinketHand", "Earring", "Tome" };
+        // its quiver and utility rows: a pouch each, opened from a tab on our panel's right edge like the key pouch (user)
+        private static readonly string[][] Pouches = { new[] { "Quiver", "Arrow0", "Arrow1", "Arrow2" }, new[] { "UtilityWisp", "UtilityWishbone", "Utility", "BeltLantern" } };
+        private static Func<int, int, UnityEngine.RectTransform> _popCell;
         private static readonly string[] Keys = { "Key0", "Key1", "Key2", "Key3", "Key4", "Key5", "Key6", "Key7" };
         private static Func<int, UnityEngine.RectTransform> _pouchCell;
         // under the bag: (cell, line, column)
         private static readonly (string pov, int row, int col)[] Quick = { ("Food0", 0, 0), ("Food1", 0, 1), ("Food2", 0, 2), ("Potion0", 0, 5), ("Potion1", 0, 6), ("Potion2", 0, 7),
             ("Tool0", 1, 0), ("Tool1", 1, 1), ("Tool2", 1, 2), ("Tool3", 1, 3), ("Tool4", 1, 4), ("Tool5", 1, 5), ("Tool6", 1, 6), ("Tool7", 1, 7) };
         private static readonly UnityEngine.Vector3[] _a = new UnityEngine.Vector3[4], _b = new UnityEngine.Vector3[4];
-        private static readonly (string pov, string ours)[] DollMap = { ("Helmet", "Head"), ("Chest", "Chest"), ("Legs", "Legs"), ("Cape", "Cape"), ("Belt", "Belt"), ("Trinket", "Trinket"),
-            ("UtilityWishbone", "Wishbone"), ("UtilityWisp", "Wisplight") };   // its two utility seats are the two we draw on the doll
+        private static readonly (string pov, string ours)[] DollMap = { ("Helmet", "Head"), ("Chest", "Chest"), ("Legs", "Legs"), ("Cape", "Cape"), ("Belt", "Belt"), ("Trinket", "Trinket") };
         private static readonly string[] Chrome = { "Opaque underlay", "Equipment and crafting frame", "Equipment and crafting frame/Crafting wood", "Portrait backdrop", "Character", "Extra rows" };
 
         internal static void Hook(Harmony h)
@@ -85,9 +86,9 @@ namespace Jatify.UI
         private static Func<string, UnityEngine.RectTransform> _spot;
 
         // where our doll cells are (null while the doll is not showing)
-        internal static void Tidy(InventoryGui g, Func<string, UnityEngine.RectTransform> doll, Func<int, UnityEngine.RectTransform> extra, Func<int, int, UnityEngine.RectTransform> quick, Func<string, UnityEngine.RectTransform> spot, Func<int, UnityEngine.RectTransform> pouchCell)
+        internal static void Tidy(InventoryGui g, Func<string, UnityEngine.RectTransform> doll, Func<int, UnityEngine.RectTransform> extra, Func<int, int, UnityEngine.RectTransform> quick, Func<string, UnityEngine.RectTransform> spot, Func<int, UnityEngine.RectTransform> pouchCell, Func<int, int, UnityEngine.RectTransform> popCell)
         {
-            _doll = doll; _extra = extra; _quick = quick; _spot = spot; _pouchCell = pouchCell;
+            _doll = doll; _extra = extra; _quick = quick; _spot = spot; _pouchCell = pouchCell; _popCell = popCell;
             if (g != null && _sheet == null && Drives) _sheet = g.m_crafting.parent.Find("Valheiman equipment");
         }
 
@@ -111,12 +112,13 @@ namespace Jatify.UI
                 for (int i = 0; i < Keys.Length; i++)
                 {   // its keys in our pouch: inside the pouch's own layer while it is open (the pouch draws above the bag)
                     var c = _sheet.Find(Keys[i]) as UnityEngine.RectTransform; if (c == null) continue;
-                    var at = _pouchCell(i); Over(c, at); if (at == null) continue;
-                    // a layer of its own above the pouch's (never re-parented: our panel is rebuilt on a theme change, and its cells must outlive it)
-                    var cv = c.GetComponent<UnityEngine.Canvas>();
-                    if (cv == null) { cv = c.gameObject.AddComponent<UnityEngine.Canvas>(); c.gameObject.AddComponent<UnityEngine.UI.GraphicRaycaster>(); }
-                    int order = (at.GetComponentInParent<UnityEngine.Canvas>()?.sortingOrder ?? 650) + 1;
-                    if (!cv.overrideSorting || cv.sortingOrder != order) { cv.overrideSorting = true; cv.sortingOrder = order; }
+                    Layered(c, _pouchCell(i));
+                }
+                for (int g = 0; g < Pouches.Length; g++)
+                    for (int i = 0; i < Pouches[g].Length; i++)
+                    {
+                        var c = _sheet.Find(Pouches[g][i]) as UnityEngine.RectTransform; if (c == null || !c.gameObject.activeSelf) continue;
+                        Layered(c, _popCell(g, i));
                 }
                 TrashPlate(true);
                 int small = 0;
@@ -152,8 +154,19 @@ namespace Jatify.UI
             catch (Exception e) { Log.Warn("PoV cells: " + e.Message); _sheet = null; _doll = null; }
         }
 
-        // PoV's ammo, utility and key rows are switched by three buttons of its own: here the first two are always open (their
-        // cells are on our doll) and the key row follows our key pouch
+        // a cell over a slot inside one of our pouches: a layer of its own above the pouch's (never re-parented: our panel is rebuilt
+        // on a theme change, and PoV's cells must outlive it)
+        private static void Layered(UnityEngine.RectTransform c, UnityEngine.RectTransform at)
+        {
+            Over(c, at); if (at == null) return;
+            var cv = c.GetComponent<UnityEngine.Canvas>();
+            if (cv == null) { cv = c.gameObject.AddComponent<UnityEngine.Canvas>(); c.gameObject.AddComponent<UnityEngine.UI.GraphicRaycaster>(); }
+            int order = (at.GetComponentInParent<UnityEngine.Canvas>()?.sortingOrder ?? 650) + 1;
+            if (!cv.overrideSorting || cv.sortingOrder != order) { cv.overrideSorting = true; cv.sortingOrder = order; }
+        }
+
+        // PoV's ammo, utility and key rows are switched by three buttons of its own: here each row is open while our pouch for it is
+        // (two tabs of ours for the quiver and utility rows, our key pouch for the keys)
         private static PropertyInfo _ammoRow, _utilRow, _keyRow;
         private static void Rows()
         {
@@ -163,7 +176,7 @@ namespace Jatify.UI
                 var m = _sheetObj.GetType().Assembly.GetType("PassiveTree.Gear.Module"); if (m == null) return;
                 _ammoRow = AccessTools.Property(m, "AmmoRowOpen"); _utilRow = AccessTools.Property(m, "UtilityRowOpen"); _keyRow = AccessTools.Property(m, "KeyRowOpen");
             }
-            Set(_ammoRow, true); Set(_utilRow, true); Set(_keyRow, _pouchCell != null && _pouchCell(0) != null);
+            Set(_ammoRow, _popCell != null && _popCell(0, 0) != null); Set(_utilRow, _popCell != null && _popCell(1, 0) != null); Set(_keyRow, _pouchCell != null && _pouchCell(0) != null);
         }
         private static void Set(PropertyInfo p, bool on) { if (p != null && (bool)p.GetValue(null) != on) p.SetValue(null, on); }
 

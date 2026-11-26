@@ -155,6 +155,25 @@ namespace Jatify.UI
                 var (kb, _) = Kit.Box(kclip, "Tab", Theme.C(t.glass), Theme.C(t.line2), 10); kb.rectTransform.At(-12, 0, 64, 60);
                 _eq?.MovePouch(_keyTab, _frame, 850f - 208f - 10f, 0f);
             }
+            if (!Cfg.Minimal && Pov.Drives)
+            {   // Path of Valheiman's quiver and utility rows: a tab each above the key pouch's, opening a small pouch of its cells (user)
+                for (int i = 0; i < 2; i++)
+                {
+                    int k = i;
+                    _povTabs[i] = EdgeTab(i == 0 ? "jatify-pov-ammo-tab" : "jatify-pov-utility-tab", false, "key", i == 0 ? "Quiver" : "Utility",
+                        i == 0 ? "Path of Valheiman's quiver and arrows." : "Path of Valheiman's wisp, wishbone and utility seats.", () => PovPopToggle(k), t, g);
+                    var icon = _povTabs[i].Find("Clip/Tab/Icon")?.GetComponent<Image>();
+                    var item = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(i == 0 ? "ArrowWood" : "Wishbone")?.GetComponent<ItemDrop>() : null;
+                    if (icon != null && item != null) { icon.sprite = item.m_itemData.GetIcon(); icon.color = Color.white; icon.rectTransform.At(22, 14, 32, 32); }
+                    var (pl, _) = Kit.Box(_frame, "PovPop" + i, new Color(Theme.C(t.glass).r, Theme.C(t.glass).g, Theme.C(t.glass).b, 0.96f), Theme.C(t.line2), 12);
+                    var pop = _povPops[i] = pl.rectTransform.At(850f - 208f - 10f, 0, 208, 96); pl.raycastTarget = true;
+                    var cv = pop.gameObject.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = (_frame.GetComponentInParent<Canvas>()?.rootCanvas.sortingOrder ?? 600) + 50; pop.gameObject.AddComponent<GraphicRaycaster>();
+                    var h = Kit.Text(pop, "Title", i == 0 ? "Quiver" : "Utility", Fonts.Bold, 14f, Color.white); h.rectTransform.At(12, 8, 120, 20);
+                    _povPopCells[i] = new RectTransform[4];
+                    for (int c = 0; c < 4; c++) _povPopCells[i][c] = Kit.Node(pop, "Cell").At(12 + c * 47, 38, 42, 42);   // places only: PoV decides how many cells its row has, and draws them
+                    pop.gameObject.SetActive(false);
+                }
+            }
             _stats = new StatsCard(_frame, t);
             LayBelts();
             var cg = ContainerGrid(g);
@@ -448,7 +467,7 @@ namespace Jatify.UI
                 if (tab.gameObject.activeSelf != on) tab.gameObject.SetActive(on);
                 if (!on) { _bagFor[i] = null; continue; }
                 var cv = tab.GetComponent<Canvas>(); if (cv != null && !cv.overrideSorting) { cv.overrideSorting = true; cv.sortingOrder = (_frame.GetComponentInParent<Canvas>()?.rootCanvas.sortingOrder ?? 600) + 1; }   // dropped while hidden
-                tab.At(850f - 1f, lastRow - 66f * (i + 2), 52, 60);   // up from the key pouch's tab
+                tab.At(850f - 1f, lastRow - 66f * (i + 2 + (Pov.Drives ? 2 : 0)), 52, 60);   // up from the key pouch's tab (and PoV's two)
                 var it = _worn[i];
                 if (_bagFor[i] != it)
                 {
@@ -528,6 +547,15 @@ namespace Jatify.UI
         private static float PovButtonsTop => GridBottom + 12f + 2f * (PovLabel + Slot) + 14f;
         private static float PovBottom => PovButtonsTop + 32f + 18f;
         private static readonly Dictionary<string, RectTransform> _povSpots = new Dictionary<string, RectTransform>();
+        private static readonly RectTransform[] _povTabs = new RectTransform[2], _povPops = new RectTransform[2]; private static readonly RectTransform[][] _povPopCells = new RectTransform[2][];
+        internal static void PovPopToggle(int i)
+        {
+            var pop = _povPops[i]; if (pop == null) return;
+            bool on = !pop.gameObject.activeSelf; pop.gameObject.SetActive(on); if (on) pop.SetAsLastSibling();
+            var cv = pop.GetComponent<Canvas>(); if (on && cv != null && !cv.overrideSorting) { cv.overrideSorting = true; cv.sortingOrder = cv.rootCanvas.sortingOrder + 50; }   // Unity drops it while hidden
+        }
+        // a cell of an open PoV pouch (0 quiver, 1 utility), or null while it is closed
+        private static RectTransform PovPopCell(int group, int i) => _povPops[group] != null && _povPops[group].gameObject.activeInHierarchy && i < 4 ? _povPopCells[group][i] : null;
         // PoV's buttons: its Crafting / Character tabs and its settings and HUD-edit buttons on a line under its tools; the three that
         // switch its extra row (ammo, utility, keys) under the doll's small slots
         private static RectTransform PovSpot(string name)
@@ -843,6 +871,11 @@ namespace Jatify.UI
             if (Cfg.Minimal) _trash?.MoveTo(285f + MinGridDx + 8f * Pitch - Gap - 60f, Azu.Drives ? PanelBottom - 32f - 8f : TrashTop - 32f);   // Minimal: under the grid, in the Bag window
             else _trash?.MoveTo(850f - 1f, lastRow);
             _keyTab?.At(850f - 1f, lastRow - 66f, 52, 60);   // the key pouch's tab right above the trash
+            for (int i = 0; i < 2; i++)
+            {   // PoV's two tabs above it, each pouch beside its tab
+                _povTabs[i]?.At(850f - 1f, lastRow - 66f * (i + 2), 52, 60);
+                _povPops[i]?.At(850f - 208f - 10f, Mathf.Max(60f, lastRow - 66f * (i + 2) - 18f), 208, 96);
+            }
             _gearTab?.At(Lx - 52f + 1f, 123f - 32f, 52, 60); // the gear's fold off the left edge, level with the action bar
             var pop = _frame.Find("KeyPouch") as RectTransform; if (pop != null) pop.At(850f - 208f - 10f, Mathf.Max(60f, lastRow - 66f - 140f), 208, 200);   // a lip on the panel's right edge, beside the bag's last row, however many rows (user)
             bool lineOn = !Cfg.Minimal && !Folded && !(BeltRows && UnderBag); if (_beltLine.gameObject.activeSelf != lineOn) _beltLine.gameObject.SetActive(lineOn);   // folded, or under the bag: no divider
@@ -1092,7 +1125,7 @@ namespace Jatify.UI
             }
             var counts = $"{slots} SLOTS · USED {used} · LOCKED {locked}";
             if (_invLabel != null && counts != _countsShown) { _countsShown = counts; _invLabel.text = counts; }
-            LayNarrow(); Pov.Tidy(_for, n => _eq?.DollCell(n), i => _eq?.DollCell("Head") != null ? _eq.ExtraCell(i) : null, PovCell, PovSpot, i => _eq?.PouchCell(i)); LayBelts(); TickModButtons();   // the row count can change (settings, Valheim's own rows)
+            LayNarrow(); Pov.Tidy(_for, n => _eq?.DollCell(n), i => _eq?.DollCell("Head") != null ? _eq.ExtraCell(i) : null, PovCell, PovSpot, i => _eq?.PouchCell(i), PovPopCell); LayBelts(); TickModButtons();   // the row count can change (settings, Valheim's own rows)
             int w = Mathf.RoundToInt(p.GetInventory().GetTotalWeight()), m = Mathf.RoundToInt(p.GetMaxCarryWeight());
             if (_weight != null && (w != _wShown || m != _wMaxShown))
             {
