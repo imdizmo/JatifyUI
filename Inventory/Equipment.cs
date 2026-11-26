@@ -251,7 +251,15 @@ namespace Jatify.UI
             _render = new CharacterRender(_doll, 64, 0, 112, 230);
             // the character's name under the figure (user), in the Norse lettering
             _name = Kit.Text(_doll, "Name", "", Fonts.Norse, 18f, Theme.C(t.text)); _name.alignment = TextAlignmentOptions.Center;
-            _name.rectTransform.At(40, Es.Drives ? 214 : 236, 160, 24);   // ExtraSlots: up a little, its third ammo cell sits under it _name.overflowMode = TextOverflowModes.Ellipsis;
+            // ExtraSlots: up a little, its third ammo cell sits under it
+            _name.rectTransform.At(40, Es.Drives ? 214 : 236, 160, 24);
+            _name.overflowMode = TextOverflowModes.Ellipsis;
+            // a small eye over the figure's corner shows or hides it (user); the same setting as Inventory > CharacterView
+            var (eb, ef) = Kit.Box(_doll, "FigureToggle", Theme.C(t.raised), Theme.C(t.glassLine), 7); eb.rectTransform.At(152, 2, 22, 22); eb.raycastTarget = true;
+            var eye = Kit.Img(eb.rectTransform, "Icon", Kit.Icon("tab-eye"), Theme.C(t.dim), false); eye.rectTransform.At(4, 4, 14, 14);
+            void Paint() => eye.color = Theme.C(Cfg.CharacterView.Value ? t.dim : t.mute) * (Cfg.CharacterView.Value ? 1f : 0.6f);
+            Paint();
+            Kit.Lit(eb.gameObject.AddComponent<Button>(), ef).onClick.AddListener(() => { Cfg.CharacterView.Value = !Cfg.CharacterView.Value; Paint(); });
             if (Cfg.Minimal)
             {   // Minimal: the name is the window's title; the figure and the skills list start where the tab row was
                 _name.gameObject.SetActive(false);
