@@ -24,7 +24,9 @@ namespace Jatify.UI
 
         // another craft-from-containers mod is installed: two of them both pay for the same craft (a lantern refuel
         // ate both lanterns and two cores, bug report 2026-10-26), so ours steps aside and leaves it to that one
-        private static readonly string[] Others = { "Azumatt.AzuCraftyBoxes", "aedenthorn.CraftFromContainers" };   // ponytail: known GUIDs, add others as they're reported
+        // Path of Valheiman: chest crafting and building are craft-tree rewards there, with a reach set per station (user: any mod
+        // that adds what we add keeps it, we only fit the UI)
+        private static readonly string[] Others = { "Azumatt.AzuCraftyBoxes", "aedenthorn.CraftFromContainers", Pov.Guid };   // ponytail: known GUIDs, add others as they're reported
         private static bool? _other;
         // AzuCraftyBoxes pays: the panel counts through its API, so its range, per-chest exclusions, item rules, pull mode (all /
         // mine / nothing) and its containers (drawers, backpacks) all apply. If the API is gone, the bag only (logged once).
