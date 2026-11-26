@@ -435,6 +435,14 @@ namespace Jatify.UI
                         t.rectTransform.GetWorldCorners(_b); float dx = _a[0].x - _b[0].x; if (UnityEngine.Mathf.Abs(dx) > 0.01f) t.rectTransform.position += new UnityEngine.Vector3(dx, 0f, 0f);
                         if (t.alignment != TMPro.TextAlignmentOptions.Center && t.alignment != TMPro.TextAlignmentOptions.Top) t.alignment = TMPro.TextAlignmentOptions.Top;
                     }
+                    // the comb in the middle of the column (PoV centres it on its own, wider, layout)
+                    var box = bd.Find("Board box") as UnityEngine.RectTransform;
+                    if (box != null)
+                    {
+                        Gems.GetWorldCorners(_a); box.GetWorldCorners(_b);
+                        float cx = (_a[0].x + _a[2].x) * 0.5f - (_b[0].x + _b[2].x) * 0.5f;
+                        if (UnityEngine.Mathf.Abs(cx) > 0.01f) foreach (var n in new[] { "Board box", "Board", "Links" }) { var part = bd.Find(n); if (part != null) part.position += new UnityEngine.Vector3(cx, 0f, 0f); }
+                    }
                     foreach (var n in new[] { "Header/Braid left", "Header/Braid right", "Separator" }) { var gr = bd.Find(n)?.GetComponentInChildren<UnityEngine.UI.Graphic>(); if (gr != null && gr.enabled) gr.enabled = false; }
                 }
             }
