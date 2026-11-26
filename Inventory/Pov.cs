@@ -69,12 +69,29 @@ namespace Jatify.UI
         private static readonly (string pov, string ours)[] DollMap = { ("Helmet", "Head"), ("Chest", "Chest"), ("Legs", "Legs"), ("Cape", "Cape"), ("Belt", "Belt"), ("Trinket", "Trinket") };
         private static readonly string[] Chrome = { "Opaque underlay", "Equipment and crafting frame", "Equipment and crafting frame/Crafting wood", "Portrait backdrop", "Character", "Extra rows", "Extra rows/Crafting wood" };   // the last two: the wooden strip its open rows sit on
 
+        private static readonly System.Collections.Generic.List<BepInEx.Configuration.ConfigEntry<bool>> _wasOn = new System.Collections.Generic.List<BepInEx.Configuration.ConfigEntry<bool>>();
+        private static void Quiet(BepInEx.Configuration.ConfigEntry<bool> e, bool value)
+        {
+            var f = e.ConfigFile; bool save = f.SaveOnConfigSet;
+            f.SaveOnConfigSet = false; e.Value = value; f.SaveOnConfigSet = save;
+        }
+        internal static void Restore() { foreach (var e in _wasOn) Quiet(e, true); _wasOn.Clear(); }
         internal static void Hook(Harmony h)
         {
             if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(Guid, out var info) || info.Instance == null) return;
             var tick = AccessTools.Method(info.Instance.GetType().Assembly.GetType("PassiveTree.Gear.Sheet"), "Tick");
             if (tick == null) { Log.Info("Path of Valheiman: its equipment sheet is not where 6.0.11 had it; its own window stays"); return; }
             h.Patch(tick, postfix: new HarmonyMethod(typeof(Pov), nameof(AfterTick)));
+            // two of its interface options off while we run: its block-layout item tooltip (user: ours instead; with it off PoV leaves
+            // Valheim's tooltip alone, and ours reads that) and its category grid in the crafting panel (it is off by PoV's own
+            // choice beside other crafting windows; ours is one). In memory only: its config file is not written by us, and the
+            // values go back when we unload.
+            foreach (var name in new[] { "CustomItemTooltip", "CraftByCategory" })
+            {
+                var e = AccessTools.Field(info.Instance.GetType(), name)?.GetValue(null) as BepInEx.Configuration.ConfigEntry<bool>;
+                if (e == null || !e.Value) continue;
+                Quiet(e, false); _wasOn.Add(e);
+            }
         }
 
         private static readonly System.Collections.Generic.Dictionary<UnityEngine.RectTransform, bool> _tabOpen = new System.Collections.Generic.Dictionary<UnityEngine.RectTransform, bool>();
@@ -84,6 +101,39 @@ namespace Jatify.UI
         private static readonly (string field, string spot)[] Buttons = { ("foldTab", null), ("settingsButton", "settings"), ("hudEditButton", "hud"), ("ammoButton", null), ("utilityButton", null),
             ("keysButton", null) };   // its three row switches: those rows are always on our doll, the keys in our pouch
         private static Func<string, UnityEngine.RectTransform> _spot;
+
+        // what PoV knows about an item (its implicits and affixes), as lines for our tooltip card's last block: PoV's own
+        // tooltip is off beside ours, and those rows are not in Valheim's tooltip text. Through its public Valheiman.Api.Tooltip.
+        private static MethodInfo _describe, _implicits; private static bool _tipBound;
+        internal static void TipLines(ItemDrop.ItemData item, System.Collections.Generic.List<string> into)
+        {
+            if (item == null || into == null || !Present) return;
+            try
+            {
+                if (!_tipBound)
+                {
+                    _tipBound = true;
+                    var t = BepInEx.Bootstrap.Chainloader.PluginInfos[Guid].Instance.GetType().Assembly.GetType("Valheiman.Api.Tooltip");
+                    _describe = t != null ? AccessTools.Method(t, "Describe") : null; _implicits = t != null ? AccessTools.Method(t, "Implicits") : null;
+                }
+                if (_implicits?.Invoke(null, new object[] { item }) is IEnumerable imp) foreach (var r in imp) Row(r, into);
+                if (_describe != null)
+                {
+                    var args = new object[] { item, null }; var text = _describe.Invoke(null, args) as string;
+                    if (args[1] is IEnumerable rows) foreach (var r in rows) Row(r, into);
+                    if (!string.IsNullOrWhiteSpace(text)) foreach (var line in text.Split('\n')) if (line.Trim().Length > 0 && !into.Contains(line.Trim())) into.Add(line.Trim());
+                }
+            }
+            catch (Exception e) { Log.Warn("PoV tooltip rows: " + e.Message); _describe = _implicits = null; }
+        }
+        private static void Row(object r, System.Collections.Generic.List<string> into)
+        {
+            var t = Traverse.Create(r); string name = t.Property("Name").GetValue<string>(), effect = t.Property("Effect").GetValue<string>();
+            var tint = t.Property("Tint").GetValue<UnityEngine.Color>(); bool empty = t.Property("EmptySocket").GetValue<bool>();
+            string head = string.IsNullOrEmpty(name) ? "" : $"<color=#{UnityEngine.ColorUtility.ToHtmlStringRGB(tint.a > 0f ? tint : UnityEngine.Color.white)}>{name}</color>";
+            string line = empty ? (head.Length > 0 ? head : "Empty socket") : head.Length > 0 && !string.IsNullOrEmpty(effect) ? head + ": " + effect : head + effect;
+            if (line.Length > 0) into.Add(line);
+        }
 
         // where our doll cells are (null while the doll is not showing)
         internal static void Tidy(InventoryGui g, Func<string, UnityEngine.RectTransform> doll, Func<int, UnityEngine.RectTransform> extra, Func<int, int, UnityEngine.RectTransform> quick, Func<string, UnityEngine.RectTransform> spot, Func<int, UnityEngine.RectTransform> pouchCell, Func<int, int, UnityEngine.RectTransform> popCell)
@@ -121,6 +171,14 @@ namespace Jatify.UI
                         Layered(c, _popCell(g, i));
                 }
                 TrashPlate(true);
+                var info = InventoryGui.instance != null ? InventoryGui.instance.m_info : null;
+                if (info != null)
+                    for (int i = 0; i < info.childCount; i++)
+                    {   // PoV draws Valheim's page buttons at 0.7: our tiles are those buttons, so three of seven came out small (user)
+                        var c = info.GetChild(i) as UnityEngine.RectTransform; if (c == null) continue;
+                        if (c.name == "PT_LootFilter") { if (c.localScale.x != 0.45f) c.localScale = UnityEngine.Vector3.one * 0.45f; c.anchoredPosition = new UnityEngine.Vector2(175f, 38f); }   // its loot filter button: small, on the header's top line, off the tiles
+                        else if ((c.name == "Texts" || c.name == "Trophies" || c.name == "Achievements" || c.name == "Skills" || c.name == "PVP") && c.localScale.x != 1f) c.localScale = UnityEngine.Vector3.one;
+                    }
                 int small = 0;
                 foreach (var name in Small)
                 {

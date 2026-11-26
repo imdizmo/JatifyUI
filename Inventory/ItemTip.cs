@@ -218,6 +218,7 @@ namespace Jatify.UI
                 : Localization.instance.Localize((epic != null ? Epic.TextWithout(item, q, crafting) : null) ?? ItemDrop.ItemData.GetTooltip(item, q, crafting, item.m_worldLevel));
             var desc = Localization.instance.Localize(sh.m_description);
             Parse(vanilla, desc, _lines, _moreLines, _setFx);
+            Pov.TipLines(item, _moreLines);   // Path of Valheiman's implicits and affixes (its own tooltip is off beside ours)
             EpicLines(epic);
             // its "Can be enchanted with" line goes when we draw its scrolls (a maxed-out item keeps its own line)
             var scrolls = Ves.Scrolls(item); var phrase = scrolls.Count > 0 ? Ves.Phrase : null;

@@ -265,7 +265,7 @@ namespace Jatify.UI
             Safe("campfire-unload", Campfire.Module.Unload);   // after unpatching (its postfixes stay out of the hand-back), before Kit and Fonts go
             if (_theme != null) { _theme.Changed -= Root.Restyle; _theme.Dispose(); }
             Deeds.Model.Earned -= OnEarned;
-            Notices.Restore(); DevTeardown(); SaveBadge.Destroy(); ChestPeek.Destroy(); DialogStyle.Restore(); CursorSkin.Restore(); HoverCard.Destroy(); ItemTip.Destroy();
+            Pov.Restore(); Notices.Restore(); DevTeardown(); SaveBadge.Destroy(); ChestPeek.Destroy(); DialogStyle.Restore(); CursorSkin.Restore(); HoverCard.Destroy(); ItemTip.Destroy();
             SettingsStyle.Restore();
             VanillaHud.Restore();
             VanillaMinimap.Restore();
