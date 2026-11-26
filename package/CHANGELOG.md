@@ -1,3 +1,7 @@
+## Unreleased
+
+- Settings: changing a key works again. The "press a key" window closed without taking a key and left Settings locked, so the game had to be closed from outside (#43).
+
 ## 0.4.0
 
 ### Colours
