@@ -16,6 +16,31 @@ namespace Jatify.UI
         private static readonly Dictionary<Image, bool> _hot = new Dictionary<Image, bool>();
         private static readonly List<Graphic> _g = new List<Graphic>();
 
+        // PoV's "Box radius" switch (shows how far its craft-from-chests reaches; there once a craft node gives that): it sat
+        // left of Valheim's craft button, which here is over our recipe list. One of our chips, on the Craft / Upgrade row's right.
+        private static RectTransform _radius; internal static bool ForceRadius; private static readonly Vector3[] _rc = new Vector3[4];
+        private static void Radius()
+        {
+            var g = InventoryGui.instance; if (g == null || g.m_craftButton == null || g.m_crafting == null || !InventoryGui.IsVisible()) return;
+            if (_radius == null) { _radius = g.m_craftButton.transform.parent.Find("Btn_Box radius") as RectTransform; if (_radius == null) return; }
+            if (ForceRadius && !_radius.gameObject.activeSelf) _radius.gameObject.SetActive(true);
+            if (!_radius.gameObject.activeSelf) return;
+            var th = Plugin.Instance.ThemeData;
+            var shadow = _radius.Find("SurfaceShadow")?.GetComponent<Image>(); if (shadow != null && shadow.enabled) shadow.enabled = false;
+            var bg = _radius.Find("Background")?.GetComponent<Image>(); if (bg != null) Set(bg, Kit.Rounded(8), Theme.C(th.raised));
+            var tx = _radius.GetComponentInChildren<TMP_Text>();
+            if (tx != null)
+            {
+                if (Fonts.Medium != null && tx.font != Fonts.Medium) tx.font = Fonts.Medium;
+                if (tx.fontSize != 12.5f) tx.fontSize = 12.5f;
+                var c = tx.text.StartsWith("✓") ? Color.white : Theme.C(th.dim); if (tx.color != c) tx.color = c;
+            }
+            var panel = g.m_crafting; panel.GetWorldCorners(_rc); float unit = (_rc[2].x - _rc[0].x) / Mathf.Max(1f, panel.rect.width);
+            var want = new Vector3(_rc[2].x - (20f + 65f) * unit, _rc[1].y - 73f * unit, 0f);
+            _radius.GetWorldCorners(_rc); var now = (_rc[0] + _rc[2]) * 0.5f; var d = want - now; d.z = 0f;
+            if (d.sqrMagnitude > 0.01f) _radius.position += d;
+        }
+
         internal static void Tick()
         {
             if (!Pov.Drives) return;
@@ -25,6 +50,7 @@ namespace Jatify.UI
                 var t = BepInEx.Bootstrap.Chainloader.PluginInfos[Pov.Guid].Instance.GetType().Assembly.GetType("PassiveTree.UI.LootFilterWindow");
                 _inst = t != null ? AccessTools.Field(t, "Instance") : null;
             }
+            Radius();
             var w = _inst?.GetValue(null) as Component; if (w == null || !w.gameObject.activeInHierarchy) { if (_hot.Count > 0) _hot.Clear(); return; }
             if (Time.unscaledTime < _next) return; _next = Time.unscaledTime + 0.05f;   // 20 times a second is enough for hover colours, and a third of the cost
             var th = Plugin.Instance.ThemeData;

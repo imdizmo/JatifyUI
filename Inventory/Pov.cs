@@ -76,7 +76,7 @@ namespace Jatify.UI
             var f = e.ConfigFile; bool save = f.SaveOnConfigSet;
             f.SaveOnConfigSet = false; e.Value = value; f.SaveOnConfigSet = save;
         }
-        internal static void Restore() { foreach (var e in _wasOn) Quiet(e, true); _wasOn.Clear(); if (_hudOwn != null) { _hudOwn.alpha = 1f; _hudOwn.blocksRaycasts = true; } if (_pageBack != null) UnityEngine.Object.Destroy(_pageBack.gameObject); }
+        internal static void Restore() { foreach (var e in _wasOn) Quiet(e, true); _wasOn.Clear(); if (_levelCg != null) _levelCg.alpha = 1f; if (_stripCg != null) _stripCg.alpha = 1f; if (_hudOwn != null) { _hudOwn.alpha = 1f; _hudOwn.blocksRaycasts = true; } if (_pageBack != null) UnityEngine.Object.Destroy(_pageBack.gameObject); }
         internal static void Hook(Harmony h)
         {
             if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(Guid, out var info) || info.Instance == null) return;
@@ -201,8 +201,19 @@ namespace Jatify.UI
         // PoV's two level diamonds (character and craft level): under our minimap (user), not left of it where our effect icons
         // go. Claimed through its Valheiman.Api.HudPieces, so it stops placing the pair itself.
         private static UnityEngine.RectTransform _level; private static float _levelAsked; private static readonly UnityEngine.Vector3[] _lc = new UnityEngine.Vector3[4];
+        // its level pair and its effects strip are HUD pieces that stayed up behind the open inventory, showing through the panels
+        // (the numbers under our header tiles, the icons over the character): unseen while it is open, as our own HUD rows are
+        private static UnityEngine.RectTransform _strip; private static UnityEngine.CanvasGroup _levelCg, _stripCg;
+        private static void Quiet(UnityEngine.RectTransform piece, ref UnityEngine.CanvasGroup cg)
+        {
+            if (piece == null) return;
+            if (cg == null) cg = piece.GetComponent<UnityEngine.CanvasGroup>() ?? piece.gameObject.AddComponent<UnityEngine.CanvasGroup>();
+            float a = InventoryGui.IsVisible() ? 0f : 1f; if (cg.alpha != a) { cg.alpha = a; cg.blocksRaycasts = a > 0f; }
+        }
         internal static void LevelUnder(UnityEngine.RectTransform map)
         {
+            Quiet(_level, ref _levelCg); if (_strip == null && Hud.instance != null && Hud.instance.m_rootObject != null) _strip = Hud.instance.m_rootObject.transform.Find("PT_BuffStrip") as UnityEngine.RectTransform;
+            Quiet(_strip, ref _stripCg);
             if (map == null || !map.gameObject.activeInHierarchy) return;
             if (_level == null)
             {
