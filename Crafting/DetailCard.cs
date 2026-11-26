@@ -211,7 +211,11 @@ namespace Jatify.UI
             {
                 var d = Kit.Text(_root, "Desc", desc, Fonts.Lore, M ? 12.5f : 16f, Theme.C(_t.dim)); d.fontStyle = FontStyles.Italic;
                 d.textWrappingMode = TextWrappingModes.Normal; d.rectTransform.At(P + (M ? 0f : 4f), y, w, 46);
-                y += Mathf.Min(M ? 54f : 68f, d.GetPreferredValues(desc, w, 0f).y) + (M ? 8f : 12f);
+                // the height from the lines actually laid out as well: the preferred height alone came back as one line now and then
+                // (seen after a reload), and the first heading was drawn over the description's second line (user)
+                d.ForceMeshUpdate();
+                float dh = Mathf.Max(d.GetPreferredValues(desc, w, 0f).y, Mathf.Max(1, d.textInfo.lineCount) * d.fontSize * 1.3f);
+                y += Mathf.Min(M ? 54f : 68f, dh) + (M ? 8f : 12f);
             }
             if (scrolls.Count > 0)
             {   // the req chips' look: icon, name, how many you have
