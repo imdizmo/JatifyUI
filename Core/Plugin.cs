@@ -41,8 +41,10 @@ namespace Jatify.UI
                 Log.Info($"Jatify UI {Version} on a dedicated server: station list for players' Automation tab, Auto stations run while nobody is near");
                 return;
             }
+            Cfg.Detect(Config);   // before the first Bind writes the file
             ExtraRows.Bind(Config);
             Cfg.Bind(Config); Knots.Bind();
+            Cfg.Look.SettingChanged += (_, __) => { UpdateWizard.Remember(); if (_theme != null) Root.Restyle(_theme.D); if (_invStyled) { _invStyled = false; InventoryStyle.Restore(); CraftingStyle.Restore(); } };   // the inventory restyles on its next frame open (now, if it is)   // a new look rebuilds through the restyle path, as a theme edit does
             HotKeys.Bind(Config);
             SpecialRows.BindKeys(Config);
             Windows.MainMenu = Config.Bind("HUD", "TitleScreen", true, "The title screen's character and world panels in Jatify's style.");
@@ -113,6 +115,7 @@ namespace Jatify.UI
             Safe("server-auto", ServerAuto.Tick);   // the server runs Auto stations nobody has loaded
             if (Headless) return;
             _theme?.Tick(); // applies a changed theme file on the main thread
+            Safe("update-wizard", UpdateWizard.Tick); Safe("layout-mode", LayoutMode.Tick);   // a character loaded: its look, or (first time) the wizard
 #if JATIFY_DEV
             if (!_dumped && InventoryGui.instance != null && Fonts.Medium != null)
             {
@@ -276,6 +279,7 @@ namespace Jatify.UI
             StartMenu.Restore();
             ConfigPage.Open?.Close(); WhatsNew.Destroy();
             Root.Destroy();
+            LayoutMode.Unload(); Layout.Unload();
             Fonts.Unload();
             Knots.Unload();
             Kit.Unload();

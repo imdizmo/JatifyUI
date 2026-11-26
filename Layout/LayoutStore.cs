@@ -1,0 +1,47 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Jatify.UI
+{
+    // The loaded character's layout, kept in its save as "jatify.layout" (LayoutData.Write), and its undo steps.
+    // A string that doesn't read is left alone (defaults are used) until the player changes something.
+    internal static class LayoutStore
+    {
+        internal const string Key = "jatify.layout";
+        private const int UndoMax = 50;
+        internal static LayoutData Data = new LayoutData();
+        private static Dictionary<string, string> _into;   // the character data the next Save writes to
+        private static readonly LinkedList<string> _undo = new LinkedList<string>();
+
+        internal static void Load(Player p) { if (p != null) Load(p.m_customData); }
+
+        internal static void Load(Dictionary<string, string> data)
+        {
+            _into = data; _undo.Clear(); Data = new LayoutData();
+            if (data == null || !data.TryGetValue(Key, out var json) || string.IsNullOrEmpty(json)) return;
+            var d = LayoutData.Read(json);
+            if (d != null) Data = d; else Log.Info("layout: unreadable, using defaults");
+        }
+
+        internal static void Save() { if (_into != null) _into[Key] = Data.Write(); }
+
+        internal static PieceState Get(string id) { foreach (var s in Data.pieces) if (s.id == id) return s; return null; }
+        internal static void Set(PieceState s) { Remove(s.id); Data.pieces.Add(s); }
+        internal static void Remove(string id) => Data.pieces.RemoveAll(s => s.id == id);
+        internal static void Clear() => Data.pieces.Clear();
+
+        // one undo step: the layout as it is now
+        internal static void Push()
+        {
+            _undo.AddLast(Data.Write());
+            if (_undo.Count > UndoMax) _undo.RemoveFirst();
+        }
+
+        internal static bool Undo()
+        {
+            if (_undo.Count == 0) return false;
+            Data = LayoutData.Read(_undo.Last.Value) ?? new LayoutData(); _undo.RemoveLast();
+            return true;
+        }
+    }
+}

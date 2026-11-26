@@ -27,8 +27,15 @@ namespace Jatify.UI
         {
             T = t;
             // no fill of its own: the crafting panel's glass shows through (live design), its contents hide while a page is open
-            var bg = Kit.Img(crafting, "jatify-page", null, new Color(0, 0, 0, 0)); l.Own(bg);
-            bg.rectTransform.Fill(-14f); bg.raycastTarget = true;
+            Image bg;
+            if (Cfg.Minimal)
+            {   // Minimal (user): a window of its own beside Crafting's compact one, at the size the pages are laid out for
+                // (670 x 818 = 642 x 790 inside); InventoryStyle places it where Crafting sits and hides Crafting under it
+                bg = Kit.Box(crafting.parent, "jatify-page", Theme.C(t.glass), Theme.C(t.glassLine), 12).line; l.Own(bg);
+                bg.rectTransform.At(0, 0, 670, 818);
+            }
+            else { bg = Kit.Img(crafting, "jatify-page", null, new Color(0, 0, 0, 0)); l.Own(bg); bg.rectTransform.Fill(-14f); }
+            bg.raycastTarget = true;
             _root = Kit.Node(bg.rectTransform, "Content").Fill(14f);
             _unlocks = new UnlocksPage(_root, t); _index = new CompendiumPage(_root, t); _ach = new AchievementsPage(_root, t); _trophies = new TrophiesPage(_root, t); _texts = new TextsPage(_root, t); _auto = new AutomationPage(_root, t);
             Show(Open);
@@ -68,7 +75,7 @@ namespace Jatify.UI
             if (page != "texts") _texts?.Unembed(true);   // a mod's page laid over the Texts panel goes with it
             Open = page;
             if (_root == null) return;
-            HideCrafting(page != null);
+            if (!Cfg.Minimal) HideCrafting(page != null);   // Minimal: its own window; InventoryStyle hides Crafting
             _root.parent.gameObject.SetActive(page != null);
             _root.parent.SetAsLastSibling();
             _unlocks.Root.gameObject.SetActive(page == "recipes");
@@ -101,6 +108,8 @@ namespace Jatify.UI
             var host = _root.parent; if (host.GetSiblingIndex() != host.parent.childCount - 1) host.SetAsLastSibling();   // above widgets added after it
             if (Open == "recipes") _unlocks.Tick(); else if (Open == "ach") _ach.Tick(); else if (Open == "trophies") _trophies.Tick(); else if (Open == "texts") _texts.Tick(); else if (Open == "auto") _auto.Tick(); else _index.Tick();
         }
+
+        internal static RectTransform Host => _root != null ? (RectTransform)_root.parent : null;   // Minimal: the page window
 
         internal static void TestAch(string cat) { _ach?.ShowCategory(cat); }
         internal static void TestIndex(string q, string go) { if (_index == null) return; if (go != null) _index.TestGo(go); else _index.Test(q); }

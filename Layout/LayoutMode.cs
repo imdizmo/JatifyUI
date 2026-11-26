@@ -1,0 +1,179 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace Jatify.UI
+{
+    // Snapping for a dragged piece: to a grid (its top-left), and to other pieces' edges and the screen's edges and centre
+    // lines within 8 px (an edge snap wins over the grid on its axis).
+    internal static class Snap
+    {
+        private const float Reach = 8f;
+
+        internal static Vector2 Move(Rect moving, Vector2 wanted, IEnumerable<Rect> others, bool grid, int gridSize, bool pieces, Vector2 canvas)
+        {
+            var r = wanted;
+            if (grid && gridSize > 0) r = new Vector2(Mathf.Round(wanted.x / gridSize) * gridSize, Mathf.Round(wanted.y / gridSize) * gridSize);
+            if (!pieces) return r;
+            float w = moving.width, h = moving.height, bx = Reach + 0.01f, by = bx, sx = r.x, sy = r.y;
+            void X(float edge, float mine, float shift) { float d = Mathf.Abs(edge - mine); if (d < bx) { bx = d; sx = edge - shift; } }
+            void Y(float edge, float mine, float shift) { float d = Mathf.Abs(edge - mine); if (d < by) { by = d; sy = edge - shift; } }
+            foreach (var o in Edges(others, canvas))
+            {
+                X(o.xMin, wanted.x, 0f); X(o.xMax, wanted.x, 0f); X(o.xMin, wanted.x + w, w); X(o.xMax, wanted.x + w, w);
+                Y(o.yMin, wanted.y, 0f); Y(o.yMax, wanted.y, 0f); Y(o.yMin, wanted.y + h, h); Y(o.yMax, wanted.y + h, h);
+            }
+            X(canvas.x / 2f, wanted.x + w / 2f, w / 2f); Y(canvas.y / 2f, wanted.y + h / 2f, h / 2f);
+            return new Vector2(sx, sy);
+        }
+
+        private static IEnumerable<Rect> Edges(IEnumerable<Rect> others, Vector2 canvas)
+        {
+            foreach (var o in others) yield return o;
+            yield return new Rect(0f, 0f, canvas.x, canvas.y);
+        }
+    }
+
+    // Layout mode: a mover over every piece; drag to move (snapping), click to pick one (its card). Game input is held while
+    // it is on (Typing); Esc leaves it. Nothing of this exists or runs while it is off.
+    internal static class LayoutMode
+    {
+        internal static bool On;
+        internal static string Selected;
+        internal static int ExitFrame = -1;   // the Esc that closed Layout mode doesn't also reach Valheim that frame
+        private static RectTransform _overlay;
+        private static readonly Dictionary<string, (Image line, TextMeshProUGUI label)> _movers = new Dictionary<string, (Image, TextMeshProUGUI)>();
+        private static Vector2 _grab; private static bool _moved;
+
+        internal static void Enter()
+        {
+            if (On || !Cfg.Minimal || Root.Canvas == null) return;
+            ConfigPage.Open?.Close();
+            On = true; Selected = null;   // undo steps come from what is done in it (drags, the card, resets), not from opening it
+            _overlay = Kit.Node(Root.Canvas.transform, "jatify-layout"); _overlay.Fill();
+            var cv = _overlay.gameObject.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = 30600;   // over the banners and the build menu (30500)
+            _overlay.gameObject.AddComponent<GraphicRaycaster>();
+            Layout.Samples(true);
+            Layout.ReapplyAll();   // hidden and faint pieces show as ghosts
+            new LayoutPanel(_overlay, Plugin.Instance.ThemeData);
+            Log.Info("layout mode: on");
+        }
+
+        internal static void Exit()
+        {
+            if (!On) return;
+            On = false; Selected = null; ExitFrame = Time.frameCount; PieceCard.Current?.Close(); LayoutPanel.Current?.Close();
+            Layout.Samples(false);
+            LayoutStore.Save(); Layout.ReapplyAll();   // ghosts back to their real opacity
+            if (_overlay != null) Object.Destroy(_overlay.gameObject);
+            _overlay = null; _movers.Clear();
+            Log.Info("layout mode: off");
+        }
+
+        internal static void Esc() => Exit();
+        internal static string Debug() => $"on {On}, pieces {Layout.Pieces.Count}, movers {_movers.Count} ({System.Linq.Enumerable.Count(_movers.Values, m => m.line != null && m.line.gameObject.activeInHierarchy)} shown), rows {LayoutPanel.Current?.Labels.Count}";
+        internal static bool HasMover(string id) => _movers.TryGetValue(id, out var m) && m.line != null && m.line.gameObject.activeSelf;
+
+        // pick a piece (its card opens next frame, or now)
+        internal static void Select(string id)
+        {
+            Selected = id; PieceCard.Current?.Close();
+            var p = Find(id); if (On && p != null && _overlay != null) new PieceCard(_overlay, p, Plugin.Instance.ThemeData);
+        }
+
+        private static float _lastStep = -10f;
+        // one undo step per burst of changes (slider drags, nudges): a new step after half a second of quiet
+        internal static void Step() { if (Time.unscaledTime - _lastStep > 0.5f) LayoutStore.Push(); _lastStep = Time.unscaledTime; }
+
+        internal static void Nudge(Vector2 by)
+        {
+            var p = Find(Selected); if (p == null) return;
+            Step();
+            var r = Layout.Design(p.Rt); var old = LayoutStore.Get(p.Id);
+            var s = Anchors.From(p.Id, new Rect(r.position + by, r.size), Layout.Canvas);
+            if (old != null) { s.scale = old.scale; s.alpha = old.alpha; s.order = old.order; s.off = old.off; }
+            LayoutStore.Set(s); Layout.Reapply(p.Id);
+        }
+
+        internal static void Tick()
+        {
+            if (!On) return;
+            if (Input.GetKeyDown(KeyCode.Escape)) { Esc(); return; }
+            var card = PieceCard.Current;
+            if (Selected != null && (card == null || !card.IsFor(Selected))) { card?.Close(); var sp = Find(Selected); if (sp != null) new PieceCard(_overlay, sp, Plugin.Instance.ThemeData); }
+            card = PieceCard.Current; card?.Tick(); LayoutPanel.Current?.Tick();
+            if (Selected != null && !(card != null && card.Typing))
+            {   // arrow keys: 1 px, Shift 10 px, no snapping
+                float k = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? 10f : 1f;
+                if (Input.GetKeyDown(KeyCode.LeftArrow)) Nudge(new Vector2(-k, 0f)); if (Input.GetKeyDown(KeyCode.RightArrow)) Nudge(new Vector2(k, 0f));
+                if (Input.GetKeyDown(KeyCode.UpArrow)) Nudge(new Vector2(0f, -k)); if (Input.GetKeyDown(KeyCode.DownArrow)) Nudge(new Vector2(0f, k));
+            }
+            var t = Plugin.Instance.ThemeData;
+            foreach (var p in Layout.Pieces)
+            {
+                bool shown = p.Rt != null && p.Rt.gameObject.activeInHierarchy;
+                if (!_movers.TryGetValue(p.Id, out var mv))
+                {
+                    if (!shown) continue;
+                    mv = Mover(p, t); _movers[p.Id] = mv;
+                }
+                if (mv.line.gameObject.activeSelf != shown) mv.line.gameObject.SetActive(shown);
+                if (!shown) continue;
+                var r = Layout.Design(p.Rt);
+                mv.line.rectTransform.At(r.x, r.y, Mathf.Max(12f, r.width), Mathf.Max(12f, r.height));
+                var ac = Theme.C(t.accent); mv.line.color = p.Id == Selected ? ac : new Color(ac.r, ac.g, ac.b, 0.5f);   // readable on bright scenes too
+            }
+        }
+
+        private static (Image, TextMeshProUGUI) Mover(LayoutPiece p, ThemeData t)
+        {
+            var (line, fill) = Kit.Box(_overlay, "mover-" + p.Id, new Color(1f, 1f, 1f, 0.04f), Theme.C(t.glassLine), 4);
+            line.raycastTarget = true;
+            var label = Kit.Text(line.rectTransform, "Label", p.Label, Fonts.Mono, 10f, Theme.C(t.text)); label.rectTransform.At(4, 2, 300, 14);
+            label.gameObject.SetActive(false);
+            var d = line.gameObject.AddComponent<MoverDrag>(); d.Id = p.Id; d.Label = label;
+            return (line, label);
+        }
+
+        // design pixels under a screen point
+        internal static Vector2 ToDesign(Vector2 screen)
+        {
+            var cv = (RectTransform)Root.Canvas.transform; var size = Layout.Canvas;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(cv, screen, null, out var local);
+            return new Vector2(local.x + size.x / 2f, size.y / 2f - local.y);
+        }
+
+        // a drag, in design pixels: where it was grabbed, where the pointer is
+        internal static void Begin(string id, Vector2 pointer) { LayoutStore.Push(); _moved = false; var p = Find(id); if (p != null) _grab = pointer - Layout.Design(p.Rt).position; }
+
+        internal static void DragTo(string id, Vector2 pointer)
+        {
+            var p = Find(id); if (p == null) return;
+            var r = Layout.Design(p.Rt); var d = LayoutStore.Data;
+            var others = new List<Rect>(); foreach (var o in Layout.Pieces) if (o != p && o.Rt != null && o.Rt.gameObject.activeInHierarchy) others.Add(Layout.Design(o.Rt));
+            var tl = Snap.Move(r, pointer - _grab, others, d.grid, d.gridSize, d.snapPieces, Layout.Canvas);
+            var old = LayoutStore.Get(id); var s = Anchors.From(id, new Rect(tl, r.size), Layout.Canvas);
+            if (old != null) { s.scale = old.scale; s.alpha = old.alpha; s.order = old.order; s.off = old.off; }
+            LayoutStore.Set(s); Layout.Reapply(id); _moved = true;
+        }
+
+        internal static void End(string id) { if (!_moved) LayoutStore.Undo(); }   // a click, not a drag: no undo step for it
+
+        private static LayoutPiece Find(string id) { foreach (var p in Layout.Pieces) if (p.Id == id) return p; return null; }
+
+        internal sealed class MoverDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
+        {
+            internal string Id; internal TextMeshProUGUI Label;
+            public void OnBeginDrag(PointerEventData e) => Begin(Id, ToDesign(e.position));
+            public void OnDrag(PointerEventData e) => DragTo(Id, ToDesign(e.position));
+            public void OnEndDrag(PointerEventData e) => End(Id);
+            public void OnPointerClick(PointerEventData e) { if (!e.dragging) Select(Id); }
+            public void OnPointerEnter(PointerEventData e) { if (Label != null) Label.gameObject.SetActive(true); }
+            public void OnPointerExit(PointerEventData e) { if (Label != null) Label.gameObject.SetActive(false); }
+        }
+
+        internal static void Unload() { if (On) Exit(); }
+    }
+}

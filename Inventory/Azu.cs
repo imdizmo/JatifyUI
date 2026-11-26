@@ -207,9 +207,9 @@ namespace Jatify.UI
             return cell;
         }
 
-        private static bool Hold(Player p, ItemDrop.ItemData it) { var h = For(p); if (h == null) return false; it.m_equipped = false; return h.AddItem(it); }
+        internal static bool Hold(Player p, ItemDrop.ItemData it) { var h = For(p); if (h == null) return false; it.m_equipped = false; return h.AddItem(it); }
 
-        private static Vector2i Free(Inventory inv, int rows)
+        internal static Vector2i Free(Inventory inv, int rows)
         {
             for (int y = 1; y <= rows; y++) { int r = y % rows; for (int x = 0; x < inv.GetWidth(); x++) if (inv.GetItemAt(x, r) == null && !InvActions.Locked(x, r)) return new Vector2i(x, r); }   // bag rows, the action bar last
             return new Vector2i(-1, -1);

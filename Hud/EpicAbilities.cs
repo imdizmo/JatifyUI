@@ -15,19 +15,21 @@ namespace Jatify.UI
         private static bool _barLooked;
         private static System.Type _barType; private static System.Reflection.FieldInfo _fIcon, _fCd, _fKey, _fSecs;
 
-        internal EpicAbilities(RectTransform dock, ThemeData t)
+        // Classic: in the dock right of the power; Minimal (`minimal`): 34 px circles in MinimalDock's Abilities node
+        internal EpicAbilities(RectTransform dock, ThemeData t, bool minimal = false)
         {
+            float s = minimal ? 34f : 44f;
             for (int i = 0; i < 3; i++)
             {   // 44 px circles, 12 px apart, right of the 52 px guardian power, bottoms aligned with it
                 var c = _c[i] = new Circle();
-                c.Root = Kit.Node(dock, "Ability" + i).At(487 + 12 + 64 + 12 + i * 56, 34, 44, 44);
+                c.Root = minimal ? Kit.Node(dock, "Ability" + i).At(i * (s + 12f), 0f, s, s) : Kit.Node(dock, "Ability" + i).At(487 + 12 + 64 + 12 + i * 56, 34, 44, 44);
                 Kit.Img(c.Root, "Line", Kit.Circle(), Theme.C(t.glassLine), false).rectTransform.Fill();
                 Kit.Img(c.Root, "Fill", Kit.Circle(), Theme.C(t.glass), false).rectTransform.Fill(1f);
                 c.Icon = Kit.Img(c.Root, "Icon", null, Color.white, false); c.Icon.rectTransform.Fill(9f); c.Icon.preserveAspect = true;
                 c.Cd = Kit.Img(c.Root, "Cooldown", Kit.Circle(), new Color(0f, 0f, 0f, 0.65f), false); c.Cd.rectTransform.Fill(1f);
                 c.Cd.type = Image.Type.Filled; c.Cd.fillMethod = Image.FillMethod.Radial360; c.Cd.fillOrigin = (int)Image.Origin360.Top; c.Cd.fillClockwise = false;
                 c.Secs = Kit.Text(c.Root, "Secs", "", Fonts.Mono, 10.5f, Theme.C(t.text)); c.Secs.alignment = TextAlignmentOptions.Center; c.Secs.rectTransform.Fill();
-                var (cap, _) = Kit.Box(c.Root, "Key", Theme.C(t.raised), Theme.C(t.line2), 5); cap.rectTransform.At(12, 35, 20, 18);
+                var (cap, _) = Kit.Box(c.Root, "Key", Theme.C(t.raised), Theme.C(t.line2), 5); cap.rectTransform.At((s - 20f) / 2f, s - 9f, 20, 18);
                 c.Key = Kit.Text(cap.rectTransform, "K", "", Fonts.Mono, 10.5f, Theme.C(t.text)); c.Key.alignment = TextAlignmentOptions.Center; c.Key.rectTransform.Fill();
                 c.Root.gameObject.SetActive(false);
             }

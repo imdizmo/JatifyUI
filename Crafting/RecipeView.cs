@@ -49,10 +49,11 @@ namespace Jatify.UI
             }
             // design: list column 210 wide + 18/10 padding, a line on its right; here 236 wide from x 4, y 178
             _root = Kit.Node(crafting, "jatify-recipes"); l.Own(_root);
-            _root.At(4, 196, 236, 590);
+            if (Cfg.Minimal) _root.At(0, 76, 196, 416); else _root.At(4, 196, 236, 590);   // Minimal: the left column under the search, 196 wide
             var hit = _root.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0);
             _root.gameObject.AddComponent<RectMask2D>();
-            var sep = Kit.Img(crafting, "jatify-listline", null, Theme.C(t.glassLine)); l.Own(sep); sep.rectTransform.At(244, 191, 1, 599); _sep = sep.rectTransform;
+            var sep = Kit.Img(crafting, "jatify-listline", null, Theme.C(t.glassLine)); l.Own(sep); if (Cfg.Minimal) sep.rectTransform.At(204, 44, 1, 448); else sep.rectTransform.At(244, 191, 1, 599);
+            _sep = sep.rectTransform;
             _ctop = crafting.Find("jatify-ctopline") as RectTransform; _desc = crafting.Find("Decription") as RectTransform;
             _content = Kit.Node(_root, "Content");
             _content.anchorMin = new Vector2(0f, 1f); _content.anchorMax = new Vector2(1f, 1f); _content.pivot = new Vector2(0.5f, 1f); _content.anchoredPosition = Vector2.zero;
@@ -65,34 +66,52 @@ namespace Jatify.UI
             sr.verticalScrollbar = sb; sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
         }
 
-        private static List<Entry> Read(InventoryGui g)
+        // RecipeDataPair's getters, looked up once (Traverse per recipe per frame cost ~2 ms with 177 recipes)
+        private static readonly System.Type Pair = Avail.FieldType.GetGenericArguments()[0];
+        private static readonly PropertyInfo PRecipe = AccessTools.Property(Pair, "Recipe"), PItem = AccessTools.Property(Pair, "ItemData"), PCan = AccessTools.Property(Pair, "CanCraft");
+        private readonly List<Entry> _entries = new List<Entry>();
+        private List<Entry> Read(InventoryGui g)
         {
-            var list = new List<Entry>();
-            if (!(Avail.GetValue(g) is IList raw)) return list;
+            _entries.Clear();
+            if (!(Avail.GetValue(g) is IList raw)) return _entries;
             for (int i = 0; i < raw.Count; i++)
             {
-                var tr = Traverse.Create(raw[i]);
-                list.Add(new Entry { Recipe = tr.Property<Recipe>("Recipe").Value, Item = tr.Property<ItemDrop.ItemData>("ItemData").Value, Can = tr.Property<bool>("CanCraft").Value, Index = i });
+                var o = raw[i];
+                _entries.Add(new Entry { Recipe = (Recipe)PRecipe.GetValue(o), Item = (ItemDrop.ItemData)PItem.GetValue(o), Can = (bool)PCan.GetValue(o), Index = i });
             }
-            return list;
+            return _entries;
         }
+        private readonly System.Text.StringBuilder _sb = new System.Text.StringBuilder();
+        private int _selShown = -2; private float _next;
 
         internal void Tick(InventoryGui g)
         {
             if (g == null || !InventoryGui.IsVisible()) return;
-            float top = CraftFilter.SubRow ? 32f : 0f;   // under Weapons / Armour the kinds' row takes the list's top
+            float top = !Cfg.Minimal && CraftFilter.SubRow ? 32f : 0f;   // under Weapons / Armour the kinds' row takes the list's top (Minimal has no kinds row)
             if (top != _top)
             {
                 _top = top; _root.At(4, 196 + top, 236, 590 - top); _sep.At(244, 191 + top, 1, 599 - top); _bar.At(231, 2, 4, 586 - top);
                 if (_ctop != null) _ctop.At(-14, 191 + top, 670, 1);
                 if (_desc != null) { _desc.anchoredPosition = new Vector2(-4f, -196f - top); _desc.sizeDelta = new Vector2(386f, 590f - top); }   // as CraftingStyle sets it; its undo puts vanilla's back
             }
-            var entries = Read(g);
             int sel = (int)Selected.Invoke(g, new object[] { false });
-            var key = CraftFilter.Grid + "|" + CraftFilter.ByAvail + "|" + Favs + "|" + sel + "|" + string.Join(",", entries.Select(e => e.Recipe.name + (e.Can ? "1" : "0") + (e.Item?.m_quality ?? 0)));
+            if (sel == _selShown && Time.unscaledTime < _next && !_force) return;
+            _force = false;   // a pick shows at once; the rest is checked 4 times a second
+            _selShown = sel; _next = Time.unscaledTime + 0.25f;
+            var entries = Read(g);
+            _sb.Clear().Append(CraftFilter.Grid).Append('|').Append(CraftFilter.ByAvail).Append('|').Append(Favs).Append('|').Append(sel).Append('|');
+            foreach (var c in _shut) _sb.Append(c).Append(',');
+            foreach (var e in entries) _sb.Append('|').Append(e.Recipe.name).Append(e.Can ? '1' : '0').Append(e.Item?.m_quality ?? 0);
+            var key = _sb.ToString();
             if (key == _key) return;                       // rebuilt only when the list or selection changes
             _key = key;
             foreach (Transform c in _content) Object.Destroy(c.gameObject);
+            if (Cfg.Minimal)
+            {
+                float h = Grouped(entries, sel, g);
+                if (entries.Count == 0) { var none = Kit.Text(_content, "None", CraftFilter.Query.Length > 0 ? "No recipes match." : CraftFilter.ReadyOnly ? "Nothing you can make here yet." : "No recipes here.", Fonts.Medium, 12f, Theme.C(_t.mute)); none.rectTransform.At(8, 8, 180, 40); none.textWrappingMode = TextWrappingModes.Normal; h = 48f; }
+                _content.sizeDelta = new Vector2(0f, h + 6f); return;
+            }
             var ready = entries.Where(e => e.Can).ToList(); var missing = entries.Where(e => !e.Can).ToList();
             float y = 6f;
             if (CraftFilter.ByAvail)
@@ -102,6 +121,58 @@ namespace Jatify.UI
             }
             else y = Section($"ALL RECIPES · {entries.Count}", Theme.C(_t.mute), entries, sel, g, y);
             _content.sizeDelta = new Vector2(0f, y + 10f);
+        }
+
+        // Minimal (WoW professions style): the recipes under their category (Weapons, Armour, ...), each heading folds; a row is
+        // the icon, the name and how many you can make now
+        private static readonly HashSet<string> _shut = new HashSet<string>();
+        internal static void Fold(string cat) { if (!_shut.Remove(cat)) _shut.Add(cat); Refresh(); }
+        private static bool _force;
+        internal static void Refresh() => _force = true;   // a fold, search or filter change: checked on the next frame   // dev: as a click on the heading
+        private float Grouped(List<Entry> entries, int sel, InventoryGui g)
+        {
+            float y = 2f;
+            foreach (var cat in CraftFilter.Cats.Skip(1))
+            {
+                var list = entries.Where(e => CraftFilter.CatOf(e.Recipe.m_item.m_itemData) == cat).ToList(); if (list.Count == 0) continue;
+                bool shut = _shut.Contains(cat);
+                var head = Kit.Img(_content, "Cat", null, new Color(0, 0, 0, 0)); head.rectTransform.At(2, y, 190, 22); head.raycastTarget = true;
+                var chev = Kit.Img(head.rectTransform, "Caret", Kit.Caret(), Theme.C(_t.dim), false); chev.rectTransform.At(4, 6.5f, 9, 9); chev.rectTransform.pivot = new Vector2(0.5f, 0.5f); chev.rectTransform.anchoredPosition += new Vector2(4.5f, -4.5f); chev.rectTransform.localEulerAngles = new Vector3(0f, 0f, shut ? 90f : 0f);   // ▾ open, ▸ folded
+                var ht = Kit.Text(head.rectTransform, "T", cat.ToUpperInvariant(), Fonts.Mono, 10f, Theme.C(_t.dim)); ht.characterSpacing = 8f; ht.rectTransform.At(16, 2, 140, 20); ht.alignment = TextAlignmentOptions.MidlineLeft;
+                var hn = Kit.Text(head.rectTransform, "N", list.Count.ToString(), Fonts.Mono, 10f, Theme.C(_t.mute)); hn.alignment = TextAlignmentOptions.MidlineRight; hn.rectTransform.At(150, 2, 36, 20);
+                var c0 = cat; head.gameObject.AddComponent<Button>().onClick.AddListener(() => Fold(c0));
+                y += 24f;
+                if (shut) continue;
+                foreach (var e in list) y = MiniRow(e, y, e.Index == sel, g);
+            }
+            return y;
+        }
+
+        private float MiniRow(Entry e, float y, bool on, InventoryGui g)
+        {
+            var (bg, fill) = Kit.Box(_content, "Row", on ? Theme.C(_t.accentSoft) : new Color(0, 0, 0, 0), new Color(0, 0, 0, 0), 5);
+            bg.rectTransform.At(2, y, 190, 26);
+            if (on) { var edge = Kit.Img(bg.rectTransform, "Edge", null, Theme.C(_t.accent)); edge.rectTransform.At(0, 3, 2, 20); }
+            var icon = Kit.Img(bg.rectTransform, "Icon", e.Recipe.m_item.m_itemData.GetIcon(), e.Can ? Color.white : new Color(1f, 1f, 1f, 0.5f), false);
+            icon.rectTransform.At(7, 4, 18, 18); icon.preserveAspect = true;
+            var name = Kit.Text(bg.rectTransform, "Name", Name(e), Fonts.Medium, 12.5f, e.Can ? Theme.C(_t.text) : Theme.C(_t.mute));
+            name.rectTransform.At(31, 0, 128, 26); name.alignment = TextAlignmentOptions.MidlineLeft; name.overflowMode = TextOverflowModes.Ellipsis;
+            int n = e.Item == null ? CanMake(e.Recipe) : 0;   // upgrades: one at a time, no count
+            if (n > 0) { var ct = Kit.Text(bg.rectTransform, "N", n > 99 ? "99+" : n.ToString(), Fonts.Mono, 10.5f, Theme.C(_t.accent)); ct.alignment = TextAlignmentOptions.MidlineRight; ct.rectTransform.At(150, 0, 34, 26); }
+            Click(bg, fill, e, g, on);
+            return y + 26f;
+        }
+
+        // how many you can make now, from the bag and (when on) nearby chests
+        private static int CanMake(Recipe r)
+        {
+            var p = Player.m_localPlayer; if (p == null) return 0; int max = int.MaxValue;
+            foreach (var res in r.m_resources)
+            {
+                if (!Stock.Applies(p, res)) continue; int need = res.GetAmount(1); if (need <= 0) continue;
+                max = Mathf.Min(max, Stock.Count(p, res.m_resItem.m_itemData.m_shared.m_name) / need);
+            }
+            return max == int.MaxValue ? 0 : max;
         }
 
         private float Section(string title, Color c, List<Entry> list, int sel, InventoryGui g, float y)

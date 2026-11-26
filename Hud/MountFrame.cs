@@ -10,7 +10,7 @@ namespace Jatify.UI
     // Slides in on mounting, out on dismounting. Texts are rewritten only when what they show changes.
     internal sealed class MountFrame
     {
-        private const float W = 270f, H = 80f, X = 47f - 12f - W, Top = 66f - H;   // in the dock: 12 px left of the HP bar (47 in), its foot level with the ST bar's (66 down), above the tools bar (110 down)
+        internal const float W = 270f, H = 80f; private readonly float X = 47f - 12f - W, Top = 66f - H;   // in the dock: 12 px left of the HP bar (47 in), its foot level with the ST bar's (66 down), above the tools bar (110 down)
         private readonly RectTransform _root, _badge, _hpFill, _stFill;
         private readonly CanvasGroup _group;
         private readonly Image _pic; private readonly Image[] _stars = new Image[2];
@@ -18,11 +18,14 @@ namespace Jatify.UI
         private readonly ThemeData _t;
         private Character _for; private int _hpC = -1, _hpM = -1, _stC = -1, _stM = -1, _hungry = -1; private float _a;
 
-        internal MountFrame(Transform parent, ThemeData t)
+        // at: its top-left in the parent (Minimal: left of the health bars, MinimalDock.MountAt); default: in the Classic dock
+        internal MountFrame(Transform parent, ThemeData t, Vector2? at = null)
         {
-            _t = t;
+            _t = t; if (at.HasValue) { X = at.Value.x; Top = at.Value.y; }
             _root = Kit.Node(parent, "MountFrame").At(X, Top, W, H);
             _group = _root.gameObject.AddComponent<CanvasGroup>(); _group.blocksRaycasts = false; _group.alpha = 0f;
+            Layout.Apply("mount", _root);   // its slide-in stays inside Layout's holder
+            Layout.SampleFor("mount", on => { _sample = on; _sampleShown = false; });
             var (box, _) = Kit.Box(_root, "Frame", new Color(0.078f, 0.078f, 0.086f, 0.82f), new Color(1f, 1f, 1f, 0.16f), 12); box.rectTransform.Fill();
             // portrait: 56 px, a 2 px green ring
             var po = Kit.Node(_root, "Portrait").At(12f, 12f, 56f, 56f);
@@ -61,7 +64,9 @@ namespace Jatify.UI
             var sadle = p != null ? p.GetDoodadController() as Sadle : null;
             var c = sadle != null ? sadle.GetCharacter() : null;
             if (c != null && c != _for) Show(c);
-            float target = c != null ? 1f : 0f;
+            bool sample = _sample && c == null;   // Layout mode, not riding: a stand-in (a Lox, full health and stamina)
+            if (sample && !_sampleShown) SampleShow();
+            float target = c != null || sample ? 1f : 0f;
             if (_a != target)
             {
                 _a = Mathf.MoveTowards(_a, target, Time.unscaledDeltaTime * 4f);
@@ -88,6 +93,16 @@ namespace Jatify.UI
         }
 
         // a new mount: its portrait, name and stars
+        private bool _sample, _sampleShown;
+        private void SampleShow()
+        {
+            _sampleShown = true; _for = null; _hpC = _hpM = _stC = _stM = _hungry = -1;
+            _name.font = _letter.font = Fonts.Norse; _name.text = "Lox"; _pic.enabled = false; _letter.text = "L";
+            _badge.gameObject.SetActive(false); foreach (var st in _stars) st.gameObject.SetActive(false);
+            _state.text = "Fed"; _state.color = Theme.C(_t.accent);
+            Num(_hp, 1600f, 1600f, ref _hpC, ref _hpM, _hpFill); Num(_st, 240f, 240f, ref _stC, ref _stM, _stFill);
+        }
+
         private void Show(Character c)
         {
             _for = c; _hpC = _hpM = _stC = _stM = _hungry = -1;

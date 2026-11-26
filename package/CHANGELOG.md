@@ -1,6 +1,30 @@
 ## Unreleased
 
+### Fixes
+
 - Settings: changing a key works again. The "press a key" window closed without taking a key and left Settings locked, so the game had to be closed from outside (#43).
+
+### A new look: Minimal
+
+Jatify UI now has two looks, and each character keeps its own. **Minimal** is the new default: less on screen, closer to
+Valheim (the most common comment on the launch post). **Classic** is the look up to 0.2.0.
+
+- **Choosing:** the first time each character loads after updating, a short window asks: keep your UI (Classic), switch
+  to Minimal, or set up your own (that path starts on Minimal; Layout mode, to arrange everything yourself, comes in a
+  later update). Change it any time on the Jatify UI settings page (General → Look).
+- **The bottom of the screen:** slim health, stamina and eitr bars with the foods you've eaten above them; one hotbar
+  that hides its empty slots; your food (Shift + Z / X / C) left of it and your meads (Z / X / C) and the Forsaken power
+  right of it, as plain icons with their keys.
+- **Tools on Alt:** hold Alt and your four tool slots (Alt + Z / X / C / V) appear above the hotbar.
+- **The top:** a thin compass line, the achievement tracker folded into a small "Goals" pill, buffs as plain icons, and a
+  frameless minimap with the biome and day.
+- **Bosses and creatures:** a plain boss bar with the name above it, and enemy names over a thin health line.
+- **Inventory:** two windows, the inventory and crafting, with the seven big page tiles turned into one row of tabs.
+- **Fewer reserved slots:** Minimal shows 3 food, 4 tool and 3 mead slots. Anything in a slot it hides moves to your bag,
+  or, if the bag is full, to the hold (it comes back as room appears); only with no room anywhere does it drop at your
+  feet. Nothing is ever deleted.
+- **Keys:** each look has its own slot keys (Minimal's are under "Keys (Minimal)" in the config), so switching characters
+  or looks never changes a key you set.
 
 ## 0.4.0
 

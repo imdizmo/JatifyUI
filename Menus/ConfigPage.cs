@@ -16,7 +16,7 @@ namespace Jatify.UI
     // option buttons, slider, key capture, text. A change is written to the entry and BepInEx saves it.
     internal static class ConfigFileExt
     {
-        internal static IEnumerable<ConfigEntryBase> Entries(this ConfigFile c) => c.Select(kv => kv.Value);
+        internal static IEnumerable<ConfigEntryBase> Entries(this ConfigFile c) => c.Select(kv => kv.Value).Where(e => !(e.Description?.Tags?.Contains(Cfg.Hidden) ?? false));   // bookkeeping entries (tagged Hidden) stay off the page
     }
 
     internal sealed class ConfigPage
@@ -124,6 +124,13 @@ namespace Jatify.UI
                 Lift(tx);
                 if (on) { var dia = Kit.Img(_nav, "Mark", null, Theme.C(_t.accent)); dia.rectTransform.At(-16, y + step / 2f - 3f, 7, 7); dia.rectTransform.localEulerAngles = new Vector3(0, 0, 45); }
                 y += step;
+            }
+            if (!_modsMode)
+            {   // Layout mode (arranges the Minimal look): closes this page and puts movers on every piece
+                var lm = Kit.Text(_nav, "LayoutMode", Cfg.Minimal ? "Layout mode" : "Layout mode needs the Minimal look", Fonts.Bold, Cfg.Minimal ? 20f : 13f, Cfg.Minimal ? Theme.C(_t.accent) : Theme.C(_t.mute));
+                lm.rectTransform.At(0, y + 18, 260, 30); lm.alignment = TextAlignmentOptions.MidlineLeft; lm.textWrappingMode = TextWrappingModes.Normal;
+                if (Cfg.Minimal) { lm.raycastTarget = true; lm.gameObject.AddComponent<Button>().onClick.AddListener(LayoutMode.Enter); }
+                y += 44f;
             }
             var back = Kit.Text(_nav, "Back", "Back", Fonts.Bold, 20f, Theme.C(_t.dim)); back.rectTransform.At(0, y + 18, 80, 30); back.alignment = TextAlignmentOptions.MidlineLeft;
             back.raycastTarget = true; back.gameObject.AddComponent<Button>().onClick.AddListener(Close); Lift(back);

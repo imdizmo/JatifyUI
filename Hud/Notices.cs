@@ -142,6 +142,7 @@ namespace Jatify.UI
             var t = Plugin.Instance.ThemeData;
             _root = Kit.Node(Root.Canvas.transform, "jatify-skillbanner"); Notices.OnTop(_root);
             _root.anchorMin = _root.anchorMax = _root.pivot = new Vector2(0.5f, 1f); _root.anchoredPosition = new Vector2(0f, -140f); _root.sizeDelta = new Vector2(760f, 174f);
+            Layout.Apply("notices", _root);   // the top-centre messages (skill, biome, toasts) move as one piece
             _cg = _root.gameObject.AddComponent<CanvasGroup>(); _cg.blocksRaycasts = false; _cg.alpha = 0f;
             var band = Kit.Img(_root, "Band", Fade(), new Color(0.06f, 0.065f, 0.07f, 0.92f), false); band.rectTransform.At(0, 90, 760, 84);   // under the ring, not behind it
             var top = Kit.Img(_root, "Top", Fade(), new Color(0.13f, 0.84f, 0.49f, 0.7f), false); top.rectTransform.At(0, 90, 760, 1);
@@ -384,6 +385,7 @@ namespace Jatify.UI
             var t = Plugin.Instance.ThemeData;
             _root = Kit.Node(Root.Canvas.transform, "jatify-biome"); Notices.OnTop(_root);
             _root.anchorMin = _root.anchorMax = _root.pivot = new Vector2(0.5f, 1f); _root.anchoredPosition = new Vector2(0f, -210f); _root.sizeDelta = new Vector2(900f, 130f);
+            Layout.Apply("notices", _root);
             _cg = _root.gameObject.AddComponent<CanvasGroup>(); _cg.blocksRaycasts = false; _cg.alpha = 0f;
             var glow = Kit.Img(_root, "Glow", SkillBanner.Fade(), new Color(0.03f, 0.035f, 0.04f, 0.55f), false); glow.rectTransform.At(0, 10, 900, 110);   // a soft dark band behind for contrast
             var label = Kit.Text(_root, "Label", "BIOME DISCOVERED", Fonts.Mono, 11f, Theme.C(t.accent)); label.characterSpacing = 16f; label.alignment = TextAlignmentOptions.Center; label.rectTransform.At(0, 18, 900, 16);
