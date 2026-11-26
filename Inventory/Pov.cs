@@ -75,7 +75,7 @@ namespace Jatify.UI
             var f = e.ConfigFile; bool save = f.SaveOnConfigSet;
             f.SaveOnConfigSet = false; e.Value = value; f.SaveOnConfigSet = save;
         }
-        internal static void Restore() { foreach (var e in _wasOn) Quiet(e, true); _wasOn.Clear(); }
+        internal static void Restore() { foreach (var e in _wasOn) Quiet(e, true); _wasOn.Clear(); if (_hudOwn != null) { _hudOwn.alpha = 1f; _hudOwn.blocksRaycasts = true; } }
         internal static void Hook(Harmony h)
         {
             if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(Guid, out var info) || info.Instance == null) return;
@@ -133,6 +133,49 @@ namespace Jatify.UI
             string head = string.IsNullOrEmpty(name) ? "" : $"<color=#{UnityEngine.ColorUtility.ToHtmlStringRGB(tint.a > 0f ? tint : UnityEngine.Color.white)}>{name}</color>";
             string line = empty ? (head.Length > 0 ? head : "Empty socket") : head.Length > 0 && !string.IsNullOrEmpty(effect) ? head + ": " + effect : head + effect;
             if (line.Length > 0) into.Add(line);
+        }
+
+        // PoV's quick cells for our HUD bars (its public Equipment API): kind "Food" / "Potion" / "Tool" / "Arrow", the cell's
+        // place in its kind, what is in it, its key as PoV writes it, and whether the cell is unlocked
+        internal struct HudCell { internal string Kind; internal int Index; internal ItemDrop.ItemData Item; internal string Key; internal bool Open; }
+        private static MethodInfo _itemIn, _isOpen, _keyLabel; private static PropertyInfo _cellKind, _cellIndex; private static bool _hudBound;
+        private static readonly System.Collections.Generic.List<HudCell> _hud = new System.Collections.Generic.List<HudCell>();
+        internal static System.Collections.Generic.List<HudCell> HudCells(Player p)
+        {
+            _hud.Clear(); if (p == null || !Drives || _cells == null) return _hud;
+            try
+            {
+                if (!_hudBound)
+                {
+                    _hudBound = true; var eq = _on.DeclaringType;
+                    _itemIn = AccessTools.Method(eq, "ItemIn"); _isOpen = AccessTools.Method(eq, "IsOpen"); _keyLabel = AccessTools.Method(eq, "KeyLabel");
+                }
+                foreach (var c in (IEnumerable)_cells.GetValue(null))
+                {
+                    if (_cellId == null) _cellId = AccessTools.Property(c.GetType(), "Id");
+                    if (_cellKind == null) { _cellKind = AccessTools.Property(c.GetType(), "Kind"); _cellIndex = AccessTools.Property(c.GetType(), "Index"); }
+                    string kind = _cellKind.GetValue(c).ToString(); if (kind != "Food" && kind != "Potion" && kind != "Tool" && kind != "Arrow") continue;
+                    string id = (string)_cellId.GetValue(c);
+                    _hud.Add(new HudCell
+                    {
+                        Kind = kind, Index = (int)_cellIndex.GetValue(c), Item = _itemIn?.Invoke(null, new object[] { p, id }) as ItemDrop.ItemData,
+                        Key = (_keyLabel?.Invoke(null, new object[] { id }) as string ?? "").Replace("L-", "").Replace(" + ", " "), Open = _isOpen == null || (bool)_isOpen.Invoke(null, new object[] { p, id }),
+                    });
+                }
+            }
+            catch (Exception e) { Log.Warn("PoV HUD cells: " + (e.InnerException ?? e).Message); _hud.Clear(); }
+            return _hud;
+        }
+        // PoV's own floating food / potion / arrow cells on the HUD: unseen while ours show them
+        private static UnityEngine.CanvasGroup _hudOwn;
+        internal static void HideOwnHud()
+        {
+            if (_hudOwn == null)
+            {
+                var t = Hud.instance != null && Hud.instance.m_healthPanel != null ? Hud.instance.m_healthPanel.parent.Find("Valheiman food and arrows") : null; if (t == null) return;
+                _hudOwn = t.GetComponent<UnityEngine.CanvasGroup>() ?? t.gameObject.AddComponent<UnityEngine.CanvasGroup>();
+            }
+            if (_hudOwn.alpha != 0f) { _hudOwn.alpha = 0f; _hudOwn.blocksRaycasts = false; }
         }
 
         // where our doll cells are (null while the doll is not showing)

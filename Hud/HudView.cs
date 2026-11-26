@@ -183,9 +183,9 @@ namespace Jatify.UI
             foreach (var r in new[] { _buffs, _compass.Root, _flags.Box }) if (r.gameObject.activeSelf == screen) r.gameObject.SetActive(!screen); // the inventory screen has no dock
             var bottom = _min != null ? _min.Root : _dock; bool bottomOn = _min != null ? !StoreGui.IsVisible() : !screen;   // Minimal: the bars stay up with the inventory open (drop items onto them)
             if (bottom.gameObject.activeSelf != bottomOn) bottom.gameObject.SetActive(bottomOn);
-            bool side = _min == null && !screen && (SpecialRows.On || Es.Drives); if (_side.gameObject.activeSelf != side) _side.gameObject.SetActive(side);   // Minimal: none
+            bool side = _min == null && !screen && (SpecialRows.On || Es.Drives || Pov.Drives); if (_side.gameObject.activeSelf != side) _side.gameObject.SetActive(side);   // Minimal: none
             if (Time.unscaledTime >= _hintsAt) { _hintsAt = Time.unscaledTime + 2f; ClearHints(_hintsR); ClearHints(_hintsPlace); }   // every 2 s: a resolution change re-checks
-            bool ammo = !screen && Es.Drives && _ammoShown > 0; if (_ammoBar != null && _ammoBar.gameObject.activeSelf != ammo) _ammoBar.gameObject.SetActive(ammo);   // AzuEPI: no Food / Meads rows to show
+            bool ammo = !screen && (Es.Drives || Pov.Drives) && _ammoShown > 0; if (_ammoBar != null && _ammoBar.gameObject.activeSelf != ammo) _ammoBar.gameObject.SetActive(ammo);   // AzuEPI: no Food / Meads rows to show
             bool placing = !invOpen && p.InPlaceMode();   // hammer, hoe, cultivator: the corner shows placing keys instead of combat
             if (_hintsR.gameObject.activeSelf != (hints && !screen && !placing)) _hintsR.gameObject.SetActive(hints && !screen && !placing);
             SetHints(hints && !screen && !placing);
@@ -213,6 +213,7 @@ namespace Jatify.UI
 
             if (Azu.Drives) AzuQuick(p, inv);
             if (Es.Drives) EsBars(inv);
+            if (Pov.Drives) PovBars(p, inv);
 
             var held = p.GetCurrentWeapon();
             if (held != null && held.m_dropPrefab == null) held = null; // bare hands are a weapon too, without a prefab
@@ -466,6 +467,39 @@ namespace Jatify.UI
         // ExtraSlots: its quick slots on the tools bar, its food slots then our meads (ModSlots' mead row) then its ammo slots on the
         // right bar, with its own keys and ours for the meads; its three hotbars unseen (put back on unload)
         private readonly List<CanvasGroup> _esBars = new List<CanvasGroup>(); private float _esBarsAt; private int _ammoShown;
+        // Path of Valheiman: its food cells, then its potions, on the right bar; its eight tools on the left bar (as wide as it has
+        // open cells, user); its arrows on the ammo bar. Its keys on the caps. Shown only: PoV's own keys use them. Its floating HUD
+        // cells are unseen meanwhile.
+        private void PovBars(Player p, Inventory inv)
+        {
+            Pov.HideOwnHud();
+            for (int i = 0; i < _tools.Length; i++) _tools[i].Set(null);
+            for (int i = 0; i < _food.Length; i++) _food[i].Set(null);
+            for (int i = 0; i < _meads.Length; i++) _meads[i].Set(null);
+            for (int i = 0; i < _ammo.Length; i++) _ammo[i].Set(null);
+            int nq = 0, na = 0;
+            foreach (var c in Pov.HudCells(p))
+            {
+                if (!c.Open) continue;
+                Slot s = c.Kind == "Tool" && c.Index < _tools.Length ? _tools[c.Index] : c.Kind == "Food" && c.Index < _food.Length ? _food[c.Index]
+                    : c.Kind == "Potion" && c.Index < _meads.Length ? _meads[c.Index] : c.Kind == "Arrow" && c.Index < _ammo.Length ? _ammo[c.Index] : null;
+                if (s == null) continue;
+                if (c.Kind == "Tool") s.Set(c.Item, Ammo(inv, c.Item)); else s.Set(c.Item); s.Key(c.Key);
+                if (c.Kind == "Tool") nq = Mathf.Max(nq, c.Index + 1); else if (c.Kind == "Arrow") na = Mathf.Max(na, c.Index + 1);
+            }
+            if (na != _ammoShown)
+            {
+                _ammoShown = na; _ammoBar.sizeDelta = new Vector2(6 + Mathf.Max(1, na) * 52, 58);
+                for (int i = 0; i < _ammo.Length; i++) _ammo[i].Shown(i < na);
+            }
+            if (nq != _quickShown)
+            {
+                _quickShown = nq; float w = 6 + nq * 52;
+                _barPanels[1].line.rectTransform.At(-14 - w, 96 + 14, w, 58);
+                _barPanels[1].line.gameObject.SetActive(nq > 0);
+                for (int i = 0; i < _tools.Length; i++) _tools[i].Shown(i < nq);
+            }
+        }
         private void EsBars(Inventory inv)
         {
             if (Time.unscaledTime >= _esBarsAt && Hud.instance != null)
