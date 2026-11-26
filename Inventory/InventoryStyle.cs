@@ -373,7 +373,7 @@ namespace Jatify.UI
         internal static float BeltSlot => UnderBag ? UbSlot : Slot;   // not via BeltRows: that asks BeltH, which asks this
         private const float StripPitch = 64f, StripGap = 15f;
         private static float StripX(int band, int x) => (band == 1 ? 0f : band == 0 ? 6f * StripPitch + StripGap : 9f * StripPitch + 2f * StripGap) + x * StripPitch;
-        private static float CharBottom => 67f + 420f + 32f + Equipment.ExtraRowsBelow(_azuExtras.Count) + EsBelow;   // the Character page's end (the Stats tab's card fits above it)                              // screen y of the first belt row
+        private static float CharBottom => 67f + 420f + 32f + Equipment.ExtraRowsBelow(ExtraCount) + EsBelow;   // the Character page's end (the Stats tab's card fits above it)                              // screen y of the first belt row
         internal static bool BeltRows => BeltTop + BeltH - 7f <= 852f - 10f;         // short inventories: Tools, then Food and Meads
         private const float BeltLabel = 30f;                                          // each row's label sits over it, above the key caps
         private static float BeltH => Strip ? BeltLabel + Pitch : 2f * (RowLabel + RowPitch) - (RowPitch - BeltSlot) + 7f;   // callers take the 7 px gap off again
@@ -521,6 +521,41 @@ namespace Jatify.UI
 
         // the panel ends under its lowest part; the trash sits in the 8th column under the last inventory row
         private static float GridBottom => BagTop + InvRows * Pitch - 7f;
+        private static int ExtraCount => Pov.Drives ? Pov.SmallCount : _azuExtras.Count;   // small slots under the doll: AzuEPI's list, or PoV's rings and unlocked slots
+        // Path of Valheiman's quick slots under the bag, where our own rows sit without it: food and potions on one line, its
+        // eight tools on the next, each under PoV's own key label
+        private const float PovLabel = 24f;
+        private static float PovButtonsTop => GridBottom + 12f + 2f * (PovLabel + Slot) + 14f;
+        private static float PovBottom => PovButtonsTop + 32f + 18f;
+        private static readonly Dictionary<string, RectTransform> _povSpots = new Dictionary<string, RectTransform>();
+        // PoV's buttons: its Crafting / Character tabs and its settings and HUD-edit buttons on a line under its tools; the three that
+        // switch its extra row (ammo, utility, keys) under the doll's small slots
+        private static RectTransform PovSpot(string name)
+        {
+            if (_frame == null || Cfg.Minimal) return null;
+            if (!_povSpots.TryGetValue(name, out var rt) || rt == null) _povSpots[name] = rt = Kit.Node(_frame, "pov-spot");
+            float right = 285f + 8f * Pitch - Gap;
+            switch (name)
+            {
+                case "tab0": return rt.At(285f, PovButtonsTop, 219f, 32f);
+                case "tab1": return rt.At(285f + 225f, PovButtonsTop, 219f, 32f);
+                case "settings": return rt.At(right - 66f, PovButtonsTop + 1f, 30f, 30f);
+                case "hud": return rt.At(right - 30f, PovButtonsTop + 1f, 30f, 30f);
+                default:
+                    if (_eq?.DollCell("Head") == null) return null;
+                    int i = name == "ammo" ? 0 : name == "utility" ? 1 : 2;
+                    var doll = _eq.ExtraCell(0).parent; if (rt.parent != doll) rt.SetParent(doll, false);   // in the doll's own space, under its small slots
+                    return rt.At(i * 32f, 289f + 44f + 12f + Equipment.ExtraRowsBelow(ExtraCount), 26f, 24f);
+            }
+        }
+        private static readonly Dictionary<int, RectTransform> _povCells = new Dictionary<int, RectTransform>();
+        private static RectTransform PovCell(int row, int col)
+        {
+            if (_frame == null || Cfg.Minimal) return null;
+            int key = row * 8 + col;
+            if (!_povCells.TryGetValue(key, out var rt) || rt == null) _povCells[key] = rt = Kit.Node(_frame, "pov-cell");
+            return rt.At(285f + col * Pitch, GridBottom + 12f + PovLabel + row * (PovLabel + Slot), Slot, Slot);
+        }
         private static float TrashTop => GridBottom + 30f;                                              // just under the separator line
         // the stats card sits under the hands row (y 505) whenever Food / Tools / Meads are under the grid
         private const float StatsTop = 505f;
@@ -528,8 +563,9 @@ namespace Jatify.UI
         private static float StatsH => _stats != null ? _stats.Height : StatsCard.Needed;
         // the left column's end: the Stats tab's card, or the character / skills page (with other mods' slots under it); nothing folded
         private const float StatsTabTop = 67f + 44f + 32f;
-        private static float LeftBottom => Narrow ? 0f : _eq != null && _eq.OnStats ? StatsTabTop + StatsH : 67f + 420f + 32f + Equipment.ExtraRowsBelow(_azuExtras.Count) + EsBelow;
-        private static float PanelBottom => Cfg.Minimal ? Mathf.Max(TrashTop + 60f, StatsTop + StatsH) : Folded ? Mathf.Max(GridBottom, LeftBottom)   // folded: the panel ends under the bag (the trash is an edge tab now)
+        private static float LeftBottom => Narrow ? 0f : _eq != null && _eq.OnStats ? StatsTabTop + StatsH : 67f + 420f + 32f + Equipment.ExtraRowsBelow(ExtraCount) + EsBelow;
+        private static float PanelBottom => !Cfg.Minimal && Pov.Drives ? Mathf.Max(PanelBottomOwn, PovBottom) : PanelBottomOwn;
+        private static float PanelBottomOwn => Cfg.Minimal ? Mathf.Max(TrashTop + 60f, StatsTop + StatsH) : Folded ? Mathf.Max(GridBottom, LeftBottom)   // folded: the panel ends under the bag (the trash is an edge tab now)
             : BeltRows ? Mathf.Max(BeltTop + BeltH - 7f, LeftBottom)
             : BeltBlocks ? Mathf.Max(BlocksBottom, LeftBottom) : Mathf.Max(943f, TrashTop + 60f);
         private static StatsCard _stats;
@@ -1056,7 +1092,7 @@ namespace Jatify.UI
             }
             var counts = $"{slots} SLOTS · USED {used} · LOCKED {locked}";
             if (_invLabel != null && counts != _countsShown) { _countsShown = counts; _invLabel.text = counts; }
-            LayNarrow(); Pov.Tidy(_for, n => _eq?.DollCell(n)); LayBelts(); TickModButtons();   // the row count can change (settings, Valheim's own rows)
+            LayNarrow(); Pov.Tidy(_for, n => _eq?.DollCell(n), i => _eq?.DollCell("Head") != null ? _eq.ExtraCell(i) : null, PovCell, PovSpot); LayBelts(); TickModButtons();   // the row count can change (settings, Valheim's own rows)
             int w = Mathf.RoundToInt(p.GetInventory().GetTotalWeight()), m = Mathf.RoundToInt(p.GetMaxCarryWeight());
             if (_weight != null && (w != _wShown || m != _wMaxShown))
             {
@@ -1202,7 +1238,7 @@ namespace Jatify.UI
             foreach (var go in new[] { _charPanel?.gameObject, _charTitle?.gameObject, _charLine, _eq?.Root?.gameObject })
                 if (go != null && go.activeSelf != on) go.SetActive(on);
         }
-        private static float CharH => StatsTop - 32f + Equipment.ExtraRowsBelow(_azuExtras.Count) + 8f - 49f;   // 20 px under the hand slots (the figure starts where the tab row was)
+        private static float CharH => StatsTop - 32f + Equipment.ExtraRowsBelow(ExtraCount) + 8f - 49f;   // 20 px under the hand slots (the figure starts where the tab row was)
 
         // moves `mover` so that `by`'s top-left lands on the design point (a panel drawn inside it, not its own rect)
         private static void PlaceBy(RectTransform mover, RectTransform by, float x, float y)

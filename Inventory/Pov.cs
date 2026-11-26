@@ -53,6 +53,14 @@ namespace Jatify.UI
         private static UnityEngine.Transform _sheet;
         private static readonly System.Collections.Generic.HashSet<UnityEngine.RectTransform> _styled = new System.Collections.Generic.HashSet<UnityEngine.RectTransform>();
         private static Func<string, UnityEngine.RectTransform> _doll;
+        private static Func<int, UnityEngine.RectTransform> _extra; private static Func<int, int, UnityEngine.RectTransform> _quick;
+        internal static int SmallCount { get; private set; }
+        // rings and the slots PoV unlocks later, in the order they fill our small-slot rows under the doll
+        private static readonly string[] Small = { "Ring0", "Ring1", "Ring2", "Ring3", "Ring4", "Ring5", "Ring6", "Ring7", "Ring8", "Ring9", "Trinket2", "Trinket3", "TrinketHand", "Earring", "Tome", "BeltLantern",
+            "Quiver", "Arrow0", "Arrow1", "Arrow2", "UtilityWisp", "UtilityWishbone", "Utility", "Key0", "Key1", "Key2", "Key3", "Key4", "Key5", "Key6", "Key7" };
+        // under the bag: (cell, line, column)
+        private static readonly (string pov, int row, int col)[] Quick = { ("Food0", 0, 0), ("Food1", 0, 1), ("Food2", 0, 2), ("Potion0", 0, 5), ("Potion1", 0, 6), ("Potion2", 0, 7),
+            ("Tool0", 1, 0), ("Tool1", 1, 1), ("Tool2", 1, 2), ("Tool3", 1, 3), ("Tool4", 1, 4), ("Tool5", 1, 5), ("Tool6", 1, 6), ("Tool7", 1, 7) };
         private static readonly UnityEngine.Vector3[] _a = new UnityEngine.Vector3[4], _b = new UnityEngine.Vector3[4];
         private static readonly (string pov, string ours)[] DollMap = { ("Helmet", "Head"), ("Chest", "Chest"), ("Legs", "Legs"), ("Cape", "Cape"), ("Belt", "Belt"), ("Trinket", "Trinket") };
         private static readonly string[] Chrome = { "Opaque underlay", "Equipment and crafting frame", "Equipment and crafting frame/Crafting wood", "Portrait backdrop", "Character", "Label" };
@@ -62,13 +70,21 @@ namespace Jatify.UI
             if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(Guid, out var info) || info.Instance == null) return;
             var tick = AccessTools.Method(info.Instance.GetType().Assembly.GetType("PassiveTree.Gear.Sheet"), "Tick");
             if (tick == null) { Log.Info("Path of Valheiman: its equipment sheet is not where 6.0.11 had it; its own window stays"); return; }
-            h.Patch(tick, postfix: new HarmonyMethod(typeof(Pov), nameof(Lay)));
+            h.Patch(tick, postfix: new HarmonyMethod(typeof(Pov), nameof(AfterTick)));
         }
 
+        private static readonly System.Collections.Generic.Dictionary<UnityEngine.RectTransform, bool> _tabOpen = new System.Collections.Generic.Dictionary<UnityEngine.RectTransform, bool>();
+        private static object _sheetObj;
+        private static void AfterTick(object __instance) { _sheetObj = __instance; Lay(); }
+        // PoV's buttons have no names: its sheet's own fields say which is which. (field, our spot); a null spot hides it
+        private static readonly (string field, string spot)[] Buttons = { ("foldTab", null), ("settingsButton", "settings"), ("hudEditButton", "hud"), ("ammoButton", "ammo"), ("utilityButton", "utility"),
+            ("keysButton", "keys") };
+        private static Func<string, UnityEngine.RectTransform> _spot;
+
         // where our doll cells are (null while the doll is not showing)
-        internal static void Tidy(InventoryGui g, Func<string, UnityEngine.RectTransform> doll)
+        internal static void Tidy(InventoryGui g, Func<string, UnityEngine.RectTransform> doll, Func<int, UnityEngine.RectTransform> extra, Func<int, int, UnityEngine.RectTransform> quick, Func<string, UnityEngine.RectTransform> spot)
         {
-            _doll = doll;
+            _doll = doll; _extra = extra; _quick = quick; _spot = spot;
             if (g != null && _sheet == null && Drives) _sheet = g.m_crafting.parent.Find("Valheiman equipment");
         }
 
@@ -83,12 +99,53 @@ namespace Jatify.UI
                     if (gr != null && gr.enabled) gr.enabled = false;
                 }
                 foreach (var (pov, ours) in DollMap) Over(_sheet.Find(pov) as UnityEngine.RectTransform, _doll(ours));
+                int small = 0;
+                foreach (var name in Small)
+                {
+                    var c = _sheet.Find(name) as UnityEngine.RectTransform; if (c == null || !c.gameObject.activeSelf) continue;
+                    Over(c, _extra(small++)); Label(c, false);
+                }
+                SmallCount = small;
+                for (int i = 0; i < _sheet.childCount; i++)
+                {   // its two tabs, by name (the portrait is also called "Character", so: the ones that are buttons)
+                    var c = _sheet.GetChild(i) as UnityEngine.RectTransform; if (c == null || !c.gameObject.activeSelf || c.GetComponent<UnityEngine.UI.Button>() == null) continue;
+                    if (c.name != "Crafting" && c.name != "Character") continue;
+                    // PoV tints the open tab gold and the other white: ours are a dark pill, the open one tinted with the accent
+                    var img = c.GetComponent<UnityEngine.UI.Image>(); if (img == null) continue;
+                    var t = Plugin.Instance.ThemeData; UnityEngine.Color idle = Theme.C(t.raised2), open = UnityEngine.Color.Lerp(Theme.C(t.raised2), Theme.C(t.accent), 0.45f);
+                    if (img.color != idle && img.color != open) _tabOpen[c] = img.color.b < 0.9f;   // PoV just wrote its own colour
+                    Over(c, _spot(c.name == "Crafting" ? "tab0" : "tab1"), 8);
+                    img.color = _tabOpen.TryGetValue(c, out var on) && on ? open : idle;
+                }
+                if (_sheetObj != null)
+                    foreach (var (field, spot) in Buttons)
+                    {
+                        var v = AccessTools.Field(_sheetObj.GetType(), field)?.GetValue(_sheetObj); var go = v as UnityEngine.GameObject ?? (v as UnityEngine.Component)?.gameObject; if (go == null || !go.activeSelf) continue;
+                        var rt = (UnityEngine.RectTransform)go.transform; Over(rt, spot != null ? _spot(spot) : null, 8);
+                    }
+                foreach (var (pov, row, col) in Quick)
+                {
+                    var c = _sheet.Find(pov) as UnityEngine.RectTransform; if (c == null || !c.gameObject.activeSelf) continue;
+                    var at = _quick(row, col); Over(c, at); Label(c, at != null);
+                }
             }
             catch (Exception e) { Log.Warn("PoV cells: " + e.Message); _sheet = null; _doll = null; }
         }
 
+        // PoV's label for a cell is the next child: centred above the cell, or not shown
+        private static void Label(UnityEngine.RectTransform cell, bool show)
+        {
+            int i = cell.GetSiblingIndex() + 1; if (i >= _sheet.childCount) return;
+            var l = _sheet.GetChild(i) as UnityEngine.RectTransform; if (l == null || l.name != "Label" || !l.gameObject.activeSelf) return;
+            var gr = l.GetComponent<UnityEngine.UI.Graphic>(); if (gr != null && gr.enabled != show) gr.enabled = show;
+            if (!show) return;
+            cell.GetWorldCorners(_a); l.GetWorldCorners(_b);
+            var d = new UnityEngine.Vector3((_a[1].x + _a[2].x) * 0.5f - (_b[0].x + _b[3].x) * 0.5f, _a[1].y - _b[0].y + (_a[1].y - _a[0].y) * 0.04f, 0f);
+            if (d.sqrMagnitude > 0.0001f) l.position += d;
+        }
+
         // one of PoV's cells exactly over one of our slots (same centre, same width); hidden while that slot is not showing
-        private static void Over(UnityEngine.RectTransform cell, UnityEngine.RectTransform target)
+        private static void Over(UnityEngine.RectTransform cell, UnityEngine.RectTransform target, int radius = 10)
         {
             if (cell == null) return;
             var cg = cell.GetComponent<UnityEngine.CanvasGroup>() ?? cell.gameObject.AddComponent<UnityEngine.CanvasGroup>();
@@ -97,7 +154,7 @@ namespace Jatify.UI
             if (!show) return;
             target.GetWorldCorners(_a); cell.GetWorldCorners(_b);
             float tw = _a[2].x - _a[0].x, cw = _b[2].x - _b[0].x; if (cw < 0.01f || tw < 0.01f) return;
-            if (_styled.Add(cell) && cell.GetComponent<UnityEngine.UI.Image>() is UnityEngine.UI.Image bg) { bg.sprite = Kit.Rounded(10); bg.type = UnityEngine.UI.Image.Type.Sliced; }   // our slot shape under its item
+            if (_styled.Add(cell) && cell.GetComponent<UnityEngine.UI.Image>() is UnityEngine.UI.Image bg) { bg.sprite = Kit.Rounded(radius); bg.type = UnityEngine.UI.Image.Type.Sliced; if (radius != 10) bg.color = Theme.C(Plugin.Instance.ThemeData.raised2); }   // our slot shape under its item
             if (UnityEngine.Mathf.Abs(tw / cw - 1f) > 0.005f) { cell.localScale *= tw / cw; cell.GetWorldCorners(_b); }
             var d = (_a[0] + _a[2]) * 0.5f - (_b[0] + _b[2]) * 0.5f;
             if (d.sqrMagnitude > 0.0001f) cell.position += d;
