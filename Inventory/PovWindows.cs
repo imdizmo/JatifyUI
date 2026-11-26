@@ -1,0 +1,79 @@
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Jatify.UI
+{
+    // Path of Valheiman's Loot filter window in our look (user): restyled in place, by the names PoV gives its parts. PoV
+    // rebuilds the groups whenever the lists change and recolours parts on hover, so the pass runs each frame the window is
+    // up and only writes what differs. Nothing of ours is added to it; closing or rebuilding it needs no undo.
+    internal static class PovWindows
+    {
+        private static FieldInfo _inst; private static bool _asked; private static float _next;
+        private static readonly Dictionary<Image, bool> _hot = new Dictionary<Image, bool>();
+        private static readonly List<Graphic> _g = new List<Graphic>();
+
+        internal static void Tick()
+        {
+            if (!Pov.Drives) return;
+            if (!_asked)
+            {
+                _asked = true;
+                var t = BepInEx.Bootstrap.Chainloader.PluginInfos[Pov.Guid].Instance.GetType().Assembly.GetType("PassiveTree.UI.LootFilterWindow");
+                _inst = t != null ? AccessTools.Field(t, "Instance") : null;
+            }
+            var w = _inst?.GetValue(null) as Component; if (w == null || !w.gameObject.activeInHierarchy) { if (_hot.Count > 0) _hot.Clear(); return; }
+            if (Time.unscaledTime < _next) return; _next = Time.unscaledTime + 0.05f;   // 20 times a second is enough for hover colours, and a third of the cost
+            var th = Plugin.Instance.ThemeData;
+            Color glass = Theme.C(th.glass); glass.a = Mathf.Max(glass.a, 0.97f);
+            foreach (var sr in w.GetComponentsInChildren<ScrollRect>(true)) if (sr.scrollSensitivity != Kit.ScrollSpeed) sr.scrollSensitivity = Kit.ScrollSpeed;   // PoV's lists scrolled a few pixels a notch (user)
+            w.GetComponentsInChildren(false, _g);
+            foreach (var g in _g)
+            {
+                var n = g.name; var parent = g.transform.parent != null ? g.transform.parent.name : "";
+                if (g is TMP_Text tx)
+                {
+                    bool title = n == "Title", note = n == "Note" || n == "Status";
+                    var font = title ? Fonts.Bold : Fonts.Medium; if (font != null && tx.font != font) tx.font = font;
+                    var c = note ? Theme.C(th.mute) : n == "Glyph" || n == "None" || n == "Plus" ? Theme.C(th.dim) : Color.white;
+                    if (tx.color != c) tx.color = c;
+                    continue;
+                }
+                if (!(g is Image i)) continue;
+                switch (n)
+                {
+                    case "SurfaceShadow": case "HeaderMiddle": case "HeaderLeft": case "HeaderRight": case "Clasp": if (i.enabled) i.enabled = false; break;
+                    case "Window": Set(i, Kit.Rounded(14), glass); break;   // the whole card, title line included (PoV's Body stops under its wooden header)
+                    case "Body": if (i.enabled) i.enabled = false; break;
+                    case "Picker": Set(i, Kit.Rounded(12), glass); break;
+                    case "Close": Set(i, Kit.Icon("x"), Theme.C(th.dim), Image.Type.Simple); break;
+                    case "Volume": case "Search": Set(i, Kit.Rounded(5), Theme.C(th.raised2)); break;
+                    case "Fill": Set(i, Kit.Rounded(5), Theme.C(th.accent)); break;
+                    case "Knob": Set(i, Kit.Circle(), Color.white, Image.Type.Simple); break;
+                    case "FilterOn": case "NoDrop": Set(i, Kit.Rounded(5), Theme.C(th.raised2)); break;
+                    case "Tick": Set(i, Kit.Icon("check"), Theme.C(th.accent), Image.Type.Simple); break;
+                    case "Mark": case "Play": case "Cell": Two(i, Kit.Rounded(8), Theme.C(th.raised2), Theme.C(th.line2)); break;
+                    default: if (n.StartsWith("Group")) Set(i, Kit.Rounded(10), Theme.C(th.raised)); break;
+                }
+            }
+        }
+
+        private static void Set(Image i, Sprite s, Color c, Image.Type type = Image.Type.Sliced)
+        {
+            if (i.sprite != s) { i.sprite = s; i.type = type; }
+            if (i.color != c) i.color = c;
+        }
+
+        // a part PoV colours in two states (idle, and lit while hovered or active): its own colour says which, ours follow
+        private static void Two(Image i, Sprite s, Color idle, Color lit)
+        {
+            if (i.sprite != s) { i.sprite = s; i.type = Image.Type.Sliced; }
+            if (i.color != idle && i.color != lit) _hot[i] = i.color.grayscale > 0.27f;   // PoV just wrote one of its own
+            var c = _hot.TryGetValue(i, out var on) && on ? lit : idle;
+            if (i.color != c) i.color = c;
+        }
+    }
+}

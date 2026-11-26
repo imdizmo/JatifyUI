@@ -143,6 +143,7 @@ namespace Jatify.UI
             Safe("inventory", InventoryStyle.Tick);
             Safe("crafting", CraftingStyle.Tick);
             Safe("dialogs", DialogStyle.Tick);
+            Safe("pov-windows", PovWindows.Tick);
             if (Hud.instance != null && Player.m_localPlayer != null && !_buildStyled) { _buildStyled = true; Safe("build-apply", () => BuildStyle.Apply(_theme.D)); }
             if (Hud.instance == null && _buildStyled) { _buildStyled = false; BuildStyle.Restore(); }
             Safe("build", BuildStyle.Tick);
