@@ -877,8 +877,10 @@ namespace Jatify.UI
             _keyTab?.At(850f - 1f, lastRow - 66f, 52, 60);   // the key pouch's tab right above the trash
             for (int i = 0; i < 2; i++)
             {   // PoV's two tabs above it, each pouch beside its tab
-                _povTabs[i]?.At(850f - 1f, lastRow - 66f * (i + 2), 52, 60);
-                _povPops[i]?.At(850f + 52f + 6f, lastRow - 66f * (i + 2), 208, 60);   // to the right of its tab (user), one tab high: all three can be open without covering each other
+                // "!= null", not "?.": after a respawn the panel is rebuilt, and the old tab is a destroyed object that "?." still calls into
+                // (the whole inventory then failed to restyle; found in the grave test)
+                if (_povTabs[i] != null) _povTabs[i].At(850f - 1f, lastRow - 66f * (i + 2), 52, 60);
+                if (_povPops[i] != null) _povPops[i].At(850f + 52f + 6f, lastRow - 66f * (i + 2), 208, 60);   // to the right of its tab (user), one tab high: all three can be open without covering each other
             }
             _gearTab?.At(Lx - 52f + 1f, 123f - 32f, 52, 60); // the gear's fold off the left edge, level with the action bar
             var pop = _frame.Find("KeyPouch") as RectTransform; if (pop != null) { if (Pov.Drives) pop.At(850f + 52f + 6f, lastRow - 66f, 208, 200); else pop.At(850f - 208f - 10f, Mathf.Max(60f, lastRow - 66f - 140f), 208, 200); }   // a lip on the panel's right edge, beside the bag's last row, however many rows (user)
