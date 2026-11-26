@@ -224,12 +224,12 @@ namespace Jatify.UI
             // 286 wide: left column x 0, figure 66..220, right column x 226; hands row centred under the figure
             // no figure (the eye, or Inventory > CharacterView off): the two columns stay, and two columns of other mods' small
             // slots stand where the figure was (user); T: the name and the eye in a row over them
-            bool C = Compact; float L = Lift, T = -L;
+            bool C = Compact; float L = Lift, T = Top;
             _slots = new[]
             {
                 new EqSlot(_doll, "Head", Head, 0, T, t, tooltipPrefab), new EqSlot(_doll, "Cape", Cape, 0, T + 68, t, tooltipPrefab),
                 new EqSlot(_doll, "Chest", Chest, 0, T + 136, t, tooltipPrefab), new EqSlot(_doll, "Legs", Legs, 0, T + 204, t, tooltipPrefab),
-                new EqSlot(_doll, "Trinket", Trinket, 180, T, t, tooltipPrefab), new EqSlot(_doll, "Belt", Utility, 180, T + 68, t, tooltipPrefab),
+                new EqSlot(_doll, "Trinket", Trinket, 180, T, t, tooltipPrefab), new EqSlot(_doll, "Belt", Utility, Pov.Drives ? 0 : 180, T + (Pov.Drives ? 272 : 68), t, tooltipPrefab),
                 new EqSlot(_doll, "Wishbone", null, 180, T + 136, t, tooltipPrefab, 60f, 0, 0), new EqSlot(_doll, "Wisplight", null, 180, T + 204, t, tooltipPrefab, 60f, 1, 0),
             }.Concat(ModSlots.RingsOn
                 ? new[]
@@ -279,7 +279,16 @@ namespace Jatify.UI
         internal const int ExtraPerRow = 5; internal const float ExtraPitch = 49f;
         // the figure off (Classic): a name row on top (so all is 30 px lower), and the first ten extra slots in the middle
         internal static bool Compact => !Cfg.Minimal && Cfg.CharacterView != null && !Cfg.CharacterView.Value;
-        internal static float Lift => Compact ? -30f : 0f;
+        // Path of Valheiman: the belt is a fifth slot under the legs, and its trinkets fill the right column as big slots (user),
+        // so the rows under the columns start 68 px lower
+        internal static float Top => Compact ? 30f : 0f;
+        internal static float Lift => -Top - (Pov.Drives ? 68f : 0f);
+        private readonly RectTransform[] _povBig = new RectTransform[3];
+        internal static RectTransform PovBig(int i)
+        {
+            var e = _current; if (e == null || e._doll == null || !e._doll.gameObject.activeInHierarchy) return null;
+            return e._povBig[i] != null ? e._povBig[i] : e._povBig[i] = Kit.Node(e._doll, "PovBig" + i).At(180, Top + 68 * (i + 1), 60, 60);
+        }
         private static int Mid => Compact ? 10 : 0;
         internal static int ExtraBeside => Pov.Drives ? 5 : 3;   // PoV: no ammo cell or key pouch on the doll (they are tabs), so a full first row
         internal static float ExtraRowsBelow(int n) => n - Mid <= ExtraBeside ? 0f : (n - Mid - ExtraBeside + ExtraPerRow - 1) / ExtraPerRow * ExtraPitch;   // what the stats card moves down
@@ -317,7 +326,7 @@ namespace Jatify.UI
             while (_extra.Count <= i)
             {   // the first 3 beside the ammo and key pouch, then rows of 5
                 int all = _extra.Count, n = all - Mid, m = n - ExtraBeside;
-                if (n < 0) { _extra.Add(Kit.Node(_doll, "Extra" + all).At(73 + all % 2 * ExtraPitch, -Lift + 12 + all / 2 * ExtraPitch, 44, 44)); continue; }
+                if (n < 0) { _extra.Add(Kit.Node(_doll, "Extra" + all).At(73 + all % 2 * ExtraPitch, Top + 12 + all / 2 * ExtraPitch, 44, 44)); continue; }
                 _extra.Add(Kit.Node(_doll, "Extra" + all).At(n < ExtraBeside ? (Pov.Drives ? n * ExtraPitch : 104 + n * 46) : m % ExtraPerRow * ExtraPitch, n < ExtraBeside ? 289 - Lift : 289 - Lift + ExtraPitch + m / ExtraPerRow * ExtraPitch, 44, 44));
             }
             return _extra[i];

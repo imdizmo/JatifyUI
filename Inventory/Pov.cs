@@ -56,7 +56,8 @@ namespace Jatify.UI
         private static Func<int, UnityEngine.RectTransform> _extra; private static Func<int, int, UnityEngine.RectTransform> _quick;
         internal static int SmallCount { get; private set; }
         // rings and the slots PoV unlocks later, in the order they fill our small-slot rows under the doll
-        private static readonly string[] Small = { "Ring0", "Ring1", "Ring2", "Ring3", "Ring4", "Ring5", "Ring6", "Ring7", "Ring8", "Ring9", "Trinket2", "Trinket3", "TrinketHand", "Earring", "Tome" };
+        private static readonly string[] Small = { "Ring0", "Ring1", "Ring2", "Ring3", "Ring4", "Ring5", "Ring6", "Ring7", "Ring8", "Ring9", "Earring", "Tome" };
+        private static readonly string[] Big = { "Trinket2", "Trinket3", "TrinketHand" };
         // its quiver and utility rows: a pouch each, opened from a tab on our panel's right edge like the key pouch (user)
         private static readonly string[][] Pouches = { new[] { "Quiver", "Arrow0", "Arrow1", "Arrow2" }, new[] { "UtilityWisp", "UtilityWishbone", "Utility", "BeltLantern" } };
         private static Func<int, int, UnityEngine.RectTransform> _popCell;
@@ -358,6 +359,13 @@ namespace Jatify.UI
                     if (!c.gameObject.activeSelf) { if (Array.IndexOf(Reachable, name) >= 0) Locked(_extra(small++), true, name, c); continue; }
                     var at = _extra(small++); Locked(at, false, name); Over(c, at); Label(c, false);
                 }
+                // its other trinkets: big slots down the right column, under the first (user)
+                for (int i = 0; i < Big.Length; i++)
+                {
+                    var c = _sheet.Find(Big[i]) as UnityEngine.RectTransform; var at = Equipment.PovBig(i); if (c == null) continue;
+                    if (!c.gameObject.activeSelf) { Locked(at, true, Big[i], c); continue; }
+                    Locked(at, false, Big[i]); Over(c, at); Label(c, false);
+                }
                 SmallCount = small;
                 for (int i = small; i < _lockedSeen; i++) Locked(_extra(i), false, null);
                 _lockedSeen = small;
@@ -631,6 +639,7 @@ namespace Jatify.UI
                 else { if (_keep.Contains(c.gameObject) && !c.gameObject.activeSelf) c.gameObject.SetActive(true); if (label != null && _keep.Contains(label) && !label.activeSelf) label.SetActive(true); }
             }
             foreach (var n in Small) Each(n);
+            foreach (var n in Big) Each(n);
             foreach (var q in Quick) Each(q.pov);
         }
 
