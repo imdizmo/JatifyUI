@@ -166,11 +166,10 @@ namespace Jatify.UI
                     var item = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(i == 0 ? "ArrowWood" : "Wishbone")?.GetComponent<ItemDrop>() : null;
                     if (icon != null && item != null) { icon.sprite = item.m_itemData.GetIcon(); icon.color = Color.white; icon.rectTransform.At(22, 14, 32, 32); }
                     var (pl, _) = Kit.Box(_frame, "PovPop" + i, new Color(Theme.C(t.glass).r, Theme.C(t.glass).g, Theme.C(t.glass).b, 0.96f), Theme.C(t.line2), 12);
-                    var pop = _povPops[i] = pl.rectTransform.At(850f - 208f - 10f, 0, 208, 96); pl.raycastTarget = true;
+                    var pop = _povPops[i] = pl.rectTransform.At(850f + 52f + 6f, 0, 208, 60); pl.raycastTarget = true;
                     var cv = pop.gameObject.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = (_frame.GetComponentInParent<Canvas>()?.rootCanvas.sortingOrder ?? 600) + 50; pop.gameObject.AddComponent<GraphicRaycaster>();
-                    var h = Kit.Text(pop, "Title", i == 0 ? "Quiver" : "Utility", Fonts.Bold, 14f, Color.white); h.rectTransform.At(12, 8, 120, 20);
                     _povPopCells[i] = new RectTransform[4];
-                    for (int c = 0; c < 4; c++) _povPopCells[i][c] = Kit.Node(pop, "Cell").At(12 + c * 47, 38, 42, 42);   // places only: PoV decides how many cells its row has, and draws them
+                    for (int c = 0; c < 4; c++) _povPopCells[i][c] = Kit.Node(pop, "Cell").At(12 + c * 47, 9, 42, 42);   // places only: PoV decides how many cells its row has, and draws them
                     pop.gameObject.SetActive(false);
                 }
             }
@@ -874,10 +873,10 @@ namespace Jatify.UI
             for (int i = 0; i < 2; i++)
             {   // PoV's two tabs above it, each pouch beside its tab
                 _povTabs[i]?.At(850f - 1f, lastRow - 66f * (i + 2), 52, 60);
-                _povPops[i]?.At(850f - 208f - 10f, Mathf.Max(60f, lastRow - 66f * (i + 2) - 18f), 208, 96);
+                _povPops[i]?.At(850f + 52f + 6f, lastRow - 66f * (i + 2), 208, 60);   // to the right of its tab (user), one tab high: all three can be open without covering each other
             }
             _gearTab?.At(Lx - 52f + 1f, 123f - 32f, 52, 60); // the gear's fold off the left edge, level with the action bar
-            var pop = _frame.Find("KeyPouch") as RectTransform; if (pop != null) pop.At(850f - 208f - 10f, Mathf.Max(60f, lastRow - 66f - 140f), 208, 200);   // a lip on the panel's right edge, beside the bag's last row, however many rows (user)
+            var pop = _frame.Find("KeyPouch") as RectTransform; if (pop != null) { if (Pov.Drives) pop.At(850f + 52f + 6f, lastRow - 66f, 208, 200); else pop.At(850f - 208f - 10f, Mathf.Max(60f, lastRow - 66f - 140f), 208, 200); }   // a lip on the panel's right edge, beside the bag's last row, however many rows (user)
             bool lineOn = !Cfg.Minimal && !Folded && !(BeltRows && UnderBag); if (_beltLine.gameObject.activeSelf != lineOn) _beltLine.gameObject.SetActive(lineOn);   // folded, or under the bag: no divider
             if (BeltRows)
             {

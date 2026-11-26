@@ -67,7 +67,7 @@ namespace Jatify.UI
             ("Tool0", 1, 0), ("Tool1", 1, 1), ("Tool2", 1, 2), ("Tool3", 1, 3), ("Tool4", 1, 4), ("Tool5", 1, 5), ("Tool6", 1, 6), ("Tool7", 1, 7) };
         private static readonly UnityEngine.Vector3[] _a = new UnityEngine.Vector3[4], _b = new UnityEngine.Vector3[4];
         private static readonly (string pov, string ours)[] DollMap = { ("Helmet", "Head"), ("Chest", "Chest"), ("Legs", "Legs"), ("Cape", "Cape"), ("Belt", "Belt"), ("Trinket", "Trinket") };
-        private static readonly string[] Chrome = { "Opaque underlay", "Equipment and crafting frame", "Equipment and crafting frame/Crafting wood", "Portrait backdrop", "Character", "Extra rows" };
+        private static readonly string[] Chrome = { "Opaque underlay", "Equipment and crafting frame", "Equipment and crafting frame/Crafting wood", "Portrait backdrop", "Character", "Extra rows", "Extra rows/Crafting wood" };   // the last two: the wooden strip its open rows sit on
 
         internal static void Hook(Harmony h)
         {
