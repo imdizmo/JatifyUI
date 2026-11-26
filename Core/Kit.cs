@@ -18,6 +18,14 @@ namespace Jatify.UI
 
     internal static class Kit
     {
+        // a button we made lights up under the pointer (user: every menu option has a hover state); g: the graphic that lights
+        internal static Button Lit(Button b, Graphic g = null)
+        {
+            if (g != null) b.targetGraphic = g;
+            var cb = b.colors; cb.highlightedColor = new Color(1.3f, 1.3f, 1.35f); cb.fadeDuration = 0.08f; b.colors = cb;
+            return b;
+        }
+
         private static readonly Dictionary<int, Sprite> _round = new Dictionary<int, Sprite>();
         private static readonly Dictionary<int, Sprite> _ring = new Dictionary<int, Sprite>();
         private static Sprite _circle, _star, _lock, _fadeLine, _glow;

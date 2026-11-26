@@ -165,6 +165,7 @@ namespace Jatify.UI
     {
         internal RectTransform Label; internal Graphic Tint; internal Color Over;
         private bool _over, _got; private float _k; private Vector2 _at; private Color _was;
+        internal bool Hot => _over;
         public void OnPointerEnter(UnityEngine.EventSystems.PointerEventData _) => _over = true;
         public void OnPointerExit(UnityEngine.EventSystems.PointerEventData _) => _over = false;
         private void OnDisable() { _over = false; _k = 0f; Apply(); }

@@ -43,7 +43,8 @@ namespace Jatify.UI
             foreach (var (sel, label, mark, name, page) in _tabs)
             {
                 bool on = sel != null && sel.activeSelf;
-                label.color = on ? Theme.C(t.accent) : new Color(1, 1, 1, 0.78f); mark.enabled = on;
+                bool hot = label.GetComponentInParent<TextLift>() is TextLift tl && tl.Hot;   // hover: full white and a step forward, as the pause menu's entries
+                label.color = on ? Theme.C(t.accent) : hot ? Color.white : new Color(1, 1, 1, 0.78f); mark.enabled = on;
                 // while searching: how many matches each tab holds (search works on the open tab)
                 int n = 0; if (_q.Length > 0) foreach (var pg in _pages) if (page != null && pg.Col.IsChildOf(page)) foreach (var r in pg.Rows) if (r.Shown(_q)) n++;
                 var want = _q.Length > 0 ? $"{name} <size=55%><color=#{ColorUtility.ToHtmlStringRGB(Theme.C(n > 0 ? t.accent : t.mute))}>{n}</color></size>" : name;
@@ -99,6 +100,7 @@ namespace Jatify.UI
                     foreach (var other in b.GetComponentsInChildren<TMP_Text>(true)) if (other != tx) Off(other);   // the selected state's own copy of the name
                     ((RectTransform)b).At(0, y, 260, 44);
                     Style(tx, Fonts.Bold, 26f, Color.white, TextAlignmentOptions.MidlineLeft); tx.rectTransform.Fill(); tx.textWrappingMode = TextWrappingModes.NoWrap;
+                    b.gameObject.AddComponent<TextLift>().Label = tx.rectTransform;
                     var mark = Kit.Img(b, "jatify-mark", null, Theme.C(t.accent)); mark.rectTransform.At(-16, 19, 7, 7); mark.rectTransform.localEulerAngles = new Vector3(0, 0, 45);
                     Transform pageOf = null; var th = tabs.GetComponent<TabHandler>();
                     if (th != null) foreach (var tab in th.m_tabs) if (tab.m_button != null && tab.m_button.transform == b) pageOf = tab.m_page;
@@ -342,6 +344,7 @@ namespace Jatify.UI
             foreach (var tx in b.GetComponentsInChildren<TMP_Text>(true)) if (tx.transform.parent == b) Off(tx);
             var l = Kit.Text(b, "jatify-label", label, Fonts.Bold, 20f, c); l.alignment = TextAlignmentOptions.MidlineLeft; l.rectTransform.Fill(); l.raycastTarget = true;   // the click target now
             Off(b.GetComponent<Image>());
+            var lift = b.gameObject.AddComponent<TextLift>(); lift.Label = l.rectTransform; lift.Tint = l; lift.Over = Color.white;
         }
 
         // the open list's rows: vanilla's row background is plain white (its text was dark); ours is light, so the

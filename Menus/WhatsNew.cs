@@ -127,7 +127,7 @@ Thanks for the reports and ideas!";
             // Close: locked until the end has been seen
             _closeBg = Kit.Panel(b, "Close", Theme.C(t.raised2), 9); _closeBg.rectTransform.At(210, 578, 200, 42); _closeBg.raycastTarget = true;
             _closeText = Kit.Text(_closeBg.rectTransform, "T", "Close", Fonts.Bold, 15f, Theme.C(t.mute)); _closeText.alignment = TextAlignmentOptions.Center; _closeText.rectTransform.Fill();
-            _closeBg.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (_read) Close(); });
+            Kit.Lit(_closeBg.gameObject.AddComponent<Button>()).onClick.AddListener(() => { if (_read) Close(); });
             // Don't show again (user): unticked, the notes come back at the next world load
             _dontShow = false;
             if (Seen == null || Seen.Value != Key)
@@ -136,7 +136,8 @@ Thanks for the reports and ideas!";
                 var tick = Kit.IconImg(cb.rectTransform, "check", Theme.C(t.accent), 14f); tick.rectTransform.At(2, 2, 14, 14); tick.enabled = false;   // as the trash's Don't ask again
                 var lab = Kit.Text(b, "DontShowLabel", "Don't show again", Fonts.Medium, 13f, Theme.C(t.dim)); lab.alignment = TextAlignmentOptions.MidlineLeft; lab.rectTransform.At(58, 586, 140, 26); lab.raycastTarget = true;
                 void Flip() { _dontShow = !_dontShow; tick.enabled = _dontShow; }
-                cb.gameObject.AddComponent<Button>().onClick.AddListener(Flip); lab.gameObject.AddComponent<Button>().onClick.AddListener(Flip);
+                Kit.Lit(cb.gameObject.AddComponent<Button>()).onClick.AddListener(Flip); lab.gameObject.AddComponent<Button>().onClick.AddListener(Flip);
+                { var lift = lab.gameObject.AddComponent<TextLift>(); lift.Label = lab.rectTransform; lift.Tint = lab; lift.Over = Color.white; }
             }
             _read = false; if (!mustRead) Unlock();
             Log.Info("what's new: shown");
