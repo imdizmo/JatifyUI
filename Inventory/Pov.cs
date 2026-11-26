@@ -127,7 +127,7 @@ namespace Jatify.UI
         private static object _sheetObj;
         private static void AfterTick(object __instance) { _sheetObj = __instance; Lay(); }
         // PoV's buttons have no names: its sheet's own fields say which is which. (field, our spot); a null spot hides it
-        private static readonly (string field, string spot)[] Buttons = { ("foldTab", null), ("settingsButton", "settings"), ("hudEditButton", null), ("ammoButton", null), ("utilityButton", null),
+        private static readonly (string field, string spot)[] Buttons = { ("foldTab", null), ("settingsButton", null), ("hudEditButton", null), ("ammoButton", null), ("utilityButton", null),
             ("keysButton", null) };   // its three row switches: those rows are always on our doll, the keys in our pouch
         private static Func<string, UnityEngine.RectTransform> _spot;
 
@@ -529,6 +529,7 @@ namespace Jatify.UI
         private static void Settings()
         {
             var pop = _sheet.Find("Settings") as UnityEngine.RectTransform; if (pop == null || !pop.gameObject.activeSelf) return;
+            if (_spot == null || _spot("settings") == null) { pop.gameObject.SetActive(false); return; }   // no gear of ours to open it from (user: not needed): never left open
             var th = Plugin.Instance.ThemeData; UnityEngine.Color glass = Theme.C(th.glass); glass.a = UnityEngine.Mathf.Max(glass.a, 0.97f);
             var wood = pop.Find("Crafting wood") as UnityEngine.RectTransform; var wi = wood != null ? wood.GetComponent<UnityEngine.UI.Image>() : null;
             // the popup's own see-through rectangle still reaches down over the reset line we hide, and so over our gear button: it took the click that should close it (user)

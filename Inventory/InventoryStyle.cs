@@ -544,7 +544,7 @@ namespace Jatify.UI
         // eight tools on the next, each under PoV's own key label
         private const float PovLabel = 24f;
         private static float PovButtonsTop => GridBottom + 12f + 2f * (PovLabel + Slot) + 14f;
-        private static float PovBottom => PovButtonsTop + 32f + 18f;
+        private static float PovBottom => PovButtonsTop + 4f;   // no line of PoV's buttons under its tools any more (user)
         private static readonly Dictionary<string, RectTransform> _povSpots = new Dictionary<string, RectTransform>();
         private static Image _povLook;
         private static void PovAppearance()
@@ -579,7 +579,7 @@ namespace Jatify.UI
             float right = 285f + 8f * Pitch - Gap;
             switch (name)
             {
-                case "settings": return rt.At(right - 30f, PovButtonsTop + 1f, 30f, 30f);
+                case "settings": return null;
                 default:
                     if (_eq?.DollCell("Head") == null) return null;
                     int i = name == "ammo" ? 0 : name == "utility" ? 1 : 2;
