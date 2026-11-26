@@ -34,6 +34,13 @@ namespace Jatify.UI
         }
 
         private readonly GameObject _sortBtn;
+        // moved down by dy (Path of Valheiman's gem board sits above the list)
+        private float _dy = -1f;
+        internal void Down(float dy)
+        {
+            if (dy == _dy) return; _dy = dy;
+            _root.At(0, 76 + dy, 240, 344); ((RectTransform)_sortBtn.transform).At(150, 44 + dy, 90, 26);
+        }
         private static string Name(Skills.Skill s) => Localization.instance.Localize("$skill_" + s.m_info.m_skill.ToString().ToLower());
 
         internal void Show(bool on, Player p)

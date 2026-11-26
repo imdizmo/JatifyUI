@@ -82,6 +82,14 @@ namespace Jatify.UI
             var tick = AccessTools.Method(info.Instance.GetType().Assembly.GetType("PassiveTree.Gear.Sheet"), "Tick");
             if (tick == null) { Log.Info("Path of Valheiman: its equipment sheet is not where 6.0.11 had it; its own window stays"); return; }
             h.Patch(tick, postfix: new HarmonyMethod(typeof(Pov), nameof(AfterTick)));
+            // its skill-gem board inside our Skills tab: shown while that tab is open, and laid out for the place we give it
+            var gp = info.Instance.GetType().Assembly.GetType("PassiveTree.Gems.GemBoardPanel");
+            MethodInfo show = gp != null ? AccessTools.Method(gp, "Show") : null, fit = gp != null ? AccessTools.Method(gp, "Fit") : null;
+            if (show != null && fit != null)
+            {
+                h.Patch(show, prefix: new HarmonyMethod(typeof(Pov), nameof(GemsShow)));
+                h.Patch(fit, prefix: new HarmonyMethod(typeof(Pov), nameof(GemsFit)));
+            }
             // two of its interface options off while we run: its block-layout item tooltip (user: ours instead; with it off PoV leaves
             // Valheim's tooltip alone, and ours reads that) and its category grid in the crafting panel (it is off by PoV's own
             // choice beside other crafting windows; ours is one). In memory only: its config file is not written by us, and the
@@ -95,6 +103,16 @@ namespace Jatify.UI
         }
 
         private static readonly System.Collections.Generic.Dictionary<UnityEngine.RectTransform, bool> _tabOpen = new System.Collections.Generic.Dictionary<UnityEngine.RectTransform, bool>();
+        internal static UnityEngine.RectTransform Gems;   // our Skills page's place for the board, or null while that page is closed
+        private static void GemsShow(ref bool on) { if (Gems != null) on = true; }
+        private static void GemsFit(ref UnityEngine.Vector2 pos, ref UnityEngine.Vector2 sz)
+        {
+            if (Gems == null || _sheet == null) return;
+            Gems.GetWorldCorners(_a); var sr = (UnityEngine.RectTransform)_sheet;
+            UnityEngine.Vector3 tl = sr.InverseTransformPoint(_a[1]), br = sr.InverseTransformPoint(_a[3]);
+            pos = new UnityEngine.Vector2(tl.x - sr.rect.xMin, tl.y - sr.rect.yMax);
+            sz = new UnityEngine.Vector2(UnityEngine.Mathf.Abs(br.x - tl.x), UnityEngine.Mathf.Abs(tl.y - br.y));
+        }
         private static object _sheetObj;
         private static void AfterTick(object __instance) { _sheetObj = __instance; Lay(); }
         // PoV's buttons have no names: its sheet's own fields say which is which. (field, our spot); a null spot hides it
@@ -393,6 +411,38 @@ namespace Jatify.UI
                 else if (c.name == "Character") chr = b;
             }
             if (OurPage != 2) StatsOff();
+            if (Gems != null)
+            {   // PoV fits the board in its own LateUpdate, which can be before our panel is in place for the frame: put it exactly on its place
+                var bd = _sheet.Find("Skill board") as UnityEngine.RectTransform;
+                if (bd != null && bd.gameObject.activeSelf) { Gems.GetWorldCorners(_a); bd.GetWorldCorners(_b); var d = _a[1] - _b[1]; if (d.sqrMagnitude > 0.0001f) bd.position += d; }
+                if (bd != null && bd.gameObject.activeSelf)
+                {   // its words in our fonts and colours, small enough for the column and wrapped; its braids and big title are not shown (the tab says "Skills")
+                    var th = Plugin.Instance.ThemeData; float k = 1f / UnityEngine.Mathf.Max(0.1f, bd.lossyScale.x / UnityEngine.Mathf.Max(0.0001f, Gems.lossyScale.x));
+                    bd.GetComponentsInChildren(false, _tx);
+                    foreach (var t in _tx)
+                    {
+                        if (t.transform.parent != null && t.transform.parent.name.StartsWith("Cell")) continue;   // the gems' own marks
+                        bool title = t.fontSize * bd.lossyScale.x / Gems.lossyScale.x > 20f && t.text != null && t.text.Length < 12;
+                        if (title) { if (t.enabled) t.enabled = false; continue; }
+                        float size = 12.5f * k; if (UnityEngine.Mathf.Abs(t.fontSize - size) > 0.05f) { t.enableAutoSizing = false; t.fontSize = size; }
+                        if (t.textWrappingMode != TMPro.TextWrappingModes.Normal) t.textWrappingMode = TMPro.TextWrappingModes.Normal;
+                        if (t.overflowMode != TMPro.TextOverflowModes.Overflow) t.overflowMode = TMPro.TextOverflowModes.Overflow;
+                        if (Fonts.Medium != null && t.font != Fonts.Medium) t.font = Fonts.Medium;
+                        var c = Theme.C(th.dim); if (t.color != c) t.color = c;
+                        // PoV keeps its lines wider than our column: each one as wide as the column, centred on it
+                        Gems.GetWorldCorners(_a); float want = (_a[2].x - _a[0].x) / UnityEngine.Mathf.Max(0.0001f, t.rectTransform.lossyScale.x);
+                        if (UnityEngine.Mathf.Abs(t.rectTransform.rect.width - want) > 0.5f) t.rectTransform.SetSizeWithCurrentAnchors(UnityEngine.RectTransform.Axis.Horizontal, want);
+                        t.rectTransform.GetWorldCorners(_b); float dx = _a[0].x - _b[0].x; if (UnityEngine.Mathf.Abs(dx) > 0.01f) t.rectTransform.position += new UnityEngine.Vector3(dx, 0f, 0f);
+                        if (t.alignment != TMPro.TextAlignmentOptions.Center && t.alignment != TMPro.TextAlignmentOptions.Top) t.alignment = TMPro.TextAlignmentOptions.Top;
+                    }
+                    foreach (var n in new[] { "Header/Braid left", "Header/Braid right", "Separator" }) { var gr = bd.Find(n)?.GetComponentInChildren<UnityEngine.UI.Graphic>(); if (gr != null && gr.enabled) gr.enabled = false; }
+                }
+            }
+            if (Gems != null && _sheetObj != null)
+            {   // our Skills tab is open: its board on (PoV only switches it on for its own Skills layer; it switches it off again itself)
+                var board = AccessTools.Property(_sheetObj.GetType(), "Board")?.GetValue(_sheetObj);
+                if (board != null && AccessTools.Property(board.GetType(), "Shown")?.GetValue(board) is bool shown && !shown) AccessTools.Method(board.GetType(), "Show")?.Invoke(board, new object[] { true });
+            }
             if (_appearanceAsked)
             {   // our Appearance button: PoV's appearance page for the worn piece, or back to crafting
                 if (pages) craft?.onClick.Invoke(); else { chr?.onClick.Invoke(); Press(strip, "Tab Appearance"); }

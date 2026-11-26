@@ -39,6 +39,9 @@ namespace Jatify.UI
         internal RectTransform Root => _root;   // Minimal: the Character key shows and hides it
         private readonly SkillsList _skills;
         private int _page; private bool _onSkills => _page == 1;
+        // Path of Valheiman's skill-gem board: a place for it at the top of our Skills page (PoV lays its board out to fit)
+        internal const float PovGemsH = 380f; private RectTransform _gems;
+        internal RectTransform PovGems => _page == 1 && _root.gameObject.activeInHierarchy ? (_gems != null ? _gems : _gems = Kit.Node(_root, "pov-gems").At(0, 44, 240, PovGemsH)) : null;
         internal static bool ForceSkills; // dev
         internal static int ForcePage = -1; // dev: 0 character, 1 skills, 2 stats
         private Image _tabChar, _tabSkills, _tabCharI, _tabSkillsI, _tabStats, _tabStatsI; private RectTransform _mods; private TextMeshProUGUI _tabCharT, _tabSkillsT, _tabStatsT; private RectTransform _pvp;
@@ -321,6 +324,7 @@ namespace Jatify.UI
             if (ModsCount == 0 && _page == 3) _page = 0;
             if (_mods != null && _mods.gameObject.activeSelf != (_page == 3)) _mods.gameObject.SetActive(_page == 3);
             if (_doll.gameObject.activeSelf != (_page == 0)) _doll.gameObject.SetActive(_page == 0);
+            _skills.Down(Pov.Drives ? PovGemsH + 12f : 0f);
             _skills.Show(_onSkills, p);
             bool lips = _lips.Count > 0;
             if (lips)
