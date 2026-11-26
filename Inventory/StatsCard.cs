@@ -16,7 +16,53 @@ namespace Jatify.UI
         private readonly ThemeData _t;
         private string _key; private float _next;
         internal const float Needed = 210f;
-        internal float Height => 210f + (_fxCount > 0 ? 34f + ((_fxCount + 6) / 7) * 36f : 0f);   // grows with the effects block
+        internal float Height => (_povH > 0f ? 36f + _povH + 14f : 210f) + (_fxCount > 0 ? 34f + ((_fxCount + 6) / 7) * 36f : 0f);   // grows with the effects block
+        // Path of Valheiman: its character sheet's rows instead of ours (it has its own armour, block and resistances), its
+        // Damage / Defence / Other lists picked with small pills
+        private TextMeshProUGUI _povL, _povR; private float _povH; private string _povKey; private RectTransform _povTabs;
+        private readonly List<(string name, bool open, System.Action press)> _tabs = new List<(string, bool, System.Action)>();
+        private bool PovTick()
+        {
+            var rows = Pov.StatRows(); if (rows == null || rows.Count == 0) { _povH = 0f; return false; }
+            if (_povL == null)
+            {
+                _povL = Kit.Text(_root, "PovLabels", "", Fonts.Medium, 12.5f, Theme.C(_t.dim)); _povL.richText = true; _povL.lineSpacing = 18f;
+                _povR = Kit.Text(_root, "PovValues", "", Fonts.Medium, 12.5f, Color.white); _povR.richText = true; _povR.lineSpacing = 18f; _povR.alignment = TextAlignmentOptions.TopRight;
+                _povTabs = Kit.Node(_root, "PovTabs");
+            }
+            Pov.StatTabs(_tabs);
+            var l = new System.Text.StringBuilder(); var r = new System.Text.StringBuilder(); int lines = 0, tabsAt = -1;
+            for (int i = 0; i < rows.Count && lines < 40; i++)
+            {
+                var row = rows[i];
+                if (tabsAt < 0 && row.Kind == 1 && i > 0 && rows[i - 1].Label != null && row.Label != "Resistances" && rows[i - 1].Kind != 1 && lines > 8) { tabsAt = lines; l.Append("\n\n"); r.Append("\n\n"); lines += 2; }   // the pills' line, before the first list heading
+                // every line the same height in both columns (a smaller size on one side only let the values drift down the list)
+                if (row.Kind == 1) { l.Append($"<color={Hex(_t.mute)}><cspace=1.5><b>{row.Label.ToUpperInvariant()}</b></cspace></color>\n"); r.Append("\n"); }
+                else if (row.Kind == 2) { l.Append($"<color={Hex(_t.mute)}>{row.Label}</color>\n"); r.Append("\n"); }
+                else { l.Append(row.Label).Append("\n"); r.Append(row.Value).Append("\n"); }
+                lines++;
+            }
+            string key = l.ToString() + r + string.Join(",", _tabs.ConvertAll(t => t.name + t.open));
+            float line = 12.5f * 1.2f + 18f * 0.125f;
+            if (key != _povKey)
+            {
+                _povKey = key; _povL.text = l.ToString(); _povR.text = r.ToString();
+                _povH = Mathf.Max(_povL.GetPreferredValues(_povL.text, 240f, 0f).y, lines * line);
+                _povL.rectTransform.At(0, 36, 240, _povH); _povR.rectTransform.At(110, 36, 130, _povH); _povL.textWrappingMode = TextWrappingModes.NoWrap; _povL.overflowMode = TextOverflowModes.Overflow;
+                for (int i = _povTabs.childCount - 1; i >= 0; i--) Object.Destroy(_povTabs.GetChild(i).gameObject);
+                float per = _povH / Mathf.Max(1, lines), x = 0f;
+                _povTabs.At(0, 36 + (tabsAt < 0 ? 0 : tabsAt) * per + 4f, 240, 24); _povTabs.gameObject.SetActive(tabsAt >= 0 && _tabs.Count > 1);
+                foreach (var (name, open, press) in _tabs)
+                {
+                    var tx = Kit.Text(_povTabs, "T", name, Fonts.Medium, 11.5f, open ? Color.white : Theme.C(_t.dim)); float w = Kit.W(tx) + 16f; if (x + w > 240f) { Object.Destroy(tx.gameObject); break; }
+                    var (b, f) = Kit.Box(_povTabs, name, open ? Color.Lerp(Theme.C(_t.raised2), Theme.C(_t.accent), 0.45f) : Theme.C(_t.raised2), Theme.C(_t.line2), 7); b.rectTransform.At(x, 0, w, 22); b.raycastTarget = true;
+                    tx.transform.SetParent(b.transform, false); tx.alignment = TextAlignmentOptions.Center; tx.rectTransform.Fill(); tx.raycastTarget = false;
+                    var act = press; Kit.Lit(b.gameObject.AddComponent<UnityEngine.UI.Button>(), f).onClick.AddListener(() => { act(); _next = 0f; });
+                    x += w + 5f;
+                }
+            }
+            return true;
+        }
         private readonly RectTransform _fx; private readonly TextMeshProUGUI _fxLabel;
         private int _fxCount; private string _fxKey;
         private readonly List<StatusEffect> _effects = new List<StatusEffect>();
@@ -79,6 +125,12 @@ namespace Jatify.UI
             if (p == null || !_root.gameObject.activeInHierarchy || Time.unscaledTime < _next) return;
             TickEffects(p);
             _next = Time.unscaledTime + 0.5f;
+            bool pov = Pov.Drives && PovTick();
+            foreach (var g in new UnityEngine.UI.Graphic[] { _left, _right, _resist }) if (g.gameObject.activeSelf == pov) g.gameObject.SetActive(!pov);
+            var ownLabel = _root.Find("ResistLabel"); if (ownLabel != null && ownLabel.gameObject.activeSelf == pov) ownLabel.gameObject.SetActive(!pov);
+            if (_povL != null) { if (_povL.gameObject.activeSelf != pov) { _povL.gameObject.SetActive(pov); _povR.gameObject.SetActive(pov); if (!pov) _povTabs.gameObject.SetActive(false); } }
+            float fxTop = pov ? 36f + _povH + 14f : 214f; _fxLabel.rectTransform.At(0, fxTop, 240, 14); _fx.At(0, fxTop + 20f, 240, 120);
+            if (pov) return;
             int armour = Mathf.RoundToInt(p.GetBodyArmor());
             float w = p.GetInventory().GetTotalWeight(), max = p.GetMaxCarryWeight();
             int move = Mathf.RoundToInt(p.GetEquipmentMovementModifier() * 100f);

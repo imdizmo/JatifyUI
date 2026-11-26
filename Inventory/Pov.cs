@@ -178,6 +178,80 @@ namespace Jatify.UI
             if (_hudOwn.alpha != 0f) { _hudOwn.alpha = 0f; _hudOwn.blocksRaycasts = false; }
         }
 
+        // PoV's character sheet, read off its own stats page (it has no public list of these, formatted): kind 0 a "label value"
+        // row, 1 a heading, 2 a note under the row before. The page is kept switched on but unseen, so PoV keeps it up to date.
+        internal struct StatRow { internal int Kind; internal string Label, Value; }
+        private static readonly System.Collections.Generic.List<StatRow> _stat = new System.Collections.Generic.List<StatRow>();
+        private static readonly System.Collections.Generic.List<TMPro.TMP_Text> _tx = new System.Collections.Generic.List<TMPro.TMP_Text>();
+        private static readonly System.Text.RegularExpressions.Regex Tags = new System.Text.RegularExpressions.Regex("</?(link|u|b|i|size|color|sprite|font|material|mark|nobr)[^>]*>");
+        private static string Plain(TMPro.TMP_Text t) => t == null ? "" : Tags.Replace(t.text ?? "", "").Trim();
+        internal static System.Collections.Generic.List<StatRow> StatRows()
+        {
+            _stat.Clear(); if (!Drives || _sheet == null) return null;
+            var page = _sheet.Find("Character stats"); if (page == null) return null;
+            // its sheet object: shown (its own switch, so it refreshes) and ticked by us, since PoV only does that on its Stats layer
+            var stats = _sheetObj != null ? AccessTools.Property(_sheetObj.GetType(), "StatsSheet")?.GetValue(_sheetObj) : null; if (stats == null) return null;
+            if (!page.gameObject.activeSelf) AccessTools.Method(stats.GetType(), "Show")?.Invoke(stats, new object[] { true });
+            AccessTools.Method(stats.GetType(), "Tick")?.Invoke(stats, new object[] { Player.m_localPlayer });
+            var cg = page.GetComponent<UnityEngine.CanvasGroup>() ?? page.gameObject.AddComponent<UnityEngine.CanvasGroup>(); if (cg.alpha != 0f) { cg.alpha = 0f; cg.blocksRaycasts = false; }
+            try
+            {
+                var head = page.Find("Header");
+                if (head != null)
+                {
+                    string level = ""; var attrs = new System.Collections.Generic.List<string>();
+                    foreach (UnityEngine.Transform c in head)
+                    {
+                        if (c.name == "Text" && c.GetSiblingIndex() == 1) level = Plain(c.GetComponent<TMPro.TMP_Text>());
+                        else if (c.name.StartsWith("Attribute")) { c.GetComponentsInChildren(false, _tx); if (_tx.Count >= 2) attrs.Add(Plain(_tx[1]) + " " + Plain(_tx[0])); }
+                    }
+                    if (level.Length > 0) _stat.Add(new StatRow { Kind = 1, Label = level });
+                    foreach (var a in attrs) { int sp = a.LastIndexOf(' '); _stat.Add(new StatRow { Label = a.Substring(0, sp), Value = a.Substring(sp + 1) }); }
+                }
+                foreach (var block in new[] { "Vitals", "Defences", "Resistances" })
+                {
+                    var b = page.Find(block); if (b == null) continue;
+                    if (block == "Resistances") _stat.Add(new StatRow { Kind = 1, Label = "Resistances" });
+                    foreach (UnityEngine.Transform tile in b)
+                    {
+                        if (!tile.gameObject.activeSelf) continue; tile.GetComponentsInChildren(false, _tx); if (_tx.Count < 2) continue;
+                        string sub = _tx.Count > 2 ? Plain(_tx[2]) : "";
+                        if (block == "Resistances") _stat.Add(new StatRow { Label = Plain(_tx[1]), Value = Plain(_tx[0]) + (sub.Length > 0 ? " " + sub : "") });
+                        else { _stat.Add(new StatRow { Label = Plain(_tx[1]), Value = Plain(_tx[0]) }); if (sub.Length > 0) _stat.Add(new StatRow { Kind = 2, Label = sub }); }
+                    }
+                }
+                var list = page.Find("List/Viewport/Content");
+                if (list != null)
+                    foreach (UnityEngine.Transform row in list)
+                    {
+                        if (!row.gameObject.activeSelf) continue;
+                        TMPro.TMP_Text a = null, v = null;
+                        foreach (UnityEngine.Transform c in row) { var t = c.GetComponent<TMPro.TMP_Text>(); if (t == null || !c.gameObject.activeSelf) continue; if (a == null) a = t; else if (v == null) v = t; }
+                        if (a == null) continue;
+                        _stat.Add(v == null ? new StatRow { Kind = 1, Label = Plain(a) } : new StatRow { Label = Plain(a), Value = Plain(v) });
+                    }
+            }
+            catch (Exception e) { Log.Warn("PoV stats page: " + e.Message); }
+            return _stat;
+        }
+        // our Stats tab closed: its sheet off again (unless PoV itself is showing it)
+        internal static void StatsOff()
+        {
+            var page = _sheet != null ? _sheet.Find("Character stats") : null; if (page == null || !page.gameObject.activeSelf || _sheetObj == null) return;
+            var cg = page.GetComponent<UnityEngine.CanvasGroup>(); if (cg == null || cg.alpha != 0f) return;   // not ours to switch
+            var stats = AccessTools.Property(_sheetObj.GetType(), "StatsSheet")?.GetValue(_sheetObj); if (stats != null) AccessTools.Method(stats.GetType(), "Show")?.Invoke(stats, new object[] { false });
+        }
+        // the lists on its sheet: "Damage", "Defence", "Other" ... (its own tab names, in its order), and which is open
+        internal static void StatTabs(System.Collections.Generic.List<(string name, bool open, Action press)> into)
+        {
+            into.Clear(); var tabs = _sheet != null ? _sheet.Find("Character stats/Tabs") : null; if (tabs == null) return;
+            foreach (UnityEngine.Transform c in tabs)
+            {
+                var b = c.GetComponent<UnityEngine.UI.Button>(); var img = c.GetComponent<UnityEngine.UI.Image>(); if (b == null || !c.gameObject.activeSelf) continue;
+                into.Add((c.name.StartsWith("Tab ") ? c.name.Substring(4) : c.name, img != null && img.color.b < 0.9f, () => b.onClick.Invoke()));
+            }
+        }
+
         // where our doll cells are (null while the doll is not showing)
         internal static void Tidy(InventoryGui g, Func<string, UnityEngine.RectTransform> doll, Func<int, UnityEngine.RectTransform> extra, Func<int, int, UnityEngine.RectTransform> quick, Func<string, UnityEngine.RectTransform> spot, Func<int, UnityEngine.RectTransform> pouchCell, Func<int, int, UnityEngine.RectTransform> popCell)
         {
@@ -301,10 +375,9 @@ namespace Jatify.UI
         // buttons, which PoV clones from Valheim's Craft button and so arrive wearing our orange "Craft" face, get their own
         // text back on a dark pill; and the copy of the hotbar it lays out in that mode is not shown (ours is in the panel).
         private static UnityEngine.RectTransform _pageBack; private static float _pagesAt; private static readonly UnityEngine.Vector3[] _craftAt = new UnityEngine.Vector3[4]; private static bool _craftSeen;
-        // Our Character / Skills / Stats tabs lead (user): Skills opens PoV's skill-gem page and Stats its character sheet, in the
-        // crafting panel's place; Character brings crafting back. PoV's own strip of three tabs and its two mode pills are not
+        // PoV's skills and stats live inside our own Skills and Stats tabs (user), so crafting stays where it is. PoV's own strip of three tabs and its two mode pills are not
         // shown; a button of ours under the doll opens its appearance page (until the user says where that goes).
-        internal static int OurPage; private static int _ledPage = -1; private static bool _appearanceAsked;
+        internal static int OurPage; private static bool _appearanceAsked;
         internal static void ToggleAppearance() => _appearanceAsked = true;
         internal static bool AppearanceOn => OurPage == 0 && InventoryGui.instance != null && !InventoryGui.instance.m_crafting.gameObject.activeSelf;
         private static void Lead(InventoryGui g)
@@ -319,16 +392,8 @@ namespace Jatify.UI
                 if (c.name == "Crafting") craft = b;
                 else if (c.name == "Character") chr = b;
             }
-            if (OurPage != _ledPage)
-            {
-                bool first = _ledPage < 0; _ledPage = OurPage;
-                if (!first || OurPage != 0)
-                {
-                    if (OurPage == 0) { if (pages) craft?.onClick.Invoke(); }
-                    else { if (!pages) chr?.onClick.Invoke(); Press(strip, OurPage == 1 ? "Tab Skills" : "Tab Stats"); }
-                }
-            }
-            else if (_appearanceAsked)
+            if (OurPage != 2) StatsOff();
+            if (_appearanceAsked)
             {   // our Appearance button: PoV's appearance page for the worn piece, or back to crafting
                 if (pages) craft?.onClick.Invoke(); else { chr?.onClick.Invoke(); Press(strip, "Tab Appearance"); }
             }

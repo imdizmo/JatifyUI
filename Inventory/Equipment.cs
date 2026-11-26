@@ -40,6 +40,7 @@ namespace Jatify.UI
         private readonly SkillsList _skills;
         private int _page; private bool _onSkills => _page == 1;
         internal static bool ForceSkills; // dev
+        internal static int ForcePage = -1; // dev: 0 character, 1 skills, 2 stats
         private Image _tabChar, _tabSkills, _tabCharI, _tabSkillsI, _tabStats, _tabStatsI; private RectTransform _mods; private TextMeshProUGUI _tabCharT, _tabSkillsT, _tabStatsT; private RectTransform _pvp;
         private readonly ThemeData _t;
 
@@ -316,6 +317,7 @@ namespace Jatify.UI
         {
             if (p != null && _name != null && _name.text.Length == 0) _name.text = p.GetPlayerName();   // once: a name can't change in the world
             if (ForceSkills) { _page = 1; ForceSkills = false; }
+            if (ForcePage >= 0) { _page = ForcePage; ForcePage = -1; }
             if (ModsCount == 0 && _page == 3) _page = 0;
             if (_mods != null && _mods.gameObject.activeSelf != (_page == 3)) _mods.gameObject.SetActive(_page == 3);
             if (_doll.gameObject.activeSelf != (_page == 0)) _doll.gameObject.SetActive(_page == 0);
