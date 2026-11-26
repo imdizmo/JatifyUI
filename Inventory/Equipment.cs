@@ -40,8 +40,9 @@ namespace Jatify.UI
         private readonly SkillsList _skills;
         private int _page; private bool _onSkills => _page == 1;
         // Path of Valheiman's skill-gem board: a place for it at the top of our Skills page (PoV lays its board out to fit)
-        internal const float PovGemsH = 380f; private RectTransform _gems;
-        internal RectTransform PovGems => _page == 1 && _root.gameObject.activeInHierarchy ? (_gems != null ? _gems : _gems = Kit.Node(_root, "pov-gems").At(0, 44, 240, PovGemsH)) : null;
+        internal const float PovGemsUp = 26f;   // PoV leaves a band above its first line: the board's place starts that much higher (user)
+        internal const float PovGemsH = 380f; private RectTransform _gems; private RectTransform _gemLine; private TextMeshProUGUI _gemNote;
+        internal RectTransform PovGems => _page == 1 && _root.gameObject.activeInHierarchy ? (_gems != null ? _gems : _gems = Kit.Node(_root, "pov-gems").At(0, 44 - PovGemsUp, 240, PovGemsH)) : null;
         internal static bool ForceSkills; // dev
         internal static int ForcePage = -1; // dev: 0 character, 1 skills, 2 stats
         private Image _tabChar, _tabSkills, _tabCharI, _tabSkillsI, _tabStats, _tabStatsI; private RectTransform _mods; private TextMeshProUGUI _tabCharT, _tabSkillsT, _tabStatsT; private RectTransform _pvp;
@@ -324,8 +325,22 @@ namespace Jatify.UI
             if (ModsCount == 0 && _page == 3) _page = 0;
             if (_mods != null && _mods.gameObject.activeSelf != (_page == 3)) _mods.gameObject.SetActive(_page == 3);
             if (_doll.gameObject.activeSelf != (_page == 0)) _doll.gameObject.SetActive(_page == 0);
-            _skills.Down(Pov.Drives ? PovGemsH + 12f : 0f);
-            _skills.Show(_onSkills, p);
+            _skills.Down(Pov.Drives ? PovGemsH - PovGemsUp + 34f : 0f);
+            bool frozen = Pov.SkillsFrozen;
+            _skills.Show(_onSkills && !frozen, p);
+            if (Pov.Drives)
+            {   // a divider between PoV's skill gems and Valheim's skills (user); while PoV holds those at a fixed level, a line saying so instead of a list of zeros
+                if (_gemLine == null)
+                {
+                    _gemLine = Kit.Node(_root, "pov-skill-divider").At(0, 44 - PovGemsUp + PovGemsH + 6f, 240, 60);
+                    Kit.Img(_gemLine, "Line", null, Theme.C(_t.line2)).rectTransform.At(0, 0, 240, 1);
+                    var l = Kit.Text(_gemLine, "Label", "VALHEIM SKILLS", Fonts.Mono, 11f, Theme.C(_t.mute)); l.characterSpacing = 8f; l.rectTransform.At(0, 9, 150, 14);
+                    _gemNote = Kit.Text(_gemLine, "Note", "Held at a fixed level by Path of Valheiman: its tree is what makes the character stronger.", Fonts.Medium, 12f, Theme.C(_t.dim));
+                    _gemNote.textWrappingMode = TextWrappingModes.Normal; _gemNote.rectTransform.At(0, 28, 240, 34);
+                }
+                if (_gemLine.gameObject.activeSelf != _onSkills) _gemLine.gameObject.SetActive(_onSkills);
+                if (_gemNote.gameObject.activeSelf != frozen) _gemNote.gameObject.SetActive(frozen);
+            }
             bool lips = _lips.Count > 0;
             if (lips)
             {   // Minimal: the open lip in the window's glass, the others darker; no underline

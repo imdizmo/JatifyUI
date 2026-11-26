@@ -103,6 +103,17 @@ namespace Jatify.UI
         }
 
         private static readonly System.Collections.Generic.Dictionary<UnityEngine.RectTransform, bool> _tabOpen = new System.Collections.Generic.Dictionary<UnityEngine.RectTransform, bool>();
+        // PoV holds Valheim's own skills at a fixed level (its "Disable vanilla progression", on by default)
+        private static PropertyInfo _frozen; private static bool _frozenAsked;
+        internal static bool SkillsFrozen
+        {
+            get
+            {
+                if (!Drives) return false;
+                if (!_frozenAsked) { _frozenAsked = true; _frozen = AccessTools.Property(_on.DeclaringType.Assembly.GetType("Valheiman.Api.SkillFreeze"), "Frozen"); }
+                try { return _frozen != null && (bool)_frozen.GetValue(null); } catch { return false; }
+            }
+        }
         internal static UnityEngine.RectTransform Gems;   // our Skills page's place for the board, or null while that page is closed
         private static void GemsShow(ref bool on) { if (Gems != null) on = true; }
         private static void GemsFit(ref UnityEngine.Vector2 pos, ref UnityEngine.Vector2 sz)

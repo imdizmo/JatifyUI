@@ -603,7 +603,7 @@ namespace Jatify.UI
         private static float StatsH => _stats != null ? _stats.Height : StatsCard.Needed;
         // the left column's end: the Stats tab's card, or the character / skills page (with other mods' slots under it); nothing folded
         private const float StatsTabTop = 67f + 44f + 32f;
-        private static float LeftBottom => Narrow ? 0f : _eq != null && _eq.OnStats ? StatsTabTop + StatsH : _eq != null && _eq.OnSkills && Pov.Drives ? 67f + 420f + 32f + Equipment.PovGemsH + 12f : 67f + 420f + 32f + Equipment.ExtraRowsBelow(ExtraCount) + EsBelow;
+        private static float LeftBottom => Narrow ? 0f : _eq != null && _eq.OnStats ? StatsTabTop + StatsH : _eq != null && _eq.OnSkills && Pov.Drives ? (Pov.SkillsFrozen ? 67f + 44f + Equipment.PovGemsH - Equipment.PovGemsUp + 6f + 70f + 32f : 67f + 420f + 32f + Equipment.PovGemsH - Equipment.PovGemsUp + 34f) : 67f + 420f + 32f + Equipment.ExtraRowsBelow(ExtraCount) + EsBelow;
         private static float PanelBottom => !Cfg.Minimal && Pov.Drives ? Mathf.Max(PanelBottomOwn, PovBottom) : PanelBottomOwn;
         private static float PanelBottomOwn => Cfg.Minimal ? Mathf.Max(TrashTop + 60f, StatsTop + StatsH) : Folded ? Mathf.Max(GridBottom, LeftBottom)   // folded: the panel ends under the bag (the trash is an edge tab now)
             : BeltRows ? Mathf.Max(BeltTop + BeltH - 7f, LeftBottom)
