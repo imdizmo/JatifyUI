@@ -546,6 +546,21 @@ namespace Jatify.UI
         private static float PovButtonsTop => GridBottom + 12f + 2f * (PovLabel + Slot) + 14f;
         private static float PovBottom => PovButtonsTop + 32f + 18f;
         private static readonly Dictionary<string, RectTransform> _povSpots = new Dictionary<string, RectTransform>();
+        private static Image _povLook;
+        private static void PovAppearance()
+        {
+            if (!Pov.Drives || Cfg.Minimal || _eq == null || _frame == null) return;
+            if (_povLook == null)
+            {
+                var t = Plugin.Instance.ThemeData; var doll = _eq.ExtraCell(0).parent;
+                var (line, fill) = Kit.Box(doll, "pov-appearance", Theme.C(t.raised2), Theme.C(t.line2), 8); _povLook = fill; line.raycastTarget = true;
+                var tx = Kit.Text(line.rectTransform, "T", "Appearance", Fonts.Medium, 13f, Color.white); tx.alignment = TMPro.TextAlignmentOptions.Center; tx.rectTransform.Fill(); tx.raycastTarget = false;
+                Kit.Lit(line.gameObject.AddComponent<Button>(), fill).onClick.AddListener(Pov.ToggleAppearance);
+            }
+            ((RectTransform)_povLook.transform.parent).At(0f, 289f + 44f + 12f + Equipment.ExtraRowsBelow(ExtraCount), 240f, 30f);
+            var c = Pov.AppearanceOn ? Color.Lerp(Theme.C(Plugin.Instance.ThemeData.raised2), Theme.C(Plugin.Instance.ThemeData.accent), 0.45f) : Theme.C(Plugin.Instance.ThemeData.raised2);
+            if (_povLook.color != c) _povLook.color = c;
+        }
         private static readonly RectTransform[] _povTabs = new RectTransform[2], _povPops = new RectTransform[2]; private static readonly RectTransform[][] _povPopCells = new RectTransform[2][];
         internal static void PovPopToggle(int i)
         {
@@ -564,8 +579,6 @@ namespace Jatify.UI
             float right = 285f + 8f * Pitch - Gap;
             switch (name)
             {
-                case "tab0": return rt.At(285f, PovButtonsTop, 219f, 32f);
-                case "tab1": return rt.At(285f + 225f, PovButtonsTop, 219f, 32f);
                 case "settings": return rt.At(right - 66f, PovButtonsTop + 1f, 30f, 30f);
                 case "hud": return rt.At(right - 30f, PovButtonsTop + 1f, 30f, 30f);
                 default:
@@ -1124,7 +1137,7 @@ namespace Jatify.UI
             }
             var counts = $"{slots} SLOTS · USED {used} · LOCKED {locked}";
             if (_invLabel != null && counts != _countsShown) { _countsShown = counts; _invLabel.text = counts; }
-            LayNarrow(); Pov.Tidy(_for, n => _eq?.DollCell(n), i => _eq?.DollCell("Head") != null ? _eq.ExtraCell(i) : null, PovCell, PovSpot, i => _eq?.PouchCell(i), PovPopCell); LayBelts(); TickModButtons();   // the row count can change (settings, Valheim's own rows)
+            LayNarrow(); Pov.OurPage = _eq == null ? 0 : _eq.OnSkills ? 1 : _eq.OnStats ? 2 : 0; PovAppearance(); Pov.Tidy(_for, n => _eq?.DollCell(n), i => _eq?.DollCell("Head") != null ? _eq.ExtraCell(i) : null, PovCell, PovSpot, i => _eq?.PouchCell(i), PovPopCell); LayBelts(); TickModButtons();   // the row count can change (settings, Valheim's own rows)
             int w = Mathf.RoundToInt(p.GetInventory().GetTotalWeight()), m = Mathf.RoundToInt(p.GetMaxCarryWeight());
             if (_weight != null && (w != _wShown || m != _wMaxShown))
             {

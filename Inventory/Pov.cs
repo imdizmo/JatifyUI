@@ -75,7 +75,7 @@ namespace Jatify.UI
             var f = e.ConfigFile; bool save = f.SaveOnConfigSet;
             f.SaveOnConfigSet = false; e.Value = value; f.SaveOnConfigSet = save;
         }
-        internal static void Restore() { foreach (var e in _wasOn) Quiet(e, true); _wasOn.Clear(); if (_hudOwn != null) { _hudOwn.alpha = 1f; _hudOwn.blocksRaycasts = true; } }
+        internal static void Restore() { foreach (var e in _wasOn) Quiet(e, true); _wasOn.Clear(); if (_hudOwn != null) { _hudOwn.alpha = 1f; _hudOwn.blocksRaycasts = true; } if (_pageBack != null) UnityEngine.Object.Destroy(_pageBack.gameObject); }
         internal static void Hook(Harmony h)
         {
             if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(Guid, out var info) || info.Instance == null) return;
@@ -213,6 +213,7 @@ namespace Jatify.UI
                         var c = _sheet.Find(Pouches[g][i]) as UnityEngine.RectTransform; if (c == null || !c.gameObject.activeSelf) continue;
                         Layered(c, _popCell(g, i));
                 }
+                Pages();
                 TrashPlate(true);
                 var info = InventoryGui.instance != null ? InventoryGui.instance.m_info : null;
                 if (info != null)
@@ -232,13 +233,7 @@ namespace Jatify.UI
                 for (int i = 0; i < _sheet.childCount; i++)
                 {   // its two tabs, by name (the portrait is also called "Character", so: the ones that are buttons)
                     var c = _sheet.GetChild(i) as UnityEngine.RectTransform; if (c == null || !c.gameObject.activeSelf || c.GetComponent<UnityEngine.UI.Button>() == null) continue;
-                    if (c.name != "Crafting" && c.name != "Character") continue;
-                    // PoV tints the open tab gold and the other white: ours are a dark pill, the open one tinted with the accent
-                    var img = c.GetComponent<UnityEngine.UI.Image>(); if (img == null) continue;
-                    var t = Plugin.Instance.ThemeData; UnityEngine.Color idle = Theme.C(t.raised2), open = UnityEngine.Color.Lerp(Theme.C(t.raised2), Theme.C(t.accent), 0.45f);
-                    if (img.color != idle && img.color != open) _tabOpen[c] = img.color.b < 0.9f;   // PoV just wrote its own colour
-                    Over(c, _spot(c.name == "Crafting" ? "tab0" : "tab1"), 8);
-                    img.color = _tabOpen.TryGetValue(c, out var on) && on ? open : idle;
+                    if (c.name == "Crafting" || c.name == "Character") Over(c, null);   // its two mode pills: our own tabs and button lead now (user)
                 }
                 if (_sheetObj != null)
                     foreach (var (field, spot) in Buttons)
@@ -299,6 +294,97 @@ namespace Jatify.UI
         {
             if (!Drives || _plate == null || !(_act?.GetValue(_plate) is Action act)) return false;
             act(); return true;
+        }
+
+        // PoV's Character tab: it hides Valheim's crafting panel (ours lives in it) and shows its own pages (appearance, skills,
+        // stats) in that place, on the wooden board we do not show. So: a glass panel of ours behind them while they are up; its
+        // buttons, which PoV clones from Valheim's Craft button and so arrive wearing our orange "Craft" face, get their own
+        // text back on a dark pill; and the copy of the hotbar it lays out in that mode is not shown (ours is in the panel).
+        private static UnityEngine.RectTransform _pageBack; private static float _pagesAt; private static readonly UnityEngine.Vector3[] _craftAt = new UnityEngine.Vector3[4]; private static bool _craftSeen;
+        // Our Character / Skills / Stats tabs lead (user): Skills opens PoV's skill-gem page and Stats its character sheet, in the
+        // crafting panel's place; Character brings crafting back. PoV's own strip of three tabs and its two mode pills are not
+        // shown; a button of ours under the doll opens its appearance page (until the user says where that goes).
+        internal static int OurPage; private static int _ledPage = -1; private static bool _appearanceAsked;
+        internal static void ToggleAppearance() => _appearanceAsked = true;
+        internal static bool AppearanceOn => OurPage == 0 && InventoryGui.instance != null && !InventoryGui.instance.m_crafting.gameObject.activeSelf;
+        private static void Lead(InventoryGui g)
+        {
+            bool pages = !g.m_crafting.gameObject.activeSelf;
+            var strip = _sheet.Find("Character layer");
+            if (strip != null) { var cg = strip.GetComponent<UnityEngine.CanvasGroup>() ?? strip.gameObject.AddComponent<UnityEngine.CanvasGroup>(); if (cg.alpha != 0f) { cg.alpha = 0f; cg.blocksRaycasts = false; } }
+            UnityEngine.UI.Button craft = null, chr = null;
+            for (int i = 0; i < _sheet.childCount; i++)
+            {
+                var c = _sheet.GetChild(i); var b = c.GetComponent<UnityEngine.UI.Button>(); if (b == null) continue;
+                if (c.name == "Crafting") craft = b;
+                else if (c.name == "Character") chr = b;
+            }
+            if (OurPage != _ledPage)
+            {
+                bool first = _ledPage < 0; _ledPage = OurPage;
+                if (!first || OurPage != 0)
+                {
+                    if (OurPage == 0) { if (pages) craft?.onClick.Invoke(); }
+                    else { if (!pages) chr?.onClick.Invoke(); Press(strip, OurPage == 1 ? "Tab Skills" : "Tab Stats"); }
+                }
+            }
+            else if (_appearanceAsked)
+            {   // our Appearance button: PoV's appearance page for the worn piece, or back to crafting
+                if (pages) craft?.onClick.Invoke(); else { chr?.onClick.Invoke(); Press(strip, "Tab Appearance"); }
+            }
+            _appearanceAsked = false;
+        }
+        private static void Press(UnityEngine.Transform strip, string name) { var b = strip != null ? strip.Find(name)?.GetComponent<UnityEngine.UI.Button>() : null; if (b != null) b.onClick.Invoke(); }
+
+        private static void Pages()
+        {
+            var g = InventoryGui.instance; if (g == null) return;
+            Lead(g);
+            var own = g.m_crafting.Find("jatify-panel") as UnityEngine.RectTransform;
+            if (own != null) { own.GetWorldCorners(_craftAt); _craftSeen = true; }   // hidden or not: we place that panel every frame
+            bool pages = !g.m_crafting.gameObject.activeSelf && _craftSeen && _sheet.gameObject.activeInHierarchy;
+            if (pages && _pageBack == null)
+            {
+                for (int i = _sheet.parent.childCount - 1; i >= 0; i--) if (_sheet.parent.GetChild(i).name == "jatify-pov-pages") UnityEngine.Object.Destroy(_sheet.parent.GetChild(i).gameObject);   // one left by an earlier load of ours
+                var t = Plugin.Instance.ThemeData;
+                var (line, _) = Kit.Box(_sheet.parent, "jatify-pov-pages", Theme.C(t.glass), Theme.C(t.line2), 12); _pageBack = line.rectTransform; line.raycastTarget = true;
+            }
+            if (_pageBack != null)
+            {
+                if (_pageBack.gameObject.activeSelf != pages) _pageBack.gameObject.SetActive(pages);
+                if (pages)
+                {
+                    int at = _sheet.GetSiblingIndex(); if (_pageBack.GetSiblingIndex() != at - 1 && _pageBack.GetSiblingIndex() > at) _pageBack.SetSiblingIndex(at);   // under PoV's pages
+                    var p = (UnityEngine.RectTransform)_pageBack.parent; UnityEngine.Vector2 a = p.InverseTransformPoint(_craftAt[0]), b = p.InverseTransformPoint(_craftAt[2]);
+                    _pageBack.anchorMin = _pageBack.anchorMax = new UnityEngine.Vector2(0.5f, 0.5f); _pageBack.pivot = new UnityEngine.Vector2(0.5f, 0.5f);
+                    _pageBack.localPosition = (a + b) * 0.5f; _pageBack.sizeDelta = new UnityEngine.Vector2(UnityEngine.Mathf.Abs(b.x - a.x), UnityEngine.Mathf.Abs(b.y - a.y));
+                }
+            }
+            if (pages)
+            {   // PoV lays its pages over Valheim's crafting panel as it finds it in its own LateUpdate, which can be before we have
+                // put that panel in place for the frame (Valheim's animator moves it first): the pages sat a step to the right
+                ((UnityEngine.RectTransform)g.m_crafting).GetWorldCorners(_a);
+                foreach (var name in new[] { "Appearance grid", "Skill board", "Character stats" })
+                {
+                    var pg = _sheet.Find(name) as UnityEngine.RectTransform; if (pg == null || !pg.gameObject.activeSelf) continue;
+                    pg.GetWorldCorners(_b); var d = _a[1] - _b[1]; if (d.sqrMagnitude > 0.0001f) pg.position += d;
+                }
+            }
+            for (int i = 0; i < _sheet.childCount; i++)
+            {   // its copy of the hotbar
+                var c = _sheet.GetChild(i); if (!c.name.StartsWith("Hotbar ") || !c.gameObject.activeSelf) continue;
+                var cg = c.GetComponent<UnityEngine.CanvasGroup>() ?? c.gameObject.AddComponent<UnityEngine.CanvasGroup>(); if (cg.alpha != 0f) { cg.alpha = 0f; cg.blocksRaycasts = false; }
+            }
+            if (UnityEngine.Time.unscaledTime < _pagesAt) return; _pagesAt = UnityEngine.Time.unscaledTime + 0.25f;
+            var th = Plugin.Instance.ThemeData;
+            foreach (var face in _sheet.GetComponentsInChildren<UnityEngine.UI.Image>(true))
+            {
+                if (face.name != "jatify-face") continue;
+                var btn = face.transform.parent;
+                foreach (var tx in btn.GetComponentsInChildren<TMPro.TMP_Text>(true)) if (!tx.transform.IsChildOf(face.transform) && tx.rectTransform.localScale == UnityEngine.Vector3.zero) tx.rectTransform.localScale = UnityEngine.Vector3.one;
+                var bg = btn.GetComponent<UnityEngine.UI.Image>(); if (bg != null) { bg.sprite = Kit.Rounded(8); bg.type = UnityEngine.UI.Image.Type.Sliced; bg.color = Theme.C(th.raised2); }
+                UnityEngine.Object.Destroy(face.gameObject);
+            }
         }
 
         // PoV's label for a cell is the next child: centred above the cell, or not shown
