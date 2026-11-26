@@ -280,16 +280,17 @@ namespace Jatify.UI
         // the figure off (Classic): a name row on top (so all is 30 px lower), and the first ten extra slots in the middle
         internal static bool Compact => !Cfg.Minimal && Cfg.CharacterView != null && !Cfg.CharacterView.Value;
         // Path of Valheiman: the belt is a fifth slot under the legs, and its trinkets fill the right column as big slots (user),
-        // so the rows under the columns start 68 px lower
+        // so the rows under the columns start 90 px lower (the belt, and the second row of rings beside it)
         internal static float Top => Compact ? 30f : 0f;
-        internal static float Lift => -Top - (Pov.Drives ? 68f : 0f);
+        internal static float Lift => -Top - (Pov.Drives ? 90f : 0f);
         private readonly RectTransform[] _povBig = new RectTransform[3];
         internal static RectTransform PovBig(int i)
         {
             var e = _current; if (e == null || e._doll == null || !e._doll.gameObject.activeInHierarchy) return null;
             return e._povBig[i] != null ? e._povBig[i] : e._povBig[i] = Kit.Node(e._doll, "PovBig" + i).At(180, Top + 68 * (i + 1), 60, 60);
         }
-        private static int Mid => Compact ? 10 : 0;
+        // Path of Valheiman with the figure shown: the first six (its rings) beside the belt, two rows of three (user)
+        private static int Mid => Compact ? 10 : Pov.Drives ? 6 : 0;
         internal static int ExtraBeside => Pov.Drives ? 5 : 3;   // PoV: no ammo cell or key pouch on the doll (they are tabs), so a full first row
         internal static float ExtraRowsBelow(int n) => n - Mid <= ExtraBeside ? 0f : (n - Mid - ExtraBeside + ExtraPerRow - 1) / ExtraPerRow * ExtraPitch;   // what the stats card moves down
         private readonly List<RectTransform> _extra = new List<RectTransform>();
@@ -326,7 +327,7 @@ namespace Jatify.UI
             while (_extra.Count <= i)
             {   // the first 3 beside the ammo and key pouch, then rows of 5
                 int all = _extra.Count, n = all - Mid, m = n - ExtraBeside;
-                if (n < 0) { _extra.Add(Kit.Node(_doll, "Extra" + all).At(73 + all % 2 * ExtraPitch, Top + 12 + all / 2 * ExtraPitch, 44, 44)); continue; }
+                if (n < 0) { _extra.Add(Compact ? Kit.Node(_doll, "Extra" + all).At(73 + all % 2 * ExtraPitch, Top + 12 + all / 2 * ExtraPitch, 44, 44) : Kit.Node(_doll, "Extra" + all).At(96 + all % 3 * ExtraPitch, 280 + all / 3 * ExtraPitch, 44, 44)); continue; }
                 _extra.Add(Kit.Node(_doll, "Extra" + all).At(n < ExtraBeside ? (Pov.Drives ? n * ExtraPitch : 104 + n * 46) : m % ExtraPerRow * ExtraPitch, n < ExtraBeside ? 289 - Lift : 289 - Lift + ExtraPitch + m / ExtraPerRow * ExtraPitch, 44, 44));
             }
             return _extra[i];
