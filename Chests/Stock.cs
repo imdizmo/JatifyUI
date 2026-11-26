@@ -174,9 +174,32 @@ namespace Jatify.UI
         internal static int InChests(Player p, string name)
         {
             if (p == null) return 0;
+            if (Pov.Drives) return PovCount(p, name);
             if (Other) return OtherCount(p, name);   // the other mod pays: count what it would take, by its own rules
             if (!On) return 0;
             Near(p); return _totals.TryGetValue(name, out var n) ? n : 0;
+        }
+
+        // Path of Valheiman pays: it has no public count, so its own (ChestsNow says whether its chest crafting applies to what
+        // is being crafted or placed now, Chests the boxes in its reach for this station, InBoxes the count). Any part missing in
+        // another version: the bag only, said once.
+        private static System.Reflection.MethodInfo _povNow, _povChests, _povIn; private static bool _povLooked;
+        private static int PovCount(Player p, string name)
+        {
+            if (!_povLooked)
+            {
+                _povLooked = true;
+                _povNow = AccessTools.Method(Types.Find("PassiveTree.CraftAttributes"), "ChestsNow");
+                var c = Types.Find("PassiveTree.Conveniences"); _povChests = AccessTools.Method(c, "Chests", new[] { typeof(Player) }); _povIn = AccessTools.Method(c, "InBoxes");
+                if (_povNow == null || _povChests == null || _povIn == null) Log.Warn("Path of Valheiman: its chest count was not found, the crafting panel counts the bag only (it still takes from chests)");
+            }
+            if (_povNow == null || _povChests == null || _povIn == null) return 0;
+            try
+            {
+                if (!(bool)_povNow.Invoke(null, new object[] { p, null })) return 0;
+                return (int)_povIn.Invoke(null, new[] { name, _povChests.Invoke(null, new object[] { p }) });
+            }
+            catch (Exception e) { Log.Warn("Path of Valheiman chest count: " + (e.InnerException ?? e).Message); _povNow = null; return 0; }
         }
 
         // bag + chests (what crafting may use)

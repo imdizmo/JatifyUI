@@ -18,12 +18,20 @@ namespace Jatify.UI
 
         // PoV's "Box radius" switch (shows how far its craft-from-chests reaches; there once a craft node gives that): it sat
         // left of Valheim's craft button, which here is over our recipe list. One of our chips, on the Craft / Upgrade row's right.
-        private static RectTransform _radius; internal static bool ForceRadius; private static readonly Vector3[] _rc = new Vector3[4];
+        private static RectTransform _radius; internal static bool ForceRadius; private static float _radiusAsked; private static PropertyInfo _radiusOn; private static readonly Vector3[] _rc = new Vector3[4];
         private static void Radius()
         {
             var g = InventoryGui.instance; if (g == null || g.m_craftButton == null || g.m_crafting == null || !InventoryGui.IsVisible()) return;
             if (_radius == null) { _radius = g.m_craftButton.transform.parent.Find("Btn_Box radius") as RectTransform; if (_radius == null) return; }
             if (ForceRadius && !_radius.gameObject.activeSelf) _radius.gameObject.SetActive(true);
+            // PoV switches the button off while no node gives chest crafting, and its watcher sits on the button itself, so it
+            // never runs again to switch it back on (until a relog): woken here when PoV says chest crafting is there
+            if (!_radius.gameObject.activeSelf && Time.unscaledTime > _radiusAsked)
+            {
+                _radiusAsked = Time.unscaledTime + 0.5f;
+                if (_radiusOn == null) _radiusOn = AccessTools.Property(BepInEx.Bootstrap.Chainloader.PluginInfos[Pov.Guid].Instance.GetType().Assembly.GetType("Valheiman.Api.Conveniences"), "CraftFromChests");
+                if (_radiusOn != null && (bool)_radiusOn.GetValue(null)) _radius.gameObject.SetActive(true);
+            }
             if (!_radius.gameObject.activeSelf) return;
             var th = Plugin.Instance.ThemeData;
             var shadow = _radius.Find("SurfaceShadow")?.GetComponent<Image>(); if (shadow != null && shadow.enabled) shadow.enabled = false;
