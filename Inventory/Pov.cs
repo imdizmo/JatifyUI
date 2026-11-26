@@ -531,6 +531,8 @@ namespace Jatify.UI
             var pop = _sheet.Find("Settings") as UnityEngine.RectTransform; if (pop == null || !pop.gameObject.activeSelf) return;
             var th = Plugin.Instance.ThemeData; UnityEngine.Color glass = Theme.C(th.glass); glass.a = UnityEngine.Mathf.Max(glass.a, 0.97f);
             var wood = pop.Find("Crafting wood") as UnityEngine.RectTransform; var wi = wood != null ? wood.GetComponent<UnityEngine.UI.Image>() : null;
+            // the popup's own see-through rectangle still reaches down over the reset line we hide, and so over our gear button: it took the click that should close it (user)
+            var whole = pop.GetComponent<UnityEngine.UI.Image>(); if (whole != null && whole.raycastTarget) whole.raycastTarget = false;
             if (wi != null)
             {
                 if (wi.sprite != Kit.Rounded(12)) { wi.sprite = Kit.Rounded(12); wi.type = UnityEngine.UI.Image.Type.Sliced; }
