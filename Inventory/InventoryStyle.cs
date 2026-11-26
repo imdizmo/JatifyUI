@@ -579,8 +579,7 @@ namespace Jatify.UI
             float right = 285f + 8f * Pitch - Gap;
             switch (name)
             {
-                case "settings": return rt.At(right - 66f, PovButtonsTop + 1f, 30f, 30f);
-                case "hud": return rt.At(right - 30f, PovButtonsTop + 1f, 30f, 30f);
+                case "settings": return rt.At(right - 30f, PovButtonsTop + 1f, 30f, 30f);
                 default:
                     if (_eq?.DollCell("Head") == null) return null;
                     int i = name == "ammo" ? 0 : name == "utility" ? 1 : 2;

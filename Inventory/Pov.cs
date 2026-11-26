@@ -127,7 +127,7 @@ namespace Jatify.UI
         private static object _sheetObj;
         private static void AfterTick(object __instance) { _sheetObj = __instance; Lay(); }
         // PoV's buttons have no names: its sheet's own fields say which is which. (field, our spot); a null spot hides it
-        private static readonly (string field, string spot)[] Buttons = { ("foldTab", null), ("settingsButton", "settings"), ("hudEditButton", "hud"), ("ammoButton", null), ("utilityButton", null),
+        private static readonly (string field, string spot)[] Buttons = { ("foldTab", null), ("settingsButton", "settings"), ("hudEditButton", null), ("ammoButton", null), ("utilityButton", null),
             ("keysButton", null) };   // its three row switches: those rows are always on our doll, the keys in our pouch
         private static Func<string, UnityEngine.RectTransform> _spot;
 
@@ -317,6 +317,7 @@ namespace Jatify.UI
                         Layered(c, _popCell(g, i));
                 }
                 Pages();
+                Settings();
                 TrashPlate(true);
                 var info = InventoryGui.instance != null ? InventoryGui.instance.m_info : null;
                 if (info != null)
@@ -518,6 +519,46 @@ namespace Jatify.UI
                 foreach (var tx in btn.GetComponentsInChildren<TMPro.TMP_Text>(true)) if (!tx.transform.IsChildOf(face.transform) && tx.rectTransform.localScale == UnityEngine.Vector3.zero) tx.rectTransform.localScale = UnityEngine.Vector3.one;
                 var bg = btn.GetComponent<UnityEngine.UI.Image>(); if (bg != null) { bg.sprite = Kit.Rounded(8); bg.type = UnityEngine.UI.Image.Type.Sliced; bg.color = Theme.C(th.raised2); }
                 UnityEngine.Object.Destroy(face.gameObject);
+            }
+        }
+
+        // PoV's small equipment settings popup (behind its gear button) in our look: a glass card above our gear button, its
+        // "[x] ..." lines as pills tinted while on. Its HUD-edit button and "Reset HUD cell positions" are gone with its floating
+        // HUD cells (user: they cannot be moved any more, ours show them).
+        private static readonly System.Collections.Generic.Dictionary<TMPro.TMP_Text, bool> _optOn = new System.Collections.Generic.Dictionary<TMPro.TMP_Text, bool>();
+        private static void Settings()
+        {
+            var pop = _sheet.Find("Settings") as UnityEngine.RectTransform; if (pop == null || !pop.gameObject.activeSelf) return;
+            var th = Plugin.Instance.ThemeData; UnityEngine.Color glass = Theme.C(th.glass); glass.a = UnityEngine.Mathf.Max(glass.a, 0.97f);
+            var wood = pop.Find("Crafting wood") as UnityEngine.RectTransform; var wi = wood != null ? wood.GetComponent<UnityEngine.UI.Image>() : null;
+            if (wi != null)
+            {
+                if (wi.sprite != Kit.Rounded(12)) { wi.sprite = Kit.Rounded(12); wi.type = UnityEngine.UI.Image.Type.Sliced; }
+                if (wi.color != glass) wi.color = glass;
+                if (wood.offsetMin.y != 32f) wood.offsetMin = new UnityEngine.Vector2(0f, 32f);   // the card ends above the reset line we do not show
+            }
+            for (int i = 0; i < pop.childCount; i++)
+            {
+                var c = pop.GetChild(i);
+                if (c.name == "Label") { var l = c.GetComponent<TMPro.TMP_Text>(); if (l != null) { if (Fonts.Bold != null && l.font != Fonts.Bold) l.font = Fonts.Bold; if (l.color != UnityEngine.Color.white) l.color = UnityEngine.Color.white; } continue; }
+                var b = c.GetComponent<UnityEngine.UI.Button>(); if (b == null) continue;
+                if (c.name.StartsWith("Reset HUD")) { var cg = c.GetComponent<UnityEngine.CanvasGroup>() ?? c.gameObject.AddComponent<UnityEngine.CanvasGroup>(); if (cg.alpha != 0f) { cg.alpha = 0f; cg.blocksRaycasts = false; } continue; }
+                var tx = c.GetComponentInChildren<TMPro.TMP_Text>(); var img = c.GetComponent<UnityEngine.UI.Image>(); if (tx == null || img == null) continue;
+                string t = tx.text ?? "";
+                if (t.StartsWith("[x] ") || t.StartsWith("[ ] ")) { _optOn[tx] = t[1] == 'x'; tx.text = t.Substring(4); }   // PoV just wrote the line
+                bool on = _optOn.TryGetValue(tx, out var v) && v;
+                if (Fonts.Medium != null && tx.font != Fonts.Medium) tx.font = Fonts.Medium;
+                var ink = on ? UnityEngine.Color.white : Theme.C(th.dim); if (tx.color != ink) tx.color = ink;
+                if (!tx.enableAutoSizing) { tx.enableAutoSizing = true; tx.fontSizeMax = tx.fontSize; tx.fontSizeMin = tx.fontSize * 0.75f; tx.textWrappingMode = TMPro.TextWrappingModes.NoWrap; }   // the long line stays inside its pill
+                if (img.sprite != Kit.Rounded(7)) { img.sprite = Kit.Rounded(7); img.type = UnityEngine.UI.Image.Type.Sliced; }
+                var fill = on ? UnityEngine.Color.Lerp(Theme.C(th.raised2), Theme.C(th.accent), 0.45f) : Theme.C(th.raised2); if (img.color != fill) img.color = fill;
+            }
+            var gear = _spot != null ? _spot("settings") : null;
+            if (gear != null && wood != null)
+            {   // above our gear button, right edges level
+                gear.GetWorldCorners(_a); wood.GetWorldCorners(_b);
+                var d = new UnityEngine.Vector3(_a[2].x - _b[2].x, _a[1].y + (_a[1].y - _a[0].y) * 0.2f - _b[0].y, 0f);
+                if (d.sqrMagnitude > 0.0001f) pop.position += d;
             }
         }
 
