@@ -225,13 +225,21 @@ namespace Jatify.UI
                 if (page == "auto") { var sm = ZNetScene.instance != null ? ZNetScene.instance.GetPrefab("smelter")?.GetComponent<Piece>()?.m_icon : null; if (sm != null) ic.sprite = sm; }   // the smelter's own picture
                 node.gameObject.AddComponent<Button>().onClick.AddListener(() => { CloseWindows(); Pages.Show(page); });
             }
+            if (Pov.Drives)
+            {   // Path of Valheiman's appearance page: a tile like the others, opening in the same slot (user)
+                var look = Kit.Node(info, "Look-tab"); _l.Own(look);
+                var lic = LitIcon(look, "tab-eye"); lic.rectTransform.sizeDelta = new Vector2(26f, 26f);
+                var cape = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab("CapeDeerHide")?.GetComponent<ItemDrop>() : null; if (cape != null) lic.sprite = cape.m_itemData.GetIcon();
+                look.gameObject.AddComponent<Button>().onClick.AddListener(() => { CloseWindows(); Pages.Show(null); Pov.WantAppearance = true; });
+            }
             foreach (var (n, page) in new[] { ("Achievements", "ach"), ("Trophies", "trophies"), ("Texts", "texts") })
             {   // our pages (live design) instead of Valheim's windows; the vanilla clicks come back on unload
                 var vb = info.Find(n)?.GetComponent<Button>(); if (vb == null) continue;
                 var was = vb.onClick; var pg = page;
                 _l.Do(() => { vb.onClick = new Button.ButtonClickedEvent(); vb.onClick.AddListener(() => { CloseWindows(); Pages.Show(pg); }); }, () => { if (vb != null) vb.onClick = was; });
             }
-            var tabs = new[] { ("Crafting-tab", "Crafting"), ("Achievements", "Achievements"), ("Trophies", "Trophies"), ("Texts", "Texts"), ("Recipes-tab", "New Recipes"), ("Index-tab", "Compendium"), ("Auto-tab", "Automation") };
+            var tabs = new[] { ("Crafting-tab", "Crafting"), ("Look-tab", "Appearance"), ("Achievements", "Achievements"), ("Trophies", "Trophies"), ("Texts", "Texts"), ("Recipes-tab", "New Recipes"), ("Index-tab", "Compendium"), ("Auto-tab", "Automation") };
+            bool eight = info.Find("Look-tab") != null;   // one more tile with PoV: a little less air round each label so all eight fit the row
             _tabs.Clear();
             // each tile as wide as its label needs, the room left shared out evenly (user: Achievements and New Recipes were
             // squashed into 81 px while Texts and Index had room to spare); one label size for all
@@ -259,7 +267,7 @@ namespace Jatify.UI
                     _l.Rect(ir, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 1f); r.anchoredPosition = new Vector2(0f, -7f); r.sizeDelta = new Vector2(30f, 30f); });
                 }
                 var lt = Kit.Text(b, "jatify-label", label, Fonts.Medium, 12f, Theme.C(t.dim)); _l.Own(lt); lt.alignment = TextAlignmentOptions.Center;
-                laid.Add((b, lt, Mathf.Max(64f, Kit.W(lt) + 20f)));
+                laid.Add((b, lt, eight ? Mathf.Max(46f, Kit.W(lt) + 10f) : Mathf.Max(64f, Kit.W(lt) + 20f)));
                 if (n == "Recipes-tab")
                 {   // unseen unlocks (design .badge), top right of the tile
                     var (bb, _) = Kit.Box(b, "jatify-badge", Theme.C(t.accent), Theme.C(t.accent), 5); _l.Own(bb);
@@ -270,7 +278,7 @@ namespace Jatify.UI
             if (Cfg.Minimal) MinimalTabs(info, line.rectTransform, laid, t);
             else
             {
-            const float Row = 626f, TabGap = 8f;   // the header's inner width
+            const float Row = 626f; float TabGap = eight ? 6f : 8f;   // the header's inner width
             float need = TabGap * (laid.Count - 1); foreach (var e in laid) need += e.w;
             float extra = laid.Count > 0 ? Mathf.Max(0f, Row - need) / laid.Count : 0f, x0 = -Mathf.Min(Row, need + extra * laid.Count) / 2f;
             foreach (var (b, lt, w0) in laid)
@@ -332,13 +340,13 @@ namespace Jatify.UI
         }
 
         private static TextMeshProUGUI _badge; private static int _badgeShown = -1;
-        private static void CloseWindows() { var g = InventoryGui.instance; if (g == null) return; g.OnCloseTrophies(); g.OnCloseAchievements(); if (g.m_textsDialog) g.m_textsDialog.gameObject.SetActive(false); }
+        private static void CloseWindows() { Pov.WantAppearance = false; var g = InventoryGui.instance; if (g == null) return; g.OnCloseTrophies(); g.OnCloseAchievements(); if (g.m_textsDialog) g.m_textsDialog.gameObject.SetActive(false); }
         private static readonly List<(string name, Image line, Image fill)> _tabs = new List<(string, Image, Image)>();
         private static string _tabOn;
         // the open window's tab is green (design); Crafting when none is open
         private static void PaintTabs(InventoryGui g, ThemeData t)
         {
-            string on = (g.m_achievementsPanel && g.m_achievementsPanel.gameObject.activeSelf) || Pages.Open == "ach" ? "Achievements"
+            string on = Pov.WantAppearance ? "Look-tab" : (g.m_achievementsPanel && g.m_achievementsPanel.gameObject.activeSelf) || Pages.Open == "ach" ? "Achievements"
                 : (g.m_trophiesPanel && g.m_trophiesPanel.activeSelf) || Pages.Open == "trophies" ? "Trophies"
                 : (g.m_textsDialog && g.m_textsDialog.gameObject.activeInHierarchy) || Pages.Open == "texts" ? "Texts"
                 : Pages.Open == "recipes" ? "Recipes-tab" : Pages.Open == "index" ? "Index-tab" : Pages.Open == "auto" ? "Auto-tab" : "Crafting-tab";
@@ -546,21 +554,6 @@ namespace Jatify.UI
         private static float PovButtonsTop => GridBottom + 12f + 2f * (PovLabel + Slot) + 14f;
         private static float PovBottom => PovButtonsTop + 4f;   // no line of PoV's buttons under its tools any more (user)
         private static readonly Dictionary<string, RectTransform> _povSpots = new Dictionary<string, RectTransform>();
-        private static Image _povLook;
-        private static void PovAppearance()
-        {
-            if (!Pov.Drives || Cfg.Minimal || _eq == null || _frame == null) return;
-            if (_povLook == null)
-            {
-                var t = Plugin.Instance.ThemeData; var doll = _eq.ExtraCell(0).parent;
-                var (line, fill) = Kit.Box(doll, "pov-appearance", Theme.C(t.raised2), Theme.C(t.line2), 8); _povLook = fill; line.raycastTarget = true;
-                var tx = Kit.Text(line.rectTransform, "T", "Appearance", Fonts.Medium, 13f, Color.white); tx.alignment = TMPro.TextAlignmentOptions.Center; tx.rectTransform.Fill(); tx.raycastTarget = false;
-                Kit.Lit(line.gameObject.AddComponent<Button>(), fill).onClick.AddListener(Pov.ToggleAppearance);
-            }
-            ((RectTransform)_povLook.transform.parent).At(0f, 289f + 44f + 12f + Equipment.ExtraRowsBelow(ExtraCount), 240f, 30f);
-            var c = Pov.AppearanceOn ? Color.Lerp(Theme.C(Plugin.Instance.ThemeData.raised2), Theme.C(Plugin.Instance.ThemeData.accent), 0.45f) : Theme.C(Plugin.Instance.ThemeData.raised2);
-            if (_povLook.color != c) _povLook.color = c;
-        }
         private static readonly RectTransform[] _povTabs = new RectTransform[2], _povPops = new RectTransform[2]; private static readonly RectTransform[][] _povPopCells = new RectTransform[2][];
         internal static void PovPopToggle(int i)
         {
@@ -1136,7 +1129,7 @@ namespace Jatify.UI
             }
             var counts = $"{slots} SLOTS · USED {used} · LOCKED {locked}";
             if (_invLabel != null && counts != _countsShown) { _countsShown = counts; _invLabel.text = counts; }
-            LayNarrow(); Pov.OurPage = _eq == null ? 0 : _eq.OnSkills ? 1 : _eq.OnStats ? 2 : 0; Pov.Gems = Cfg.Minimal ? null : _eq?.PovGems; PovAppearance(); Pov.Tidy(_for, n => _eq?.DollCell(n), i => _eq?.DollCell("Head") != null ? _eq.ExtraCell(i) : null, PovCell, PovSpot, i => _eq?.PouchCell(i), PovPopCell); LayBelts(); TickModButtons();   // the row count can change (settings, Valheim's own rows)
+            LayNarrow(); Pov.OurPage = _eq == null ? 0 : _eq.OnSkills ? 1 : _eq.OnStats ? 2 : 0; Pov.Gems = Cfg.Minimal ? null : _eq?.PovGems; Pov.Tidy(_for, n => _eq?.DollCell(n), i => _eq?.DollCell("Head") != null ? _eq.ExtraCell(i) : null, PovCell, PovSpot, i => _eq?.PouchCell(i), PovPopCell); LayBelts(); TickModButtons();   // the row count can change (settings, Valheim's own rows)
             int w = Mathf.RoundToInt(p.GetInventory().GetTotalWeight()), m = Mathf.RoundToInt(p.GetMaxCarryWeight());
             if (_weight != null && (w != _wShown || m != _wMaxShown))
             {
@@ -1201,6 +1194,7 @@ namespace Jatify.UI
                 Jatify.UI.Layout.Apply("crafting", _for.m_crafting.Find("jatify-panel") as RectTransform, 1f, holder: false, ownFade: true, mover: _for.m_crafting);
             }
             else Place(_for.m_crafting, 1044f + rx, 204f);
+            Pov.SeeCrafting(_for);   // where the crafting panel is, now that it is in place for the frame
             ChestPanel.Layout();
             BagLink();
             if (_craftFade != null) { bool off = chest || HideCrafting || Cfg.Minimal && (!_bagShown || Pages.Open != null); _craftFade.alpha = off ? 0f : Jatify.UI.Layout.Alpha("crafting"); _craftFade.blocksRaycasts = !off; _craftFade.interactable = !off; }

@@ -299,6 +299,7 @@ namespace Jatify.UI
                     if (gr != null && gr.enabled) gr.enabled = false;
                 }
                 Rows();
+                KeepCells();
                 for (int i = 0; i < _sheet.childCount; i++)
                 {   // every label of PoV's off; the quick slots' key labels come back on below
                     var l = _sheet.GetChild(i); if (l.name != "Label") continue;
@@ -404,12 +405,11 @@ namespace Jatify.UI
         // stats) in that place, on the wooden board we do not show. So: a glass panel of ours behind them while they are up; its
         // buttons, which PoV clones from Valheim's Craft button and so arrive wearing our orange "Craft" face, get their own
         // text back on a dark pill; and the copy of the hotbar it lays out in that mode is not shown (ours is in the panel).
-        private static UnityEngine.RectTransform _pageBack; private static float _pagesAt; private static readonly UnityEngine.Vector3[] _craftAt = new UnityEngine.Vector3[4]; private static bool _craftSeen;
+        private static UnityEngine.RectTransform _pageBack; private static float _pagesAt; private static readonly UnityEngine.Vector3[] _craftAt = new UnityEngine.Vector3[4], _craftIn = new UnityEngine.Vector3[4]; private static bool _craftSeen;
         // PoV's skills and stats live inside our own Skills and Stats tabs (user), so crafting stays where it is. PoV's own strip of three tabs and its two mode pills are not
-        // shown; a button of ours under the doll opens its appearance page (until the user says where that goes).
-        internal static int OurPage; private static bool _appearanceAsked;
-        internal static void ToggleAppearance() => _appearanceAsked = true;
-        internal static bool AppearanceOn => OurPage == 0 && InventoryGui.instance != null && !InventoryGui.instance.m_crafting.gameObject.activeSelf;
+        // shown; an Appearance tile of ours, beside Crafting, opens its appearance page in the same slot.
+        internal static int OurPage; internal static bool WantAppearance;
+        internal static void ToggleAppearance() => WantAppearance = !WantAppearance;
         private static void Lead(InventoryGui g)
         {
             bool pages = !g.m_crafting.gameObject.activeSelf;
@@ -463,20 +463,30 @@ namespace Jatify.UI
                 var board = AccessTools.Property(_sheetObj.GetType(), "Board")?.GetValue(_sheetObj);
                 if (board != null && AccessTools.Property(board.GetType(), "Shown")?.GetValue(board) is bool shown && !shown) AccessTools.Method(board.GetType(), "Show")?.Invoke(board, new object[] { true });
             }
-            if (_appearanceAsked)
-            {   // our Appearance button: PoV's appearance page for the worn piece, or back to crafting
-                if (pages) craft?.onClick.Invoke(); else { chr?.onClick.Invoke(); Press(strip, "Tab Appearance"); }
-            }
-            _appearanceAsked = false;
+            // our Appearance tile: PoV's appearance page for the worn piece, in the crafting panel's slot; any other tile, crafting back
+            if (!InventoryGui.IsVisible()) WantAppearance = false;
+            if (WantAppearance && !pages) { chr?.onClick.Invoke(); Press(strip, "Tab Appearance"); }
+            else if (!WantAppearance && pages) craft?.onClick.Invoke();
         }
         private static void Press(UnityEngine.Transform strip, string name) { var b = strip != null ? strip.Find(name)?.GetComponent<UnityEngine.UI.Button>() : null; if (b != null) b.onClick.Invoke(); }
+
+        // Where the crafting panel is, taken right after we place it and only while it shows: hidden, it is no longer kept in place,
+        // and earlier in the frame Valheim's animator still has it a step to the right (the appearance page opened beside the slot
+        // crafting and the other pages use, user).
+        internal static void SeeCrafting(InventoryGui g)
+        {
+            if (g == null || !Drives) return;
+            var own = g.m_crafting.Find("jatify-panel") as UnityEngine.RectTransform; if (own == null) return;
+            if (!g.m_crafting.gameObject.activeInHierarchy && _craftSeen) return;
+            own.GetWorldCorners(_craftAt); ((UnityEngine.RectTransform)g.m_crafting).GetWorldCorners(_craftIn);
+            if (g.m_crafting.gameObject.activeInHierarchy) _craftSeen = true;
+        }
 
         private static void Pages()
         {
             var g = InventoryGui.instance; if (g == null) return;
             Lead(g);
             var own = g.m_crafting.Find("jatify-panel") as UnityEngine.RectTransform;
-            if (own != null) { own.GetWorldCorners(_craftAt); _craftSeen = true; }   // hidden or not: we place that panel every frame
             bool pages = !g.m_crafting.gameObject.activeSelf && _craftSeen && _sheet.gameObject.activeInHierarchy;
             if (pages && _pageBack == null)
             {
@@ -498,8 +508,8 @@ namespace Jatify.UI
             if (pages)
             {   // PoV lays its pages over Valheim's crafting panel as it finds it in its own LateUpdate, which can be before we have
                 // put that panel in place for the frame (Valheim's animator moves it first): the pages sat a step to the right
-                ((UnityEngine.RectTransform)g.m_crafting).GetWorldCorners(_a);
-                foreach (var name in new[] { "Appearance grid", "Skill board", "Character stats" })
+                System.Array.Copy(_craftIn, _a, 4);
+                foreach (var name in new[] { "Appearance grid" })
                 {
                     var pg = _sheet.Find(name) as UnityEngine.RectTransform; if (pg == null || !pg.gameObject.activeSelf) continue;
                     pg.GetWorldCorners(_b); var d = _a[1] - _b[1]; if (d.sqrMagnitude > 0.0001f) pg.position += d;
@@ -563,6 +573,26 @@ namespace Jatify.UI
                 var d = new UnityEngine.Vector3(_a[2].x - _b[2].x, _a[1].y + (_a[1].y - _a[0].y) * 0.2f - _b[0].y, 0f);
                 if (d.sqrMagnitude > 0.0001f) pop.position += d;
             }
+        }
+
+        // In its Character layer (where its appearance page is) PoV switches its ring, food, potion and tool cells off. They are
+        // in our panel, which does not change with that layer, so the ones that were on while crafting showed stay on (user).
+        // Called right after PoV's own layout, so ours is the last word each frame.
+        private static readonly System.Collections.Generic.HashSet<UnityEngine.GameObject> _keep = new System.Collections.Generic.HashSet<UnityEngine.GameObject>();
+        private static void KeepCells()
+        {
+            var g = InventoryGui.instance; if (g == null) return;
+            bool crafting = g.m_crafting.gameObject.activeSelf;
+            if (crafting) _keep.Clear();
+            void Each(string name)
+            {
+                var c = _sheet.Find(name); if (c == null) return;
+                int i = c.GetSiblingIndex() + 1; var label = i < _sheet.childCount && _sheet.GetChild(i).name == "Label" ? _sheet.GetChild(i).gameObject : null;
+                if (crafting) { if (c.gameObject.activeSelf) _keep.Add(c.gameObject); if (label != null && label.activeSelf) _keep.Add(label); }
+                else { if (_keep.Contains(c.gameObject) && !c.gameObject.activeSelf) c.gameObject.SetActive(true); if (label != null && _keep.Contains(label) && !label.activeSelf) label.SetActive(true); }
+            }
+            foreach (var n in Small) Each(n);
+            foreach (var q in Quick) Each(q.pov);
         }
 
         // PoV's label for a cell is the next child: centred above the cell, or not shown
