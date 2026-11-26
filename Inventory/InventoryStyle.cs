@@ -1092,7 +1092,7 @@ namespace Jatify.UI
             }
             var counts = $"{slots} SLOTS · USED {used} · LOCKED {locked}";
             if (_invLabel != null && counts != _countsShown) { _countsShown = counts; _invLabel.text = counts; }
-            LayNarrow(); Pov.Tidy(_for, n => _eq?.DollCell(n), i => _eq?.DollCell("Head") != null ? _eq.ExtraCell(i) : null, PovCell, PovSpot); LayBelts(); TickModButtons();   // the row count can change (settings, Valheim's own rows)
+            LayNarrow(); Pov.Tidy(_for, n => _eq?.DollCell(n), i => _eq?.DollCell("Head") != null ? _eq.ExtraCell(i) : null, PovCell, PovSpot, i => _eq?.PouchCell(i)); LayBelts(); TickModButtons();   // the row count can change (settings, Valheim's own rows)
             int w = Mathf.RoundToInt(p.GetInventory().GetTotalWeight()), m = Mathf.RoundToInt(p.GetMaxCarryWeight());
             if (_weight != null && (w != _wShown || m != _wMaxShown))
             {

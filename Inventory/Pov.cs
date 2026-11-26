@@ -56,14 +56,17 @@ namespace Jatify.UI
         private static Func<int, UnityEngine.RectTransform> _extra; private static Func<int, int, UnityEngine.RectTransform> _quick;
         internal static int SmallCount { get; private set; }
         // rings and the slots PoV unlocks later, in the order they fill our small-slot rows under the doll
-        private static readonly string[] Small = { "Ring0", "Ring1", "Ring2", "Ring3", "Ring4", "Ring5", "Ring6", "Ring7", "Ring8", "Ring9", "Trinket2", "Trinket3", "TrinketHand", "Earring", "Tome", "BeltLantern",
-            "Quiver", "Arrow0", "Arrow1", "Arrow2", "UtilityWisp", "UtilityWishbone", "Utility", "Key0", "Key1", "Key2", "Key3", "Key4", "Key5", "Key6", "Key7" };
+        private static readonly string[] Small = { "Quiver", "Arrow0", "Arrow1", "Arrow2", "Ring0", "Ring1", "Ring2", "Ring3", "Ring4", "Ring5", "Ring6", "Ring7", "Ring8", "Ring9",
+            "Trinket2", "Trinket3", "TrinketHand", "Utility", "Earring", "Tome", "BeltLantern" };
+        private static readonly string[] Keys = { "Key0", "Key1", "Key2", "Key3", "Key4", "Key5", "Key6", "Key7" };
+        private static Func<int, UnityEngine.RectTransform> _pouchCell;
         // under the bag: (cell, line, column)
         private static readonly (string pov, int row, int col)[] Quick = { ("Food0", 0, 0), ("Food1", 0, 1), ("Food2", 0, 2), ("Potion0", 0, 5), ("Potion1", 0, 6), ("Potion2", 0, 7),
             ("Tool0", 1, 0), ("Tool1", 1, 1), ("Tool2", 1, 2), ("Tool3", 1, 3), ("Tool4", 1, 4), ("Tool5", 1, 5), ("Tool6", 1, 6), ("Tool7", 1, 7) };
         private static readonly UnityEngine.Vector3[] _a = new UnityEngine.Vector3[4], _b = new UnityEngine.Vector3[4];
-        private static readonly (string pov, string ours)[] DollMap = { ("Helmet", "Head"), ("Chest", "Chest"), ("Legs", "Legs"), ("Cape", "Cape"), ("Belt", "Belt"), ("Trinket", "Trinket") };
-        private static readonly string[] Chrome = { "Opaque underlay", "Equipment and crafting frame", "Equipment and crafting frame/Crafting wood", "Portrait backdrop", "Character", "Label" };
+        private static readonly (string pov, string ours)[] DollMap = { ("Helmet", "Head"), ("Chest", "Chest"), ("Legs", "Legs"), ("Cape", "Cape"), ("Belt", "Belt"), ("Trinket", "Trinket"),
+            ("UtilityWishbone", "Wishbone"), ("UtilityWisp", "Wisplight") };   // its two utility seats are the two we draw on the doll
+        private static readonly string[] Chrome = { "Opaque underlay", "Equipment and crafting frame", "Equipment and crafting frame/Crafting wood", "Portrait backdrop", "Character", "Extra rows" };
 
         internal static void Hook(Harmony h)
         {
@@ -77,14 +80,14 @@ namespace Jatify.UI
         private static object _sheetObj;
         private static void AfterTick(object __instance) { _sheetObj = __instance; Lay(); }
         // PoV's buttons have no names: its sheet's own fields say which is which. (field, our spot); a null spot hides it
-        private static readonly (string field, string spot)[] Buttons = { ("foldTab", null), ("settingsButton", "settings"), ("hudEditButton", "hud"), ("ammoButton", "ammo"), ("utilityButton", "utility"),
-            ("keysButton", "keys") };
+        private static readonly (string field, string spot)[] Buttons = { ("foldTab", null), ("settingsButton", "settings"), ("hudEditButton", "hud"), ("ammoButton", null), ("utilityButton", null),
+            ("keysButton", null) };   // its three row switches: those rows are always on our doll, the keys in our pouch
         private static Func<string, UnityEngine.RectTransform> _spot;
 
         // where our doll cells are (null while the doll is not showing)
-        internal static void Tidy(InventoryGui g, Func<string, UnityEngine.RectTransform> doll, Func<int, UnityEngine.RectTransform> extra, Func<int, int, UnityEngine.RectTransform> quick, Func<string, UnityEngine.RectTransform> spot)
+        internal static void Tidy(InventoryGui g, Func<string, UnityEngine.RectTransform> doll, Func<int, UnityEngine.RectTransform> extra, Func<int, int, UnityEngine.RectTransform> quick, Func<string, UnityEngine.RectTransform> spot, Func<int, UnityEngine.RectTransform> pouchCell)
         {
-            _doll = doll; _extra = extra; _quick = quick; _spot = spot;
+            _doll = doll; _extra = extra; _quick = quick; _spot = spot; _pouchCell = pouchCell;
             if (g != null && _sheet == null && Drives) _sheet = g.m_crafting.parent.Find("Valheiman equipment");
         }
 
@@ -98,7 +101,24 @@ namespace Jatify.UI
                     var gr = (_sheet.Find(n) ?? _sheet.parent.Find(n))?.GetComponent<UnityEngine.UI.Graphic>();
                     if (gr != null && gr.enabled) gr.enabled = false;
                 }
+                Rows();
+                for (int i = 0; i < _sheet.childCount; i++)
+                {   // every label of PoV's off; the quick slots' key labels come back on below
+                    var l = _sheet.GetChild(i); if (l.name != "Label") continue;
+                    var gr = l.GetComponent<UnityEngine.UI.Graphic>(); if (gr != null && gr.enabled) gr.enabled = false;
+                }
                 foreach (var (pov, ours) in DollMap) Over(_sheet.Find(pov) as UnityEngine.RectTransform, _doll(ours));
+                for (int i = 0; i < Keys.Length; i++)
+                {   // its keys in our pouch: inside the pouch's own layer while it is open (the pouch draws above the bag)
+                    var c = _sheet.Find(Keys[i]) as UnityEngine.RectTransform; if (c == null) continue;
+                    var at = _pouchCell(i); Over(c, at); if (at == null) continue;
+                    // a layer of its own above the pouch's (never re-parented: our panel is rebuilt on a theme change, and its cells must outlive it)
+                    var cv = c.GetComponent<UnityEngine.Canvas>();
+                    if (cv == null) { cv = c.gameObject.AddComponent<UnityEngine.Canvas>(); c.gameObject.AddComponent<UnityEngine.UI.GraphicRaycaster>(); }
+                    int order = (at.GetComponentInParent<UnityEngine.Canvas>()?.sortingOrder ?? 650) + 1;
+                    if (!cv.overrideSorting || cv.sortingOrder != order) { cv.overrideSorting = true; cv.sortingOrder = order; }
+                }
+                TrashPlate(true);
                 int small = 0;
                 foreach (var name in Small)
                 {
@@ -130,6 +150,41 @@ namespace Jatify.UI
                 }
             }
             catch (Exception e) { Log.Warn("PoV cells: " + e.Message); _sheet = null; _doll = null; }
+        }
+
+        // PoV's ammo, utility and key rows are switched by three buttons of its own: here the first two are always open (their
+        // cells are on our doll) and the key row follows our key pouch
+        private static PropertyInfo _ammoRow, _utilRow, _keyRow;
+        private static void Rows()
+        {
+            if (_sheetObj == null) return;
+            if (_ammoRow == null)
+            {
+                var m = _sheetObj.GetType().Assembly.GetType("PassiveTree.Gear.Module"); if (m == null) return;
+                _ammoRow = AccessTools.Property(m, "AmmoRowOpen"); _utilRow = AccessTools.Property(m, "UtilityRowOpen"); _keyRow = AccessTools.Property(m, "KeyRowOpen");
+            }
+            Set(_ammoRow, true); Set(_utilRow, true); Set(_keyRow, _pouchCell != null && _pouchCell(0) != null);
+        }
+        private static void Set(PropertyInfo p, bool on) { if (p != null && (bool)p.GetValue(null) != on) p.SetValue(null, on); }
+
+        // PoV's wooden Delete plate (on Valheim's inventory panel): not shown, and not listening; our bin calls what it does
+        private static UnityEngine.Component _plate; private static FieldInfo _act;
+        private static void TrashPlate(bool hide)
+        {
+            if (_plate == null)
+            {
+                var g = InventoryGui.instance; var t = g != null ? g.m_player.Find("TrashMode") : null; if (t == null) return;
+                _plate = t.GetComponent("PlateClick"); if (_plate == null) return;
+                _act = AccessTools.Field(_plate.GetType(), "Act");
+            }
+            var cg = _plate.GetComponent<UnityEngine.CanvasGroup>() ?? _plate.gameObject.AddComponent<UnityEngine.CanvasGroup>();
+            cg.alpha = hide ? 0f : 1f; cg.blocksRaycasts = !hide;
+            ((UnityEngine.Behaviour)_plate).enabled = !hide;
+        }
+        internal static bool Trash()
+        {
+            if (!Drives || _plate == null || !(_act?.GetValue(_plate) is Action act)) return false;
+            act(); return true;
         }
 
         // PoV's label for a cell is the next child: centred above the cell, or not shown

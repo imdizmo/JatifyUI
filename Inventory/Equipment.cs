@@ -100,6 +100,7 @@ namespace Jatify.UI
             return (ul, tx, ic);
         }
         internal void PlacePouch(Transform parent, float x, float y) => _pouch.Place(parent, x, y);
+        internal RectTransform PouchCell(int i) => _pouch.Cell(i);   // PoV's key cells are laid over ours while the pouch is open
         private readonly List<Image> _lips = new List<Image>();
         // Minimal: the tabs hang under the window's bottom edge (WoW style); y in this panel's coordinates
         internal void PlaceLips(float y)
@@ -158,6 +159,7 @@ namespace Jatify.UI
                 _pop.gameObject.SetActive(false);
             }
 
+            internal RectTransform Cell(int i) => _pop.gameObject.activeInHierarchy && i < _cells.Length ? _cells[i].Rect : null;
             // Minimal: the button (and its popup, opening above it) in another window, at x, y there
             internal void Place(Transform parent, float x, float y)
             {
@@ -257,7 +259,8 @@ namespace Jatify.UI
         internal RectTransform DollCell(string name) => _doll.gameObject.activeInHierarchy ? _slots.FirstOrDefault(s => s.Name == name)?.Rect : null;
 
         // other mods' slots (AzuEPI's list) in the ammo / key row and under it, 44 px: placeholders its cells are laid over
-        internal const int ExtraPerRow = 5, ExtraBeside = 3; internal const float ExtraPitch = 49f;
+        internal const int ExtraPerRow = 5; internal const float ExtraPitch = 49f;
+        internal static int ExtraBeside => Pov.Drives ? 5 : 3;   // PoV: its quiver and arrows take the ammo and key places too, a full first row
         internal static float ExtraRowsBelow(int n) => n <= ExtraBeside ? 0f : (n - ExtraBeside + ExtraPerRow - 1) / ExtraPerRow * ExtraPitch;   // what the stats card moves down
         private readonly List<RectTransform> _extra = new List<RectTransform>();
         // ExtraSlots' other slots under the doll (InventoryStyle orders them: rings, then ammo on a row of its own, then the rest),
@@ -293,7 +296,7 @@ namespace Jatify.UI
             while (_extra.Count <= i)
             {   // the first 3 beside the ammo and key pouch, then rows of 5
                 int n = _extra.Count, m = n - ExtraBeside;
-                _extra.Add(Kit.Node(_doll, "Extra" + n).At(n < ExtraBeside ? 104 + n * 46 : m % ExtraPerRow * ExtraPitch, n < ExtraBeside ? 289 : 289 + ExtraPitch + m / ExtraPerRow * ExtraPitch, 44, 44));
+                _extra.Add(Kit.Node(_doll, "Extra" + n).At(n < ExtraBeside ? (Pov.Drives ? n * ExtraPitch : 104 + n * 46) : m % ExtraPerRow * ExtraPitch, n < ExtraBeside ? 289 : 289 + ExtraPitch + m / ExtraPerRow * ExtraPitch, 44, 44));
             }
             return _extra[i];
         }
@@ -485,7 +488,7 @@ namespace Jatify.UI
             internal void Tick(Player p)
             {
                 bool azu = (_get == null && _cy == 0 || System.Array.IndexOf(Azu.DollNames, _name) >= 0) && SlotHost.Other   // AzuEPI / ExtraSlots: their own equipment cells laid here instead of ours (they keep gear in them worn or not)
-                        || Es.Drives && (_name == "Main hand" || _name == "Off hand" || _name == "Ammo");   // ExtraSlots: its ammo cells take the hand and ammo row (user)
+                        || (Es.Drives || Pov.Drives) && (_name == "Main hand" || _name == "Off hand" || _name == "Ammo");   // ExtraSlots: its ammo cells take the hand and ammo row (user)
                 if (_rt.gameObject.activeSelf == azu) _rt.gameObject.SetActive(!azu);
                 if (azu) return;
                 var it = _get != null ? _get(p) : ModSlots.At(p, _cx, _cy);

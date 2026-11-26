@@ -92,6 +92,7 @@ namespace Jatify.UI
         internal void OnClick()
         {
             var g = InventoryGui.instance; if (g == null) return;
+            if (Pov.Trash()) return;   // Path of Valheiman: our button, its delete (user)
             var item = DragItem(g); var inv = DragInv(g); int amount = DragAmount(g);
             if (item == null && _heldItem != null && _heldInv != null && _heldInv.ContainsItem(_heldItem)) { item = _heldItem; inv = _heldInv; amount = _heldAmount; }   // let go over the tile: Valheim may have dropped it from the cursor first
             if (item != null && Qss.FavouritingMode && Qss.Flag()) return;   // Quick Stack Store, Alt held: the held item is marked as trash (it does it next frame)
