@@ -407,7 +407,7 @@ namespace Jatify.UI
         internal static float BeltSlot => UnderBag ? UbSlot : Slot;   // not via BeltRows: that asks BeltH, which asks this
         private const float StripPitch = 64f, StripGap = 15f;
         private static float StripX(int band, int x) => (band == 1 ? 0f : band == 0 ? 6f * StripPitch + StripGap : 9f * StripPitch + 2f * StripGap) + x * StripPitch;
-        private static float CharBottom => 67f + 420f + 32f + Equipment.ExtraRowsBelow(ExtraCount) + EsBelow;   // the Character page's end (the Stats tab's card fits above it)                              // screen y of the first belt row
+        private static float CharBottom => 67f + 420f + 32f - Equipment.Lift + Equipment.ExtraRowsBelow(ExtraCount) + EsBelow;   // the Character page's end (the Stats tab's card fits above it)                              // screen y of the first belt row
         internal static bool BeltRows => BeltTop + BeltH - 7f <= 852f - 10f;         // short inventories: Tools, then Food and Meads
         private const float BeltLabel = 30f;                                          // each row's label sits over it, above the key caps
         private static float BeltH => Strip ? BeltLabel + Pitch : 2f * (RowLabel + RowPitch) - (RowPitch - BeltSlot) + 7f;   // callers take the 7 px gap off again
@@ -588,7 +588,7 @@ namespace Jatify.UI
                     if (_eq?.DollCell("Head") == null) return null;
                     int i = name == "ammo" ? 0 : name == "utility" ? 1 : 2;
                     var doll = _eq.ExtraCell(0).parent; if (rt.parent != doll) rt.SetParent(doll, false);   // in the doll's own space, under its small slots
-                    return rt.At(i * 32f, 289f + 44f + 12f + Equipment.ExtraRowsBelow(ExtraCount), 26f, 24f);
+                    return rt.At(i * 32f, 289f - Equipment.Lift + 44f + 12f + Equipment.ExtraRowsBelow(ExtraCount), 26f, 24f);
             }
         }
         private static readonly Dictionary<int, RectTransform> _povCells = new Dictionary<int, RectTransform>();
@@ -606,7 +606,7 @@ namespace Jatify.UI
         private static float StatsH => _stats != null ? _stats.Height : StatsCard.Needed;
         // the left column's end: the Stats tab's card, or the character / skills page (with other mods' slots under it); nothing folded
         private const float StatsTabTop = 67f + 44f + 32f;
-        private static float LeftBottom => Narrow ? 0f : _eq != null && _eq.OnStats ? StatsTabTop + StatsH : _eq != null && _eq.OnSkills && Pov.Drives ? (Pov.SkillsFrozen ? 67f + 44f + Equipment.PovGemsH - Equipment.PovGemsUp + 6f + 70f + 32f : 67f + 420f + 32f + Equipment.PovGemsH - Equipment.PovGemsUp + 34f) : 67f + 420f + 32f + Equipment.ExtraRowsBelow(ExtraCount) + EsBelow;
+        private static float LeftBottom => Narrow ? 0f : _eq != null && _eq.OnStats ? StatsTabTop + StatsH : _eq != null && _eq.OnSkills && Pov.Drives ? (Pov.SkillsFrozen ? 67f + 44f + Equipment.PovGemsH - Equipment.PovGemsUp + 6f + 70f + 32f : 67f + 420f + 32f + Equipment.PovGemsH - Equipment.PovGemsUp + 34f) : 67f + 420f + 32f - Equipment.Lift + Equipment.ExtraRowsBelow(ExtraCount) + EsBelow;
         private static float PanelBottom => !Cfg.Minimal && Pov.Drives ? Mathf.Max(PanelBottomOwn, PovBottom) : PanelBottomOwn;
         private static float PanelBottomOwn => Cfg.Minimal ? Mathf.Max(TrashTop + 60f, StatsTop + StatsH) : Folded ? Mathf.Max(GridBottom, LeftBottom)   // folded: the panel ends under the bag (the trash is an edge tab now)
             : BeltRows ? Mathf.Max(BeltTop + BeltH - 7f, LeftBottom)

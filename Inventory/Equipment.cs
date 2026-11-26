@@ -127,7 +127,7 @@ namespace Jatify.UI
             internal KeyPouch(RectTransform doll, ThemeData t, GameObject tooltipPrefab)
             {
                 var (line, fill) = Kit.Box(doll, "Keys", Theme.C(t.raised), Theme.C(t.glassLine), 9);
-                var rt = _slot = line.rectTransform.At(ModSlots.RingsOn ? 126 : Azu.Drives || Pov.Drives ? 52 : Cfg.Minimal ? 124 : 192, 288, 46, 46); line.raycastTarget = true;   // AzuEPI: after the ammo, other mods' slots after it; no rings: after the hands and ammo
+                var rt = _slot = line.rectTransform.At(ModSlots.RingsOn ? 126 : Azu.Drives || Pov.Drives ? 52 : Cfg.Minimal ? 124 : 192, 288 - Lift, 46, 46); line.raycastTarget = true;   // AzuEPI: after the ammo, other mods' slots after it; no rings: after the hands and ammo
                 _hint = Kit.IconImg(rt, "key", new Color(1f, 1f, 1f, 0.3f), 24f); _hint.rectTransform.At(11, 11, 24, 24);   // our swamp-key drawing (assets/svg/key.svg)
                 _icon = Kit.Img(rt, "Icon", null, Color.white, false); _icon.rectTransform.Fill(8f); _icon.preserveAspect = true; _icon.enabled = false;
                 _count = Kit.Text(rt, "Count", "", Fonts.Mono, 10.5f, Color.white); _count.alignment = TextAlignmentOptions.BottomRight; _count.rectTransform.Fill(5f);
@@ -222,29 +222,32 @@ namespace Jatify.UI
             _skills = new SkillsList(_root, t);
             Tabs(t);
             // 286 wide: left column x 0, figure 66..220, right column x 226; hands row centred under the figure
+            // no figure (the eye, or Inventory > CharacterView off): the eight slots as two rows of four, and all under them moves up (user)
+            // T: the name and the eye in a row over the slots
+            bool C = Compact; float M = C ? 54f : 60f, L = Lift, T = C ? 30f : 0f;
             _slots = new[]
             {
-                new EqSlot(_doll, "Head", Head, 0, 0, t, tooltipPrefab), new EqSlot(_doll, "Cape", Cape, 0, 68, t, tooltipPrefab),
-                new EqSlot(_doll, "Chest", Chest, 0, 136, t, tooltipPrefab), new EqSlot(_doll, "Legs", Legs, 0, 204, t, tooltipPrefab),
-                new EqSlot(_doll, "Trinket", Trinket, 180, 0, t, tooltipPrefab), new EqSlot(_doll, "Belt", Utility, 180, 68, t, tooltipPrefab),
-                new EqSlot(_doll, "Wishbone", null, 180, 136, t, tooltipPrefab, 60f, 0, 0), new EqSlot(_doll, "Wisplight", null, 180, 204, t, tooltipPrefab, 60f, 1, 0),
+                new EqSlot(_doll, "Head", Head, 0, T, t, tooltipPrefab, M), new EqSlot(_doll, "Cape", Cape, C ? 3 * 62 : 0, C ? T : 68, t, tooltipPrefab, M),
+                new EqSlot(_doll, "Chest", Chest, C ? 62 : 0, C ? T : 136, t, tooltipPrefab, M), new EqSlot(_doll, "Legs", Legs, C ? 124 : 0, C ? T : 204, t, tooltipPrefab, M),
+                new EqSlot(_doll, "Trinket", Trinket, C ? 0 : 180, C ? T + 62 : 0, t, tooltipPrefab, M), new EqSlot(_doll, "Belt", Utility, C ? 62 : 180, C ? T + 62 : 68, t, tooltipPrefab, M),
+                new EqSlot(_doll, "Wishbone", null, C ? 124 : 180, C ? T + 62 : 136, t, tooltipPrefab, M, 0, 0), new EqSlot(_doll, "Wisplight", null, C ? 186 : 180, C ? T + 62 : 204, t, tooltipPrefab, M, 1, 0),
             }.Concat(ModSlots.RingsOn
                 ? new[]
                 {   // rings under the two columns (they replaced the hands: weapons show on the action bar and the figure); ammo and keys between
-                    new EqSlot(_doll, "Ring", null, 0, 281, t, tooltipPrefab, 60f, ModSlots.RingX, 0), new EqSlot(_doll, "Ring", null, 180, 281, t, tooltipPrefab, 60f, ModSlots.RingX + 1, 0),
-                    new EqSlot(_doll, "Ammo", Ammo, 70, 288, t, tooltipPrefab, 46f),
+                    new EqSlot(_doll, "Ring", null, 0, 281 - L, t, tooltipPrefab, 60f, ModSlots.RingX, 0), new EqSlot(_doll, "Ring", null, 180, 281 - L, t, tooltipPrefab, 60f, ModSlots.RingX + 1, 0),
+                    new EqSlot(_doll, "Ammo", Ammo, 70, 288 - L, t, tooltipPrefab, 46f),
                 }
                 : Azu.Drives || Pov.Drives ? new[]
                 {   // AzuEPI (it has the ring slots): no hands either (they show on the action bar and the figure); ammo, the key pouch, then other mods' slots
-                    new EqSlot(_doll, "Ammo", Ammo, 0, 288, t, tooltipPrefab, 46f),
+                    new EqSlot(_doll, "Ammo", Ammo, 0, 288 - L, t, tooltipPrefab, 46f),
                 }
                 : Cfg.Minimal ? new[]
                 {   // Minimal: no hand slots (user); ammo and the key pouch centred under the figure
-                    new EqSlot(_doll, "Ammo", Ammo, 97, 288, t, tooltipPrefab, 46f),   // alone: the key pouch is in the Bag window
+                    new EqSlot(_doll, "Ammo", Ammo, 97, 288 - L, t, tooltipPrefab, 46f),   // alone: the key pouch is in the Bag window
                 }
                 : new[]
                 {   // no rings in this game (vanilla): no hands either (user: they only repeat the action bar and the figure); ammo centred
-                    new EqSlot(_doll, "Ammo", Ammo, 97, 288, t, tooltipPrefab, 46f),
+                    new EqSlot(_doll, "Ammo", Ammo, 97, 288 - L, t, tooltipPrefab, 46f),
                 }).ToArray();
             _pouch = new KeyPouch(_doll, t, tooltipPrefab);
             // middle: the numbers that matter for what you wear
@@ -254,8 +257,9 @@ namespace Jatify.UI
             // ExtraSlots: up a little, its third ammo cell sits under it
             _name.rectTransform.At(40, Es.Drives ? 214 : 236, 160, 24);
             _name.overflowMode = TextOverflowModes.Ellipsis;
+            if (C) { _name.rectTransform.At(2, 2, 200, 24); _name.alignment = TextAlignmentOptions.Left; }
             // a small eye over the figure's corner shows or hides it (user); the same setting as Inventory > CharacterView
-            var (eb, ef) = Kit.Box(_doll, "FigureToggle", Theme.C(t.raised), Theme.C(t.glassLine), 7); eb.rectTransform.At(152, 2, 22, 22); eb.raycastTarget = true;
+            var (eb, ef) = Kit.Box(_doll, "FigureToggle", Theme.C(t.raised), Theme.C(t.glassLine), 7); eb.rectTransform.At(C ? 218 : 152, 2, 22, 22); eb.raycastTarget = true;
             var eye = Kit.Img(eb.rectTransform, "Icon", Kit.Icon("tab-eye"), Theme.C(t.dim), false); eye.rectTransform.At(4, 4, 14, 14);
             void Paint() => eye.color = Theme.C(Cfg.CharacterView.Value ? t.dim : t.mute) * (Cfg.CharacterView.Value ? 1f : 0.6f);
             Paint();
@@ -273,6 +277,9 @@ namespace Jatify.UI
 
         // other mods' slots (AzuEPI's list) in the ammo / key row and under it, 44 px: placeholders its cells are laid over
         internal const int ExtraPerRow = 5; internal const float ExtraPitch = 49f;
+        // the figure off (Classic): the doll is two rows of four slots, 118 px shorter
+        internal static bool Compact => !Cfg.Minimal && Cfg.CharacterView != null && !Cfg.CharacterView.Value;
+        internal static float Lift => Compact ? 118f : 0f;
         internal static int ExtraBeside => Pov.Drives ? 5 : 3;   // PoV: no ammo cell or key pouch on the doll (they are tabs), so a full first row
         internal static float ExtraRowsBelow(int n) => n <= ExtraBeside ? 0f : (n - ExtraBeside + ExtraPerRow - 1) / ExtraPerRow * ExtraPitch;   // what the stats card moves down
         private readonly List<RectTransform> _extra = new List<RectTransform>();
@@ -297,9 +304,9 @@ namespace Jatify.UI
             if (!_doll.gameObject.activeInHierarchy) return null;
             int k = row * 16 + col;
             if (!_es.TryGetValue(k, out var r) || r == null)
-                _es[k] = r = row < 0 ? Kit.Node(_doll, "EsAmmo3").At(98, 288 - 50, 46, 46)   // ammo 3: centred over ammo 1 and 2 (user)
-                    : row == 0 ? Kit.Node(_doll, "Es" + k).At(col == 0 ? 0 : col == 1 ? 70 : col == 2 ? 126 : 180, col == 0 || col == 3 ? 281 : 288, col == 0 || col == 3 ? 60 : 46, col == 0 || col == 3 ? 60 : 46)
-                    : Kit.Node(_doll, "Es" + k).At(col * EsPitch, 281 + 67 + (row - 1) * EsPitch, EsSize, EsSize);
+                _es[k] = r = row < 0 ? Kit.Node(_doll, "EsAmmo3").At(98, 288 - 50 - Lift, 46, 46)   // ammo 3: centred over ammo 1 and 2 (user)
+                    : row == 0 ? Kit.Node(_doll, "Es" + k).At(col == 0 ? 0 : col == 1 ? 70 : col == 2 ? 126 : 180, (col == 0 || col == 3 ? 281 : 288) - Lift, col == 0 || col == 3 ? 60 : 46, col == 0 || col == 3 ? 60 : 46)
+                    : Kit.Node(_doll, "Es" + k).At(col * EsPitch, 281 - Lift + 67 + (row - 1) * EsPitch, EsSize, EsSize);
             return r;
         }
 
@@ -309,7 +316,7 @@ namespace Jatify.UI
             while (_extra.Count <= i)
             {   // the first 3 beside the ammo and key pouch, then rows of 5
                 int n = _extra.Count, m = n - ExtraBeside;
-                _extra.Add(Kit.Node(_doll, "Extra" + n).At(n < ExtraBeside ? (Pov.Drives ? n * ExtraPitch : 104 + n * 46) : m % ExtraPerRow * ExtraPitch, n < ExtraBeside ? 289 : 289 + ExtraPitch + m / ExtraPerRow * ExtraPitch, 44, 44));
+                _extra.Add(Kit.Node(_doll, "Extra" + n).At(n < ExtraBeside ? (Pov.Drives ? n * ExtraPitch : 104 + n * 46) : m % ExtraPerRow * ExtraPitch, n < ExtraBeside ? 289 - Lift : 289 - Lift + ExtraPitch + m / ExtraPerRow * ExtraPitch, 44, 44));
             }
             return _extra[i];
         }

@@ -214,6 +214,7 @@ namespace Jatify.UI
             if (Azu.Drives) AzuQuick(p, inv);
             if (Es.Drives) EsBars(inv);
             if (Pov.Drives) PovBars(p, inv);
+            if (Pov.Drives) Pov.LevelUnder(_minimap?.Root);
 
             var held = p.GetCurrentWeapon();
             if (held != null && held.m_dropPrefab == null) held = null; // bare hands are a weapon too, without a prefab

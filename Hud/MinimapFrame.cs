@@ -144,6 +144,7 @@ namespace Jatify.UI
         }
 
         internal RectTransform Hole => _root.gameObject.activeInHierarchy ? _hole : null;
+        internal RectTransform Root => _root;
         internal void Destroy() { if (_root != null) Object.Destroy(_root.gameObject); }
     }
 

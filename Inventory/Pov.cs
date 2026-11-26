@@ -197,6 +197,27 @@ namespace Jatify.UI
         }
         // PoV's own floating food / potion / arrow cells on the HUD: unseen while ours show them
         private static UnityEngine.CanvasGroup _hudOwn;
+        // PoV's two level diamonds (character and craft level): under our minimap (user), not left of it where our effect icons
+        // go. Claimed through its Valheiman.Api.HudPieces, so it stops placing the pair itself.
+        private static UnityEngine.RectTransform _level; private static float _levelAsked; private static readonly UnityEngine.Vector3[] _lc = new UnityEngine.Vector3[4];
+        internal static void LevelUnder(UnityEngine.RectTransform map)
+        {
+            if (map == null || !map.gameObject.activeInHierarchy) return;
+            if (_level == null)
+            {
+                if (UnityEngine.Time.unscaledTime < _levelAsked) return;
+                _levelAsked = UnityEngine.Time.unscaledTime + 2f;
+                var asm = BepInEx.Bootstrap.Chainloader.PluginInfos[Guid].Instance.GetType().Assembly;
+                var w = AccessTools.Field(asm.GetType("PassiveTree.UI.HudWidget"), "Instance")?.GetValue(null) as UnityEngine.Component; if (w == null) return;
+                _level = AccessTools.Property(w.GetType(), "PanelRect")?.GetValue(w) as UnityEngine.RectTransform; if (_level == null) return;
+                AccessTools.Method(asm.GetType("Valheiman.Api.HudPieces"), "Claim")?.Invoke(null, new object[] { "level", "Jatify UI" });
+            }
+            map.GetWorldCorners(_lc); UnityEngine.Vector3 under = (_lc[0] + _lc[3]) * 0.5f; float unit = (_lc[3].x - _lc[0].x) / UnityEngine.Mathf.Max(1f, map.rect.width);
+            _level.GetWorldCorners(_lc); float h = _lc[1].y - _lc[0].y;
+            var at = new UnityEngine.Vector3(under.x, under.y - h * 0.5f - 10f * unit, _level.position.z);
+            if ((_level.position - at).sqrMagnitude > 0.01f) _level.position = at;
+        }
+
         internal static void HideOwnHud()
         {
             if (_hudOwn == null)

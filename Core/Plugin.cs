@@ -48,6 +48,8 @@ namespace Jatify.UI
             ExtraRows.Bind(Config);
             Cfg.Bind(Config); Knots.Bind();
             Cfg.Look.SettingChanged += (_, __) => { UpdateWizard.Remember(); if (_theme != null) Root.Restyle(_theme.D); if (_invStyled) { _invStyled = false; InventoryStyle.Restore(); CraftingStyle.Restore(); } };   // the inventory restyles on its next frame open (now, if it is)   // a new look rebuilds through the restyle path, as a theme edit does
+            // the figure on or off changes the equipment column's layout: the same rebuild
+            Cfg.CharacterView.SettingChanged += (_, __) => { if (_invStyled) { _invStyled = false; InventoryStyle.Restore(); CraftingStyle.Restore(); } };
             HotKeys.Bind(Config);
             SpecialRows.BindKeys(Config);
             Windows.MainMenu = Config.Bind("HUD", "TitleScreen", true, "The title screen's character and world panels in Jatify's style.");
