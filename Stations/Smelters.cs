@@ -20,6 +20,9 @@ namespace Jatify.UI
     internal static class Smelters
     {
         internal static ConfigEntry<bool> On;
+        // another mod already works with chests (craft-from-chests mods, Path of Valheiman): Automation stays out of the chests
+        // too, and its tile is not in the inventory header (user: what another mod adds, it keeps)
+        internal static bool Active => On != null && On.Value && !Stock.Other;
         internal static ConfigEntry<KeyboardShortcut> Key;
         internal const string AutoKey = "jatify.auto", OffKey = "jatify.off", ByKey = "jatify.autoby";
         private const float Reach = 40f;
@@ -149,7 +152,7 @@ namespace Jatify.UI
         [HarmonyPrefix, HarmonyPatch(typeof(Player), "Interact")]
         private static bool Interact(Player __instance, GameObject go, bool hold)
         {
-            if (!On.Value || hold || go == null || __instance != Player.m_localPlayer || !Held()) return true;
+            if (!Active || hold || go == null || __instance != Player.m_localPlayer || !Held()) return true;
             var st = StationOf(go);
             if (st == null || ViewOf(st) == null || !ViewOf(st).IsValid()) return true;
             if (!PrivateArea.CheckAccess(st.transform.position, 0f, true, false)) return false;   // someone else's ward: vanilla's "no access" flash, no card
@@ -165,7 +168,7 @@ namespace Jatify.UI
         {
             var p = Player.m_localPlayer;
             SmelterCard.Tick();
-            if (!On.Value || p == null || Time.time < _feedAt) return;
+            if (!Active || p == null || Time.time < _feedAt) return;
             _feedAt = Time.time + 1.5f;
             if (Time.time - _scanAt > 4f)
             {
@@ -283,7 +286,7 @@ namespace Jatify.UI
         // the station's hover card says whether it's on Auto (and whose), or how to switch it on
         internal static string AutoLine(Component st)
         {
-            if (On == null || !On.Value || st == null) return "";
+            if (!Active || st == null) return "";
             var nv = ViewOf(st); var p = Player.m_localPlayer; if (nv == null || !nv.IsValid() || p == null) return "";
             int m = Mode(st); long by = nv.GetZDO().GetLong(ByKey, 0L);
             string state = m == ForcedOn ? (by != 0L && by != p.GetPlayerID() ? "Auto: on (another player's)" : "Auto: on (set here)")

@@ -18,7 +18,7 @@ namespace Jatify.UI
 
         // PoV's "Box radius" switch (shows how far its craft-from-chests reaches; there once a craft node gives that): it sat
         // left of Valheim's craft button, which here is over our recipe list. On the Craft / Upgrade row, left of our Repair pill.
-        private static RectTransform _radius; internal static bool ForceRadius; private static float _radiusAsked; private static PropertyInfo _radiusOn; private static readonly Vector3[] _rc = new Vector3[4];
+        private static RectTransform _radius; private static Image _radiusLine, _radiusFill; private static TextMeshProUGUI _radiusText; private static TMP_Text _radiusOwn; internal static bool ForceRadius; private static float _radiusAsked; private static PropertyInfo _radiusOn; private static readonly Vector3[] _rc = new Vector3[4];
         private static void Radius()
         {
             var g = InventoryGui.instance; if (g == null || g.m_craftButton == null || g.m_crafting == null || !InventoryGui.IsVisible()) return;
@@ -34,18 +34,34 @@ namespace Jatify.UI
             }
             if (!_radius.gameObject.activeSelf) return;
             var th = Plugin.Instance.ThemeData;
-            var shadow = _radius.Find("SurfaceShadow")?.GetComponent<Image>(); if (shadow != null && shadow.enabled) shadow.enabled = false;
-            var bg = _radius.Find("Background")?.GetComponent<Image>(); if (bg != null) Set(bg, Kit.Rounded(8), Theme.C(th.raised));
-            var tx = _radius.GetComponentInChildren<TMP_Text>();
-            if (tx != null)
+            // our own face, as the Repair pill has: PoV repaints its plate on hover and press, so restyling its parts never held (user)
+            var face = _radius.Find("jatify-face") as RectTransform;
+            if (face == null)
             {
-                if (Fonts.Medium != null && tx.font != Fonts.Medium) tx.font = Fonts.Medium;
-                if (tx.fontSize != 12.5f) tx.fontSize = 12.5f;
-                var c = tx.text.StartsWith("✓") ? Color.white : Theme.C(th.dim); if (tx.color != c) tx.color = c;
+                var (line, fill) = Kit.Box(_radius, "jatify-face", Theme.C(th.raised), Theme.C(th.glassLine), 8); face = line.rectTransform; face.Fill(); line.raycastTarget = true;
+                var t = Kit.Text(face, "T", "", Fonts.Medium, 13f, Theme.C(th.dim)); t.alignment = TextAlignmentOptions.Center; t.rectTransform.Fill(); t.raycastTarget = false;
+                _radiusLine = line; _radiusFill = fill; _radiusText = t; _radiusOwn = null;
             }
+            _radius.GetComponentsInChildren(true, _g);
+            foreach (var gr in _g)
+            {
+                if (gr.transform.IsChildOf(face)) continue;
+                if (_radiusOwn == null && gr is TMP_Text own) _radiusOwn = own;
+                if (gr.enabled) gr.enabled = false;
+            }
+            string label = _radiusOwn != null ? _radiusOwn.text : "Box radius"; bool on = label.StartsWith("✓"); if (on) label = label.Substring(1).Trim();
+            if (_radiusText.text != label) _radiusText.text = label;
+            var lc = Theme.C(on ? th.accent : th.glassLine); if (_radiusLine.color != lc) _radiusLine.color = lc;
+            var fc = Theme.C(on ? th.accentSoft : th.raised); if (_radiusFill.color != fc) _radiusFill.color = fc;
+            var tc = on ? Color.white : Theme.C(th.dim); if (_radiusText.color != tc) _radiusText.color = tc;
+            // level with our Repair pill and the same height, just left of it; without one (no station), at the row's right end
             var panel = g.m_crafting; panel.GetWorldCorners(_rc); float unit = (_rc[2].x - _rc[0].x) / Mathf.Max(1f, panel.rect.width);
-            var want = new Vector3(_rc[2].x - (118f + 65f) * unit, _rc[1].y - 73f * unit, 0f);
-            _radius.GetWorldCorners(_rc); var now = (_rc[0] + _rc[2]) * 0.5f; var d = want - now; d.z = 0f;
+            float right = _rc[2].x - 4f * unit, mid = _rc[1].y - 61f * unit;
+            var rep = g.m_repairButton != null && g.m_repairButton.gameObject.activeInHierarchy ? (RectTransform)g.m_repairButton.transform : null;
+            if (rep != null && rep.localScale.x > 0.9f) { rep.GetWorldCorners(_rc); right = _rc[0].x - 6f * unit; mid = (_rc[0].y + _rc[1].y) * 0.5f; }
+            float mine = Mathf.Max(0.0001f, _radius.lossyScale.x), w = Mathf.Max(96f, Kit.W(_radiusText) + 26f);
+            var size = new Vector2(w * unit / mine, 30f * unit / mine); if ((_radius.sizeDelta - size).sqrMagnitude > 0.01f) _radius.sizeDelta = size;
+            _radius.GetWorldCorners(_rc); var d = new Vector3(right - _rc[2].x, mid - (_rc[0].y + _rc[1].y) * 0.5f, 0f);
             if (d.sqrMagnitude > 0.01f) _radius.position += d;
         }
 

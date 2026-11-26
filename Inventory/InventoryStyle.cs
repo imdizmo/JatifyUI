@@ -228,6 +228,8 @@ namespace Jatify.UI
             cbt.onClick.AddListener(() => { CloseWindows(); Pages.Show(null); });
             foreach (var (n, icon, page) in new[] { ("Recipes-tab", "tab-book", "recipes"), ("Index-tab", "tab-eye", "index"), ("Auto-tab", "tab-hammer", "auto") })
             {
+                // another mod works with chests: no Automation, so no tile for it (user)
+                if (n == "Auto-tab" && Stock.Other) continue;
                 var node = Kit.Node(info, n); _l.Own(node);
                 var ic = LitIcon(node, icon); ic.rectTransform.sizeDelta = new Vector2(26f, 26f);
                 if (page == "auto") { var sm = ZNetScene.instance != null ? ZNetScene.instance.GetPrefab("smelter")?.GetComponent<Piece>()?.m_icon : null; if (sm != null) ic.sprite = sm; }   // the smelter's own picture
@@ -247,7 +249,7 @@ namespace Jatify.UI
                 _l.Do(() => { vb.onClick = new Button.ButtonClickedEvent(); vb.onClick.AddListener(() => { CloseWindows(); Pages.Show(pg); }); }, () => { if (vb != null) vb.onClick = was; });
             }
             var tabs = new[] { ("Crafting-tab", "Crafting"), ("Look-tab", "Appearance"), ("Achievements", "Achievements"), ("Trophies", "Trophies"), ("Texts", "Texts"), ("Recipes-tab", "New Recipes"), ("Index-tab", "Compendium"), ("Auto-tab", "Automation") };
-            bool eight = info.Find("Look-tab") != null;   // one more tile with PoV: a little less air round each label so all eight fit the row
+            bool eight = info.Find("Look-tab") != null && info.Find("Auto-tab") != null;   // one more tile with PoV: a little less air round each label so all eight fit the row
             _tabs.Clear();
             // each tile as wide as its label needs, the room left shared out evenly (user: Achievements and New Recipes were
             // squashed into 81 px while Texts and Index had room to spare); one label size for all
