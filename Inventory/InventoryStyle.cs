@@ -156,6 +156,14 @@ namespace Jatify.UI
                 _eq?.MovePouch(_keyTab, _frame, 850f - 208f - 10f, 0f);
             }
             if (!Cfg.Minimal && Pov.Drives)
+            {   // its purse: a tab of ours for PoV's own plate (coin total; click or drop coins on it) to sit on, above its other two
+                _povPurse = Kit.Node(_frame, "jatify-pov-purse-tab").At(849, 0, 52, 60);
+                var pclip = Kit.Node(_povPurse, "Clip").Fill(); pclip.gameObject.AddComponent<RectMask2D>();
+                var pc = _povPurse.gameObject.AddComponent<Canvas>(); pc.overrideSorting = true; pc.sortingOrder = (_frame.GetComponentInParent<Canvas>()?.rootCanvas.sortingOrder ?? 600) + 1;
+                var (pb, _) = Kit.Box(pclip, "Tab", Theme.C(t.glass), Theme.C(t.line2), 10); pb.rectTransform.At(-12, 0, 64, 60);
+                _povPurseSpot = Kit.Node(_povPurse, "Spot").At(2, 8, 48, 44);
+            }
+            if (!Cfg.Minimal && Pov.Drives)
             {   // Path of Valheiman's quiver and utility rows: a tab each above the key pouch's, opening a small pouch of its cells (user)
                 for (int i = 0; i < 2; i++)
                 {
@@ -554,6 +562,9 @@ namespace Jatify.UI
         private static float PovButtonsTop => GridBottom + 12f + 2f * (PovLabel + Slot) + 14f;
         private static float PovBottom => PovButtonsTop + 4f;   // no line of PoV's buttons under its tools any more (user)
         private static readonly Dictionary<string, RectTransform> _povSpots = new Dictionary<string, RectTransform>();
+        private static RectTransform _povPurse, _povPurseSpot;
+        // where PoV's purse plate goes: our tab's inside, while the purse is open to this character
+        private static RectTransform PovPurseSpot(bool open) { if (_povPurse == null) return null; if (_povPurse.gameObject.activeSelf != open) _povPurse.gameObject.SetActive(open); return open ? _povPurseSpot : null; }
         private static readonly RectTransform[] _povTabs = new RectTransform[2], _povPops = new RectTransform[2]; private static readonly RectTransform[][] _povPopCells = new RectTransform[2][];
         internal static void PovPopToggle(int i)
         {
@@ -880,6 +891,7 @@ namespace Jatify.UI
                 // "!= null", not "?.": after a respawn the panel is rebuilt, and the old tab is a destroyed object that "?." still calls into
                 // (the whole inventory then failed to restyle; found in the grave test)
                 if (_povTabs[i] != null) _povTabs[i].At(850f - 1f, lastRow - 66f * (i + 2), 52, 60);
+                if (i == 0 && _povPurse != null) _povPurse.At(850f - 1f, lastRow - 66f * 4, 52, 60);
                 if (_povPops[i] != null) _povPops[i].At(850f + 52f + 6f, lastRow - 66f * (i + 2), 208, 60);   // to the right of its tab (user), one tab high: all three can be open without covering each other
             }
             _gearTab?.At(Lx - 52f + 1f, 123f - 32f, 52, 60); // the gear's fold off the left edge, level with the action bar
@@ -1131,7 +1143,7 @@ namespace Jatify.UI
             }
             var counts = $"{slots} SLOTS · USED {used} · LOCKED {locked}";
             if (_invLabel != null && counts != _countsShown) { _countsShown = counts; _invLabel.text = counts; }
-            LayNarrow(); Pov.OurPage = _eq == null ? 0 : _eq.OnSkills ? 1 : _eq.OnStats ? 2 : 0; Pov.Gems = Cfg.Minimal ? null : _eq?.PovGems; Pov.Tidy(_for, n => _eq?.DollCell(n), i => _eq?.DollCell("Head") != null ? _eq.ExtraCell(i) : null, PovCell, PovSpot, i => _eq?.PouchCell(i), PovPopCell); LayBelts(); TickModButtons();   // the row count can change (settings, Valheim's own rows)
+            LayNarrow(); Pov.OurPage = _eq == null ? 0 : _eq.OnSkills ? 1 : _eq.OnStats ? 2 : 0; Pov.Gems = Cfg.Minimal ? null : _eq?.PovGems; Pov.Tidy(_for, n => _eq?.DollCell(n), i => _eq?.DollCell("Head") != null ? _eq.ExtraCell(i) : null, PovCell, PovSpot, i => _eq?.PouchCell(i), PovPopCell, PovPurseSpot); LayBelts(); TickModButtons();   // the row count can change (settings, Valheim's own rows)
             int w = Mathf.RoundToInt(p.GetInventory().GetTotalWeight()), m = Mathf.RoundToInt(p.GetMaxCarryWeight());
             if (_weight != null && (w != _wShown || m != _wMaxShown))
             {

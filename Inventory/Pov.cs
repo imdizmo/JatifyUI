@@ -282,9 +282,9 @@ namespace Jatify.UI
         }
 
         // where our doll cells are (null while the doll is not showing)
-        internal static void Tidy(InventoryGui g, Func<string, UnityEngine.RectTransform> doll, Func<int, UnityEngine.RectTransform> extra, Func<int, int, UnityEngine.RectTransform> quick, Func<string, UnityEngine.RectTransform> spot, Func<int, UnityEngine.RectTransform> pouchCell, Func<int, int, UnityEngine.RectTransform> popCell)
+        internal static void Tidy(InventoryGui g, Func<string, UnityEngine.RectTransform> doll, Func<int, UnityEngine.RectTransform> extra, Func<int, int, UnityEngine.RectTransform> quick, Func<string, UnityEngine.RectTransform> spot, Func<int, UnityEngine.RectTransform> pouchCell, Func<int, int, UnityEngine.RectTransform> popCell, Func<bool, UnityEngine.RectTransform> purse)
         {
-            _doll = doll; _extra = extra; _quick = quick; _spot = spot; _pouchCell = pouchCell; _popCell = popCell;
+            _doll = doll; _extra = extra; _quick = quick; _spot = spot; _pouchCell = pouchCell; _popCell = popCell; _purse = purse;
             if (g != null && _sheet == null && Drives) _sheet = g.m_crafting.parent.Find("Valheiman equipment");
         }
 
@@ -319,6 +319,7 @@ namespace Jatify.UI
                 }
                 Pages();
                 Settings();
+                Purse();
                 TrashPlate(true);
                 var info = InventoryGui.instance != null ? InventoryGui.instance.m_info : null;
                 if (info != null)
@@ -380,6 +381,19 @@ namespace Jatify.UI
             Set(_ammoRow, _popCell != null && _popCell(0, 0) != null); Set(_utilRow, _popCell != null && _popCell(1, 0) != null); Set(_keyRow, _pouchCell != null && _pouchCell(0) != null);
         }
         private static void Set(PropertyInfo p, bool on) { if (p != null && (bool)p.GetValue(null) != on) p.SetValue(null, on); }
+
+        // PoV's purse: a wooden plate on Valheim's inventory panel showing the coin total; a click or a drop of coins on it is all
+        // there is to it. The plate itself, without its wood and in our font, laid on a tab of ours on the panel's right edge.
+        private static Func<bool, UnityEngine.RectTransform> _purse;
+        private static void Purse()
+        {
+            var g = InventoryGui.instance; var plate = g != null ? g.m_player.Find("Purse") as UnityEngine.RectTransform : null; if (_purse == null) return;
+            bool open = plate != null && plate.gameObject.activeSelf; var spot = _purse(open); if (!open || spot == null) return;
+            var wood = plate.Find("bkg")?.GetComponent<UnityEngine.UI.Image>(); if (wood != null && wood.enabled) wood.enabled = false;
+            var tx = plate.Find("weight_text")?.GetComponent<TMPro.TMP_Text>();
+            if (tx != null) { if (Fonts.Mono != null && tx.font != Fonts.Mono) tx.font = Fonts.Mono; if (tx.color != UnityEngine.Color.white) tx.color = UnityEngine.Color.white; }
+            Layered(plate, spot);
+        }
 
         // PoV's wooden Delete plate (on Valheim's inventory panel): not shown, and not listening; our bin calls what it does
         private static UnityEngine.Component _plate; private static FieldInfo _act;
