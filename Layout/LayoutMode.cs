@@ -47,7 +47,7 @@ namespace Jatify.UI
         internal static int ExitFrame = -1;   // the Esc that closed Layout mode doesn't also reach Valheim that frame
         private static RectTransform _overlay;
         private static readonly Dictionary<string, (Image line, TextMeshProUGUI label)> _movers = new Dictionary<string, (Image, TextMeshProUGUI)>();
-        private static Vector2 _grab; private static bool _moved, _openedInv;
+        private static Vector2 _grab; private static bool _moved, _openedInv; private static RectTransform _boxes, _names;
 
         internal static void Enter()
         {
@@ -80,7 +80,7 @@ namespace Jatify.UI
             Layout.Samples(false); NameplatePreview.Show(false);
             LayoutStore.Save(); Layout.ReapplyAll();   // ghosts back to their real opacity
             if (_overlay != null) Object.Destroy(_overlay.gameObject);
-            _overlay = null; _movers.Clear(); _guides.Clear();
+            _overlay = null; _boxes = _names = null; _movers.Clear(); _guides.Clear();
             Log.Info("layout mode: off");
         }
 
@@ -132,10 +132,13 @@ namespace Jatify.UI
                     mv = Mover(p, t); _movers[p.Id] = mv;
                 }
                 if (mv.line.gameObject.activeSelf != shown) mv.line.gameObject.SetActive(shown);
+                if (mv.label.gameObject.activeSelf != shown) mv.label.gameObject.SetActive(shown);
                 if (!shown) continue;
                 var r = Layout.Design(p.Rt);
                 mv.line.rectTransform.At(r.x, r.y, Mathf.Max(12f, r.width), Mathf.Max(12f, r.height));
-                if (mv.label.rectTransform.sizeDelta.x != Mathf.Max(12f, r.width)) mv.label.rectTransform.At(0, 0, Mathf.Max(12f, r.width), Mathf.Max(12f, r.height));
+                // its name: in the box's middle, but drawn over every box (the names layer), so a piece lying under another can
+                // still be picked and dragged by its name (user)
+                float lw = mv.label.rectTransform.sizeDelta.x; mv.label.rectTransform.At(r.x + (Mathf.Max(12f, r.width) - lw) / 2f, r.y + (Mathf.Max(12f, r.height) - 18f) / 2f, lw, 18f);
                 var ac = Theme.C(t.accent); mv.line.color = p.Id == Selected ? ac : new Color(ac.r, ac.g, ac.b, 0.5f);   // readable on bright scenes too
             }
         }
@@ -143,10 +146,12 @@ namespace Jatify.UI
         private static (Image, TextMeshProUGUI) Mover(LayoutPiece p, ThemeData t)
         {
             // a named, darkened box over every piece, there or not (user: as ElvUI's movers): the name is always in its middle
-            var (line, fill) = Kit.Box(_overlay, "mover-" + p.Id, new Color(0.03f, 0.04f, 0.05f, 0.38f), Theme.C(t.glassLine), 4);
+            if (_boxes == null) { _boxes = Kit.Node(_overlay, "boxes").Fill(); _names = Kit.Node(_overlay, "names").Fill(); }   // names after boxes: on top of all of them
+            var (line, fill) = Kit.Box(_boxes, "mover-" + p.Id, new Color(0.03f, 0.04f, 0.05f, 0.38f), Theme.C(t.glassLine), 4);
             line.raycastTarget = true;
-            var label = Kit.Text(line.rectTransform, "Label", p.Label, Fonts.Medium, 11.5f, Color.Lerp(Theme.C(t.accent), Color.white, 0.55f)); label.alignment = TextAlignmentOptions.Center;
-            label.textWrappingMode = TextWrappingModes.NoWrap; label.overflowMode = TextOverflowModes.Overflow; label.raycastTarget = false; label.rectTransform.At(0, 0, 100, 20);
+            var label = Kit.Text(_names, "name-" + p.Id, p.Label, Fonts.Medium, 11.5f, Color.Lerp(Theme.C(t.accent), Color.white, 0.55f)); label.alignment = TextAlignmentOptions.Center;
+            label.textWrappingMode = TextWrappingModes.NoWrap; label.overflowMode = TextOverflowModes.Overflow; label.raycastTarget = true; label.rectTransform.At(0, 0, Kit.W(label) + 10f, 18f);
+            var ld = label.gameObject.AddComponent<MoverDrag>(); ld.Id = p.Id; ld.Label = label;
             var d = line.gameObject.AddComponent<MoverDrag>(); d.Id = p.Id; d.Label = label;
             return (line, label);
         }
