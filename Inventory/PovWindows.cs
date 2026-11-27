@@ -114,7 +114,7 @@ namespace Jatify.UI
             if (_enchant.GetSiblingIndex() != _enchant.parent.childCount - 1) _enchant.SetAsLastSibling();
             var bg = _enchant.Find("Bg")?.GetComponent<Image>();
             if (bg != null && bg.color.a != 0f) bg.color = new Color(0f, 0f, 0f, 0f);
-            if (Cfg.Minimal) EnchantLayout(th);
+            EnchantLayout(th);
             _enchant.GetComponentsInChildren(false, _g);
             foreach (var gr in _g)
             {
@@ -133,8 +133,7 @@ namespace Jatify.UI
                     var ff = main ? Fonts.Bold : Fonts.Medium; if (ff != null && tx.font != ff) tx.font = ff;
                     var tc = on ? (main ? new Color(0.02f, 0.08f, 0.05f) : Color.white) : Theme.C(th.dim); if (tx.color != tc) tx.color = tc;
                     if (!main && tx.fontSize > 12f) tx.fontSize = 12f;
-                    if (Cfg.Minimal)
-                    {   // the list's rows read from the left, as our recipe rows do; the action in our Craft button's size
+                    {   // the action in our Craft button's size; the kinds as small chips
                         if (main) { if (tx.enableAutoSizing) tx.enableAutoSizing = false; if (tx.fontSize != 15f) tx.fontSize = 15f; }
                         else { if (tx.fontSize != 12f) tx.fontSize = 12f; if (tx.alignment != TextAlignmentOptions.Center) { tx.alignment = TextAlignmentOptions.Center; tx.rectTransform.Fill(); } if (tx.textWrappingMode != TextWrappingModes.NoWrap) tx.textWrappingMode = TextWrappingModes.NoWrap; }
                     }
@@ -144,7 +143,7 @@ namespace Jatify.UI
             }
         }
 
-        // Minimal (user, second try): PoV's own arrangement, in our look and on the panel's glass. One line on top: the item
+        // Both looks (user, second try): PoV's own arrangement, in our look and on the panel's glass. One line on top: the item
         // cell, its costs, PoV's note and the Enchant button. Under it the item kinds as chips that flow over two rows, each as
         // wide as its word. Then the properties list across the whole panel, which is the width PoV wrote its lines for. The
         // parts and what they do stay PoV's; only where they are and how big is ours, written when it differs.
