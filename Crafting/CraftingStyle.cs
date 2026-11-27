@@ -63,8 +63,8 @@ namespace Jatify.UI
             if (_povTabText != null && _povTabOwn.text != _povTabText.text) _povTabOwn.text = _povTabText.text;
             // right of our Upgrade tab, same height: by world corners, since it lives in Valheim's tab row, not ours
             var up = (RectTransform)g.m_tabUpgrade.transform; var me = (RectTransform)_povTab.transform;
-            up.GetWorldCorners(_pc); float unit = (_pc[2].x - _pc[0].x) / Mathf.Max(1f, up.rect.width), h = _pc[1].y - _pc[0].y; var left = new Vector3(_pc[3].x + 4f * unit, _pc[0].y, 0f);
-            float mine = Mathf.Max(0.0001f, me.lossyScale.x); var size = new Vector2(84f * unit / mine, h / mine); if ((me.sizeDelta - size).sqrMagnitude > 0.01f) me.sizeDelta = size;
+            up.GetWorldCorners(_pc); float unit = (_pc[2].x - _pc[0].x) / Mathf.Max(1f, up.rect.width), h = _pc[1].y - _pc[0].y; var left = new Vector3(_pc[3].x + (Cfg.Minimal ? 0f : 4f) * unit, _pc[0].y, 0f);
+            float mine = Mathf.Max(0.0001f, me.lossyScale.x); var size = new Vector2((Cfg.Minimal ? 74f : 84f) * unit / mine, h / mine); if ((me.sizeDelta - size).sqrMagnitude > 0.01f) me.sizeDelta = size;
             me.GetWorldCorners(_pc); var d = left - _pc[0]; d.z = 0f; if (d.sqrMagnitude > 0.01f) me.position += d;
         }
 
@@ -133,7 +133,8 @@ namespace Jatify.UI
             foreach (var b in new[] { g.m_tabCraft, g.m_tabUpgrade })
             {
                 if (b == null) continue;
-                var br = (RectTransform)b.transform; var parent0 = br.parent; float tw = ti == 0 ? 57f : 95f, tx = m ? (ti++ == 0 ? 262f : 319f) : (ti++ == 0 ? 5f : 66f);   // design .tabs.u: Craft 57, Upgrade 95, 44 tall
+                var br = (RectTransform)b.transform; var parent0 = br.parent; float tw = ti == 0 ? 57f : m ? 76f : 95f;   // Minimal: Upgrade as wide as its word needs, so the three tabs sit evenly (user: too far apart)
+                float tx = m ? (ti++ == 0 ? 262f : 319f) : (ti++ == 0 ? 5f : 66f);   // design .tabs.u: Craft 57, Upgrade 95, 44 tall
                 _l.Do(() => br.SetParent(c, false), () => { if (br != null && parent0 != null) br.SetParent(parent0, false); });
                 _l.Rect(br, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0f, 1f); r.anchoredPosition = new Vector2(tx, m ? -1f : -39f); r.sizeDelta = new Vector2(tw, m ? 34f : 44f); });
                 var btc = b.GetComponent<ButtonTextColor>(); if (btc != null && btc.enabled) _l.Do(() => btc.enabled = false, () => { if (btc != null) btc.enabled = true; });
@@ -143,7 +144,7 @@ namespace Jatify.UI
                 _tabs.Add(b);
                 if (b == g.m_tabUpgrade)
                 {
-                    var lockedTab = Kit.Img(c, "jatify-upgrade-locked", null, new Color(0, 0, 0, 0)); _l.Own(lockedTab); float th = m ? 34f : 44f; lockedTab.rectTransform.At(tx, m ? 1f : 39f, tw, th);
+                    var lockedTab = Kit.Img(c, "jatify-upgrade-locked", null, new Color(0, 0, 0, 0)); _l.Own(lockedTab); float th = m ? 34f : 44f; lockedTab.rectTransform.At(tx, m ? 1f : 39f, m ? 95f : tw, th);   // the locked one keeps room for its padlock
                     var lt = Kit.Text(lockedTab.rectTransform, "T", "Upgrade", Fonts.Medium, 13.5f, Theme.C(t.mute)); lt.rectTransform.At(12, 0, 60, th); lt.alignment = TextAlignmentOptions.MidlineLeft;
                     var li = Kit.IconImg(lockedTab.rectTransform, "lock", Theme.C(t.mute), 12f); li.rectTransform.At(72, (th - 12f) / 2f, 12, 12);
                     var tip = lockedTab.gameObject.AddComponent<UITooltip>(); var upTip = g.m_playerGrid.m_elementPrefab.GetComponent<UITooltip>();
