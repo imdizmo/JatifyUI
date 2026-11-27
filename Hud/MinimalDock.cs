@@ -15,8 +15,10 @@ namespace Jatify.UI
     internal sealed class GridProxy : MonoBehaviour, UnityEngine.EventSystems.IPointerDownHandler
     {
         internal int X, Y = -1;
+        internal System.Action Use;   // another mod's bar slot: its own click, instead of the inventory's
         public void OnPointerDown(UnityEngine.EventSystems.PointerEventData e)
         {
+            if (Use != null) { if (e.button == UnityEngine.EventSystems.PointerEventData.InputButton.Left) Use(); return; }
             var g = InventoryGui.instance; if (g == null || !InventoryGui.IsVisible() || Y < 0) return;
             var grid = g.m_playerGrid; var it = grid.GetInventory().GetItemAt(X, Y); var pos = new Vector2i(X, Y);
             if (e.button == UnityEngine.EventSystems.PointerEventData.InputButton.Right) { grid.m_onRightClick?.Invoke(grid, it, pos); return; }
@@ -36,23 +38,18 @@ namespace Jatify.UI
 
         internal readonly RectTransform Root;
         private readonly ThemeData _t;
-        private readonly RectTransform _vitals, _hotbar, _tools, _food, _meads, _power, _pipsRoot;
+        private readonly RectTransform _vitals, _power, _pipsRoot;
         internal readonly RectTransform Abilities;   // EpicLoot's ability circles, after the power (EpicAbilities builds into it)
         private readonly Image _hp, _st, _ei, _powerIcon, _powerCd;
         private readonly Image[] _gauge = new Image[3];   // adrenaline (trinkets) and mod gauges: the row under stamina, shared with Eitr
         private readonly TextMeshProUGUI _hpNum;
         private readonly Pip[] _pips = new Pip[3];
-        private readonly Cell[] _hot = new Cell[8], _tool = new Cell[4];
-        private readonly Mini[] _foods = new Mini[3], _meadSlots = new Mini[8];   // meads: 3, or AzuEPI's quick slots (up to 8)
-        private readonly List<Image> _panels = new List<Image>(); private int _panelsOn = -1;
-        private int _hotMask = -1, _shownHp = -1, _shownMax = -1, _meadCount = -1;
-        // the hotbar is centred on the screen whatever it holds (user); what sits beside it follows its two ends
-        private float _hx = HotX, _hw;
-        // Path of Valheiman: its quick cells as the bars beside the hotbar, in this look's small slots (user). Left: its arrows,
-        // then its tools. Right: its food, then its potions. As with the hotbar, empty ones only while the inventory is open.
-        private readonly RectTransform _povL, _povR;
-        private readonly Mini[] _povArrows = new Mini[3], _povTools = new Mini[8], _povFood = new Mini[3], _povPots = new Mini[3];
-        private string _povKey;
+        // the action bars (hotbar, tools, food, meads, another mod's): each a Bar laid out from its own Layout options
+        private readonly Dictionary<string, Bar> _bars = new Dictionary<string, Bar>();
+        internal static MinimalDock Current;
+        internal static Bar BarOf(string id) => Current != null && Current._bars.TryGetValue(id, out var b) ? b : null;
+        private int _shownHp = -1, _shownMax = -1;
+        private float _afterBars = float.NaN;
         private bool _up;
         internal static Vector2 MountAt => new Vector2(HotX - 12f - MountFrame.W, VitDown + VitH - MountFrame.H);   // left of the vitals, feet level
         internal static bool AltHeld;   // dev: forces the held state for one test tick
@@ -86,16 +83,6 @@ namespace Jatify.UI
             _ei = Bar(_vitals, "Eitr", 56f, 4f, Theme.C(t.eitr));
             for (int i = 0; i < _gauge.Length; i++) { _gauge[i] = Bar(_vitals, "Gauge", 56f, 4f, Theme.C(t.ember)); _gauge[i].transform.parent.gameObject.SetActive(false); }
 
-            _hotbar = Kit.Node(Root, "Hotbar").At(HotX, HotY, 8 * Hot + 7 * HotGap, Hot);
-            for (int i = 0; i < 8; i++) _hot[i] = new Cell(_hotbar, (i + 1).ToString(), Hot, t);
-            _tools = Kit.Node(Root, "Tools").At(HotX, 1080f - 92f - 46f - Top, 4 * 46f + 3 * 6f, 46f);
-            for (int i = 0; i < 4; i++) { _tool[i] = new Cell(_tools, "", 46f, t); _tool[i].Rt.At(i * 52f, 0f, 46f, 46f); }
-            _tools.gameObject.SetActive(false);
-
-            _food = Kit.Node(Root, "Food").At(HotX - 16f - (3 * MiniW + 2 * MiniGap), MiniY, 3 * MiniW + 2 * MiniGap, 50f);
-            for (int i = 0; i < 3; i++) { _foods[i] = new Mini(_food); _foods[i].Rt.At(i * (MiniW + MiniGap), 0f, MiniW, 50f); }
-            _meads = Kit.Node(Root, "Meads");
-            for (int i = 0; i < _meadSlots.Length; i++) _meadSlots[i] = new Mini(_meads);
             _power = Kit.Node(Root, "Power");
             var div = Kit.Img(_power, "Divider", null, new Color(1f, 1f, 1f, 0.18f)); div.rectTransform.At(0f, 8f, 1f, 30f);
             _powerIcon = Kit.Img(_power, "Icon", null, Color.white, false); _powerIcon.rectTransform.At(19f, 0f, 34f, 34f); _powerIcon.preserveAspect = true;
@@ -103,18 +90,8 @@ namespace Jatify.UI
             _powerCd.type = Image.Type.Filled; _powerCd.fillMethod = Image.FillMethod.Radial360; _powerCd.fillOrigin = (int)Image.Origin360.Top; _powerCd.fillClockwise = false;
             var pk = Kit.Text(_power, "Key", "F", Fonts.Mono, 10f, new Color(1f, 1f, 1f, 0.72f)); pk.alignment = TextAlignmentOptions.Center; pk.rectTransform.At(19f, 38f, 34f, 12f);
             Abilities = Kit.Node(Root, "Abilities");
-            _povL = Kit.Node(Root, "PovLeft"); _povR = Kit.Node(Root, "PovRight");
-            for (int i = 0; i < 3; i++) { _povArrows[i] = new Mini(_povL); _povFood[i] = new Mini(_povR); _povPots[i] = new Mini(_povR); }
-            for (int i = 0; i < 8; i++) _povTools[i] = new Mini(_povL);
-            _povL.gameObject.SetActive(false); _povR.gameObject.SetActive(false);
-            // ActionBarPanels in this look too (user: an option, not a look): a glass panel behind each bar, off by default
-            foreach (var bar in new[] { _hotbar, _food, _meads, _povL, _povR })
-            {
-                var (pl, pf) = Kit.Box(bar, "Panel", Theme.C(t.glass), Theme.C(t.glassLine), 10); var pr = pl.rectTransform; pr.Fill(); pr.offsetMin = new Vector2(-8f, -8f); pr.offsetMax = new Vector2(8f, 8f);
-                pr.SetAsFirstSibling(); pl.raycastTarget = false; pf.raycastTarget = false; _panels.Add(pl); _panels.Add(pf);
-            }
             Layout.SampleFor("food-pips", on => _sampleFood = on);
-            Layout.Apply("vitals", _vitals); Layout.Apply("food-pips", _pipsRoot); Layout.Apply("hotbar", _hotbar); if (!Pov.Drives) { Layout.Apply("tools", _tools); Layout.Apply("food", _food); }   // PoV: its bars are those two pieces (PovBars)   // meads, power, abilities: after the hotbar's end (Tick)
+            Layout.Apply("vitals", _vitals); Layout.Apply("food-pips", _pipsRoot); Current = this;   // the bars: built on the first Tick, when their slot counts are known
         }
 
         // a slim bar: a dark track and its fill, no label
@@ -148,8 +125,6 @@ namespace Jatify.UI
 
         internal void Tick(Player p, Inventory inv, bool invOpen)
         {
-            int panels = Cfg.SlotBackdrops != null && Cfg.SlotBackdrops.Value ? 1 : 0;
-            if (panels != _panelsOn) { _panelsOn = panels; foreach (var im in _panels) im.enabled = panels == 1; }
             // vitals
             float maxE = p.GetMaxEitr();
             Fill(_hp, p.GetHealth() / Mathf.Max(1f, p.GetMaxHealth())); Fill(_st, p.GetStamina() / Mathf.Max(1f, p.GetMaxStamina()));
@@ -161,50 +136,7 @@ namespace Jatify.UI
             if (_sampleFood && foods.Count == 0) foods = SampleFoods();   // Layout mode: three stand-ins above the health bar
             for (int i = 0; i < 3; i++) _pips[i].Set(i < foods.Count ? foods[i] : null);
 
-            // hotbar: filled slots only, packed from the left; the meads and the power follow its end
-            int mask = 0;
-            for (int i = 0; i < 8; i++) { var it = inv.GetItemAt(i, 0) ?? Sample(HotSamples, i); _hot[i].Set(it); _hot[i].Proxy.X = i; _hot[i].Proxy.Y = 0; if (it != null || invOpen) mask |= 1 << i; }   // inventory open: every slot, to drop onto
-            int shown = 0;
-            if (mask != _hotMask)
-            {
-                _hotMask = mask;
-                for (int i = 0; i < 8; i++) { bool on = (mask & (1 << i)) != 0; _hot[i].Rt.gameObject.SetActive(on); if (on) _hot[i].Rt.At(shown++ * (Hot + HotGap), 0f, Hot, Hot); }
-                _hw = shown > 0 ? shown * (Hot + HotGap) - HotGap : 0f; _hx = 960f - _hw / 2f;
-                _hotbar.At(_hx, HotY, Mathf.Max(_hw, Hot), Hot); Layout.Apply("hotbar", _hotbar);
-                _food.At(_hx - 16f - (3 * MiniW + 2 * MiniGap), MiniY, 3 * MiniW + 2 * MiniGap, 50f); if (!Pov.Drives) Layout.Apply("food", _food);
-                _meadCount = -1;   // re-place the meads after the hotbar's new end
-            }
-
-            // food / meads / tools: the look's open cells of the reserved rows; AzuEPI (no rows of ours): its quick slots as the meads
-            bool rows = SpecialRows.On && inv.GetHeight() >= SpecialRows.Start + SpecialRows.Count;
-            int s0 = SpecialRows.Start;
-            if (_food.gameObject.activeSelf != rows) _food.gameObject.SetActive(rows);
-            for (int i = 0; i < 3; i++) { _foods[i].Set(rows ? inv.GetItemAt(i, s0) ?? Sample(FoodSamples, i) : null, Key(0, i), invOpen); _foods[i].Proxy.X = i; _foods[i].Proxy.Y = rows ? s0 : -1; }
-            int meads = rows ? 3 : Azu.Drives ? AzuQuickCount(inv) : 0;
-            for (int i = 0; i < _meadSlots.Length; i++)
-                if (i < meads)
-                {
-                    _meadSlots[i].Set((rows ? inv.GetItemAt(i, s0 + 2) : inv.GetItemAt(_azu[i].x, _azu[i].y)) ?? Sample(MeadSamples, i), rows ? Key(2, i) : _azuKeys[i], invOpen);
-                    _meadSlots[i].Proxy.X = rows ? i : _azu[i].x; _meadSlots[i].Proxy.Y = rows ? s0 + 2 : _azu[i].y;
-                }
-            if (meads != _meadCount)
-            {
-                _meadCount = meads; int n = 0; for (int i = 0; i < 8; i++) if ((_hotMask & (1 << i)) != 0) n++;
-                float x = _hx + _hw + 16f;
-                _meads.At(x, MiniY, meads * MiniW + Mathf.Max(0, meads - 1) * MiniGap, 50f);
-                for (int i = 0; i < _meadSlots.Length; i++) { _meadSlots[i].Rt.gameObject.SetActive(i < meads); _meadSlots[i].Rt.At(i * (MiniW + MiniGap), 0f, MiniW, 50f); }
-                _power.At(x + meads * (MiniW + MiniGap) + 6f, MiniY, 60f, 50f);
-                Abilities.At(x + meads * (MiniW + MiniGap) + 6f + 66f, MiniY, 3 * 46f, 50f);
-                Layout.Apply("meads", _meads); Layout.Apply("power", _power); if (Epic.On) Layout.Apply("abilities", Abilities);
-            }
-
-            if (Pov.Drives) PovBars(p, invOpen);
-
-            bool alt = AltHeld || ZInput.GetKey(KeyCode.LeftAlt, false) || ZInput.GetKey(KeyCode.RightAlt, false);
-            bool tools = (alt || invOpen) && rows;   // inventory open: shown, to drop onto
-            if (_tools.gameObject.activeSelf != tools) _tools.gameObject.SetActive(tools);
-            if (tools) for (int i = 0; i < 4; i++) { var it = inv.GetItemAt(i, s0 + 1) ?? Sample(ToolSamples, i); _tool[i].Set(it); _tool[i].Key(Key(1, i)); _tool[i].Proxy.X = i; _tool[i].Proxy.Y = s0 + 1; }
-            if (tools != _up) { _up = tools; _vitals.At(HotX, tools ? VitUp : VitDown, VitW, VitH); Layout.Apply("vitals", _vitals); _pipsRoot.At(HotX, tools ? VitUp : VitDown, 96f, 30f); Layout.Apply("food-pips", _pipsRoot); }
+            Bars(p, inv, invOpen);
             bool vitOff = invOpen && !LayoutMode.On;   // Layout mode: shown whatever is open, to be placed
             if (_pipsRoot.gameObject.activeSelf == vitOff) _pipsRoot.gameObject.SetActive(!vitOff);
             if (_vitals.gameObject.activeSelf == vitOff) _vitals.gameObject.SetActive(!vitOff);   // inventory open: the bars are for dropping onto; the vitals would sit under the crafting window
@@ -228,45 +160,162 @@ namespace Jatify.UI
             if (!_samples.TryGetValue(name, out var it)) _samples[name] = it = ObjectDB.instance.GetItemPrefab(name)?.GetComponent<ItemDrop>()?.m_itemData;
             return it;
         }
-        private readonly List<Mini> _pl = new List<Mini>(), _pr = new List<Mini>(); private readonly System.Text.StringBuilder _pk = new System.Text.StringBuilder();
-        private void PovBars(Player p, bool invOpen)
+        // a bar of n slots, built (again) when its slot count changes; n 0: no bar. home: its default top-left, from its size.
+        private Bar Ensure(string id, string label, int n, bool held, bool tiles, float slot, bool hideEmpty, bool heldOnly, System.Func<Bar, Vector2> home)
         {
-            Pov.HideOwnHud();   // its own floating cells: ours show them now
-            _pl.Clear(); _pr.Clear(); _pk.Clear(); int arrows = 0, foods = 0;
-            foreach (var m in _povArrows) m.Rt.gameObject.SetActive(false); foreach (var m in _povTools) m.Rt.gameObject.SetActive(false);
-            foreach (var m in _povFood) m.Rt.gameObject.SetActive(false); foreach (var m in _povPots) m.Rt.gameObject.SetActive(false);
-            foreach (var c in Pov.HudCells(p))
-            {
-                if (!c.Open && !LayoutMode.On || c.Item == null && !invOpen && !LayoutMode.On) continue;   // Layout mode: every cell, locked ones too
-                Mini m = c.Kind == "Arrow" && c.Index < 3 ? _povArrows[c.Index] : c.Kind == "Tool" && c.Index < 8 ? _povTools[c.Index]
-                    : c.Kind == "Food" && c.Index < 3 ? _povFood[c.Index] : c.Kind == "Potion" && c.Index < 3 ? _povPots[c.Index] : null;
-                if (m == null) continue;
-                m.Set(c.Item ?? Sample(c.Kind == "Arrow" ? ArrowSamples : c.Kind == "Tool" ? ToolSamples : c.Kind == "Food" ? FoodSamples : MeadSamples, c.Index), c.Key, invOpen); m.Proxy.X = c.Pos.x; m.Proxy.Y = c.Pos.y; m.Rt.gameObject.SetActive(true);
-                if (c.Kind == "Arrow") arrows++; else if (c.Kind == "Food") foods++;
-                (c.Kind == "Arrow" || c.Kind == "Tool" ? _pl : _pr).Add(m); _pk.Append(c.Kind[0]).Append(c.Index);
-            }
-            // API order is not ours: arrows before tools, food before potions, each by its number
-            _pl.Sort((a, b) => Order(a).CompareTo(Order(b))); _pr.Sort((a, b) => Order(a).CompareTo(Order(b)));
-            string key = _pk.Append('|').Append(_hx).Append('|').Append(_hw).ToString();
-            if (key == _povKey) return;
-            _povKey = key;
-            float step = MiniW + MiniGap, lw = 0f, rw = 0f;
-            for (int i = 0; i < _pl.Count; i++) { if (i == arrows && arrows > 0) lw += 10f; _pl[i].Rt.At(lw, 0f, MiniW, 50f); lw += step; }
-            for (int i = 0; i < _pr.Count; i++) { if (i == foods && foods > 0) rw += 10f; _pr[i].Rt.At(rw, 0f, MiniW, 50f); rw += step; }
-            lw = Mathf.Max(0f, lw - MiniGap); rw = Mathf.Max(0f, rw - MiniGap);
-            _povL.gameObject.SetActive(_pl.Count > 0); _povR.gameObject.SetActive(_pr.Count > 0);
-            _povL.At(_hx - 16f - lw, MiniY, lw, 50f); _povR.At(_hx + _hw + 16f, MiniY, rw, 50f);
-            Layout.Apply("tools", _povL); Layout.Apply("food", _povR);
-            float after = _hx + _hw + 16f + (rw > 0f ? rw + 6f : 0f);
-            _power.At(after, MiniY, 60f, 50f); Abilities.At(after + 66f, MiniY, 3 * 46f, 50f);
-            Layout.Apply("power", _power); if (Epic.On) Layout.Apply("abilities", Abilities);
+            _bars.TryGetValue(id, out var b);
+            if (b != null && b.Count == n && b.Root != null) return b;
+            b?.Destroy(); _bars.Remove(id);
+            if (n <= 0) return null;
+            b = new Bar(Root, _t, id, label, n, held, tiles, slot, hideEmpty, heldOnly);
+            var at = home(b); b.Home(at.x, at.y); _bars[id] = b;
+            return b;
         }
-        private int Order(Mini m)
+
+        private readonly Pov.HudCell?[][] _pov = { new Pov.HudCell?[3], new Pov.HudCell?[8], new Pov.HudCell?[3], new Pov.HudCell?[3] };   // arrows, tools, food, potions
+        private static readonly string[] PovKinds = { "Arrow", "Tool", "Food", "Potion" };
+        private void Bars(Player p, Inventory inv, bool invOpen)
         {
-            int i = System.Array.IndexOf(_povArrows, m); if (i >= 0) return i;
-            i = System.Array.IndexOf(_povTools, m); if (i >= 0) return 10 + i;
-            i = System.Array.IndexOf(_povFood, m); if (i >= 0) return i;
-            return 10 + System.Array.IndexOf(_povPots, m);
+            const float Small = 46f;
+            var hot = Ensure("hotbar", "Hotbar", 8, false, true, Hot, true, false, b => new Vector2(960f - b.Size.x / 2f, HotY));
+            for (int i = 0; i < 8; i++) { hot.Fill(i, inv.GetItemAt(i, 0) ?? Sample(HotSamples, i), (i + 1).ToString(), invOpen); var px = hot.Proxy(i); px.X = i; px.Y = 0; }
+            hot.Tick(false, invOpen);
+            float left = 960f - hot.Size.x / 2f, right = left + hot.Size.x, after;
+            bool alt = AltHeld || ZInput.GetKey(KeyCode.LeftAlt, false) || ZInput.GetKey(KeyCode.RightAlt, false);
+            Bar tools;
+            if (Pov.Drives)
+            {
+                // Path of Valheiman: its quick cells are the bars. Its tools left of the hotbar and its arrows left of those; its food
+                // right of the hotbar, then its potions. A cell it has not opened yet shows in Layout mode only.
+                Pov.HideOwnHud();
+                var n = new int[4]; foreach (var row in _pov) System.Array.Clear(row, 0, row.Length);
+                foreach (var c in Pov.HudCells(p)) { int k = System.Array.IndexOf(PovKinds, c.Kind); if (k < 0 || c.Index < 0 || c.Index >= _pov[k].Length) continue; _pov[k][c.Index] = c; n[k] = Mathf.Max(n[k], c.Index + 1); }
+                tools = Ensure("tools", "Tools", n[1], false, false, Small, true, false, b => new Vector2(left - 16f - b.Size.x, MiniY));
+                float tw = tools != null ? tools.Size.x + 10f : 0f;
+                var arrows = Ensure("pov-arrows", "Arrows (Path of Valheiman)", n[0], false, false, Small, true, false, b => new Vector2(left - 16f - tw - b.Size.x, MiniY));
+                var food = Ensure("food", "Food slots", n[2], false, false, Small, true, false, b => new Vector2(right + 16f, MiniY));
+                float fw = food != null ? food.Size.x + 10f : 0f;
+                var pots = Ensure("meads", "Meads", n[3], false, false, Small, true, false, b => new Vector2(right + 16f + fw, MiniY));
+                PovFill(arrows, 0, ArrowSamples, invOpen); PovFill(tools, 1, ToolSamples, invOpen); PovFill(food, 2, FoodSamples, invOpen); PovFill(pots, 3, MeadSamples, invOpen);
+                after = right + 16f + fw + (pots != null ? pots.Size.x + 6f : 0f);
+            }
+            else if (Es.Drives)
+            {
+                // ExtraSlots: its quick slots are the tools bar, its food slots the food bar, its ammo slots the quiver; the meads
+                // are ours (ModSlots). Its own three hotbars are hidden, as in the Classic HUD.
+                if (Time.unscaledTime >= _esAt && Hud.instance != null)
+                {
+                    _esAt = Time.unscaledTime + 2f;
+                    foreach (var name in new[] { "ExtraSlotsQuickSlotsHotBar", "ExtraSlotsAmmoHotBar", "ExtraSlotsFoodHotBar" })
+                    {
+                        var own = Hud.instance.m_rootObject.transform.Find(name); if (own == null) continue;
+                        var cg = own.GetComponent<CanvasGroup>() ?? own.gameObject.AddComponent<CanvasGroup>(); cg.alpha = 0f; cg.blocksRaycasts = false;
+                    }
+                }
+                var n = new int[3]; foreach (var row in _es) System.Array.Clear(row, 0, row.Length);
+                foreach (var sl in Es.Slots)
+                {
+                    if (!sl.Active) continue;
+                    int q = Es.Quick(sl.Id), f = Es.Food(sl.Id), a = Es.Ammo(sl.Id); int k = q >= 0 ? 0 : f >= 0 ? 1 : a >= 0 ? 2 : -1, i = k == 0 ? q : k == 1 ? f : a;
+                    if (k < 0 || i >= _es[k].Length) continue;
+                    _es[k][i] = sl; n[k] = Mathf.Max(n[k], i + 1);
+                }
+                tools = Ensure("tools", "Tools", n[0], false, true, Small, true, false, b => new Vector2(left - 16f - b.Size.x, MiniY));
+                float tw = tools != null ? tools.Size.x + 10f : 0f;
+                var quiver = Ensure("quiver", "Quiver", n[2], false, false, Small, true, false, b => new Vector2(left - 16f - tw - b.Size.x, MiniY));
+                var food = Ensure("food", "Food slots", n[1], false, false, Small, false, false, b => new Vector2(right + 16f, MiniY));
+                float fw = food != null ? food.Size.x + 10f : 0f;
+                var store = ModSlots.For(p);
+                var meads = Ensure("meads", "Meads", store != null ? ModSlots.Meads : 0, false, false, Small, false, false, b => new Vector2(right + 16f + fw, MiniY));
+                EsFill(tools, 0, ToolSamples, inv, invOpen); EsFill(food, 1, FoodSamples, inv, invOpen); EsFill(quiver, 2, ArrowSamples, inv, invOpen);
+                if (meads != null)
+                {   // kept in our own store, not the bag: shown and used by key, not a drop target
+                    for (int i = 0; i < meads.Count; i++) { meads.Fill(i, store.GetItemAt(i, ModSlots.MeadRow) ?? Sample(MeadSamples, i), Key(2, i), invOpen); meads.Proxy(i).Y = -1; }
+                    meads.Tick(false, invOpen);
+                }
+                after = right + 16f + fw + (meads != null ? meads.Size.x + 6f : 0f);
+            }
+            else
+            {
+                // our reserved rows (food, tools, meads); with AzuEPI and no rows of ours, its quick slots are the meads
+                bool rows = SpecialRows.On && inv.GetHeight() >= SpecialRows.Start + SpecialRows.Count; int s0 = SpecialRows.Start;
+                int nm = rows ? SpecialRows.Shown(2) : Azu.Drives ? AzuQuickCount(inv) : 0;
+                tools = Ensure("tools", "Tools (Alt)", rows ? SpecialRows.Shown(1) : 0, true, true, Small, false, true, b => new Vector2(HotX, 1080f - 92f - Small - Top));
+                var food = Ensure("food", "Food slots", rows ? SpecialRows.Shown(0) : 0, false, false, Small, false, false, b => new Vector2(left - 16f - b.Size.x, MiniY));
+                var meads = Ensure("meads", "Meads", nm, false, false, Small, false, false, b => new Vector2(right + 16f, MiniY));
+                if (tools != null) { for (int i = 0; i < tools.Count; i++) { tools.Fill(i, inv.GetItemAt(i, s0 + 1) ?? Sample(ToolSamples, i), Key(1, i), invOpen); var px = tools.Proxy(i); px.X = i; px.Y = s0 + 1; } tools.Tick(alt, invOpen); }
+                if (food != null) { for (int i = 0; i < food.Count; i++) { food.Fill(i, inv.GetItemAt(i, s0) ?? Sample(FoodSamples, i), Key(0, i), invOpen); var px = food.Proxy(i); px.X = i; px.Y = s0; } food.Tick(false, invOpen); }
+                if (meads != null)
+                {
+                    for (int i = 0; i < meads.Count; i++)
+                    {
+                        var at = rows ? new Vector2i(i, s0 + 2) : _azu[i];
+                        meads.Fill(i, inv.GetItemAt(at.x, at.y) ?? Sample(MeadSamples, i), rows ? Key(2, i) : _azuKeys[i], invOpen); var px = meads.Proxy(i); px.X = at.x; px.Y = at.y;
+                    }
+                    meads.Tick(false, invOpen);
+                }
+                after = right + 16f + (meads != null ? meads.Size.x + 6f : 0f);
+            }
+            ModBars(invOpen);
+            // the power and the abilities: after the bars at the hotbar's right, until the player places them
+            if (after != _afterBars)
+            {
+                _afterBars = after; _power.At(after, MiniY, 60f, 50f); Abilities.At(after + 66f, MiniY, 3 * 46f, 50f);
+                Layout.Apply("power", _power); if (Epic.On) Layout.Apply("abilities", Abilities);
+            }
+            // the health bars make room for a tools bar shown above the hotbar, while neither has been placed by the player
+            bool up = !Pov.Drives && tools != null && tools.Visible && (alt || invOpen || !Layout.On("tools", "heldonly")) && LayoutStore.Get("tools") == null && LayoutStore.Get("vitals") == null;
+            if (up != _up) { _up = up; _vitals.At(HotX, up ? VitUp : VitDown, VitW, VitH); Layout.Apply("vitals", _vitals); _pipsRoot.At(HotX, up ? VitUp : VitDown, 96f, 30f); Layout.Apply("food-pips", _pipsRoot); }
+        }
+
+        private readonly Es.Slot?[][] _es = { new Es.Slot?[8], new Es.Slot?[8], new Es.Slot?[8] };   // ExtraSlots: quick, food, ammo
+        private float _esAt;
+        private void EsFill(Bar bar, int kind, string[] samples, Inventory inv, bool invOpen)
+        {
+            if (bar == null) return;
+            for (int i = 0; i < bar.Count; i++)
+            {
+                var sl = _es[kind][i]; bar.Avail(i, sl.HasValue);
+                bar.Fill(i, (sl.HasValue ? inv.GetItemAt(sl.Value.Cell.x, sl.Value.Cell.y) : null) ?? Sample(samples, i), sl.HasValue ? sl.Value.Key.Replace(" + ", " ").Replace("+", " ") : "", invOpen);
+                var px = bar.Proxy(i); px.X = sl.HasValue ? sl.Value.Cell.x : 0; px.Y = sl.HasValue ? sl.Value.Cell.y : -1;
+            }
+            bar.Tick(false, invOpen);
+        }
+
+        // bars other mods added (Look.AddBar): stacked above the hotbar until placed. A callback that throws is an empty slot.
+        private readonly List<string> _modIds = new List<string>();
+        private void ModBars(bool invOpen)
+        {
+            for (int i = _modIds.Count - 1; i >= 0; i--) if (!Look.ActionBars.Exists(m => m.Id == _modIds[i])) { Ensure(_modIds[i], "", 0, false, true, 46f, false, false, null); _modIds.RemoveAt(i); }
+            float y = HotY - 16f;
+            foreach (var m in Look.ActionBars)
+            {
+                var mod = m; float top = y;
+                var b = Ensure(m.Id, m.Label, m.Slots, false, true, 46f, false, false, bb => new Vector2(960f - bb.Size.x / 2f, top - bb.Size.y));
+                if (!_modIds.Contains(m.Id)) _modIds.Add(m.Id);
+                for (int i = 0; i < b.Count; i++)
+                {
+                    ItemDrop.ItemData it = null; string key = "";
+                    try { it = m.Item?.Invoke(i); key = m.Key?.Invoke(i) ?? ""; }
+                    catch (System.Exception e) { if (!m.Warned) { m.Warned = true; Log.Warn($"bar \"{m.Id}\": its callback failed ({e.GetType().Name}: {e.Message}); its slots show empty"); } }
+                    b.Fill(i, it, key, invOpen);
+                    var px = b.Proxy(i); px.Y = -1;
+                    if (px.Use == null && m.Use != null) { int slot = i; px.Use = () => { try { mod.Use(slot); } catch (System.Exception e) { Log.Warn($"bar \"{mod.Id}\": use failed ({e.Message})"); } }; }
+                }
+                b.Tick(false, invOpen); y -= b.Size.y + 10f;
+            }
+        }
+
+        private void PovFill(Bar bar, int kind, string[] samples, bool invOpen)
+        {
+            if (bar == null) return;
+            for (int i = 0; i < bar.Count; i++)
+            {
+                var c = _pov[kind][i]; bar.Avail(i, c.HasValue && c.Value.Open);
+                bar.Fill(i, (c.HasValue ? c.Value.Item : null) ?? Sample(samples, i), c.HasValue ? c.Value.Key : "", invOpen);
+                var px = bar.Proxy(i); px.X = c.HasValue ? c.Value.Pos.x : 0; px.Y = c.HasValue && c.Value.Open ? c.Value.Pos.y : -1;
+            }
+            bar.Tick(false, invOpen);
         }
 
         private static string Key(int row, int i) => SpecialRows.Keys != null ? HudView.Short(SpecialRows.Keys[row, i].Value) : "";
@@ -285,68 +334,9 @@ namespace Jatify.UI
             return Azu.QuickOnHud ? _azu.Count : 0;
         }
 
-        internal void Destroy() { if (Root != null) Object.Destroy(Root.gameObject); }
+        internal void Destroy() { if (Current == this) Current = null; if (Root != null) Object.Destroy(Root.gameObject); }
 
         // ---- parts ----------------------------------------------------------------------------------------
-        // a hotbar or tools slot: a faint tile, the key top left, the icon; an accent ring while equipped; durability as a
-        // 2 px line only when below 30 %
-        private sealed class Cell
-        {
-            internal readonly RectTransform Rt; internal readonly GridProxy Proxy;
-            private readonly Image _ring, _icon, _dur; private readonly RectTransform _durBar;
-            private readonly TextMeshProUGUI _key, _count;
-            private ItemDrop.ItemData _item; private int _stack = -1, _durPct = -2; private bool _on;
-            internal Cell(Transform parent, string key, float s, ThemeData t)
-            {
-                var tile = Kit.Panel(parent, "Slot" + key, new Color(0.047f, 0.051f, 0.055f, 0.42f), s > 50f ? 9f : 8f); tile.raycastTarget = true;
-                Rt = tile.rectTransform; Proxy = Rt.gameObject.AddComponent<GridProxy>();
-                _ring = Kit.Img(Rt, "Ring", Kit.Ring(s > 50f ? 9 : 8), Theme.C(t.accent)); _ring.rectTransform.Fill(); _ring.enabled = false;
-                float ic = s > 50f ? 38f : 32f;
-                _icon = Kit.Img(Rt, "Icon", null, Color.white, false); _icon.rectTransform.At((s - ic) / 2f, (s - ic) / 2f, ic, ic); _icon.preserveAspect = true; _icon.enabled = false;
-                _key = Kit.Text(Rt, "Key", key, Fonts.Mono, s > 50f ? 10f : 9f, new Color(1f, 1f, 1f, 0.62f)); _key.rectTransform.At(5f, 2f, s - 8f, 14f);
-                _count = Kit.Text(Rt, "Count", "", Fonts.Mono, 10.5f, Color.white); _count.alignment = TextAlignmentOptions.BottomRight; _count.rectTransform.At(s - 44f, s - 17f, 40f, 14f);
-                _durBar = Kit.Panel(Rt, "Durability", new Color(1f, 1f, 1f, 0.12f), 1f).rectTransform; _durBar.At(8f, s - 6f, s - 16f, 2f);
-                _dur = Kit.Panel(_durBar, "Value", new Color(0.949f, 0.631f, 0.361f), 1f); var r = _dur.rectTransform; r.anchorMin = Vector2.zero; r.anchorMax = new Vector2(1f, 1f); r.offsetMin = r.offsetMax = Vector2.zero;
-                _durBar.gameObject.SetActive(false);
-            }
-            internal void Key(string k) { if (_key.text != k) _key.text = k; }
-            internal void Set(ItemDrop.ItemData it)
-            {
-                if (it != _item) { _item = it; _icon.sprite = it?.GetIcon(); _icon.enabled = it != null; _stack = -1; _durPct = -2; }
-                bool on = it != null && it.m_equipped; if (on != _on) { _on = on; _ring.enabled = on; }
-                int stack = it != null && it.m_shared.m_maxStackSize > 1 ? it.m_stack : 0;
-                if (stack != _stack) { _stack = stack; _count.text = stack > 0 ? stack.ToString() : ""; }
-                int d = it != null && it.m_shared.m_useDurability ? Mathf.RoundToInt(100f * Mathf.Clamp01(it.m_durability / Mathf.Max(1f, it.GetMaxDurability()))) : -1;
-                if (d != _durPct) { _durPct = d; bool low = d >= 0 && d < 30; _durBar.gameObject.SetActive(low); if (low) _dur.rectTransform.anchorMax = new Vector2(d / 100f, 1f); }
-            }
-        }
-
-        // food, meads: the icon, its count at the right, the key under it; no tile
-        private sealed class Mini
-        {
-            internal readonly RectTransform Rt; internal readonly GridProxy Proxy;
-            private readonly Image _icon, _tile; private readonly TextMeshProUGUI _count, _key;
-            private ItemDrop.ItemData _item; private int _stack = -1;
-            internal Mini(Transform parent)
-            {
-                Rt = Kit.Node(parent, "Slot");
-                _tile = Kit.Panel(Rt, "Tile", new Color(0.047f, 0.051f, 0.055f, 0.42f), 8f); _tile.rectTransform.At(2f, -4f, 42f, 42f); _tile.raycastTarget = true; _tile.color = Color.clear;   // hit area; seen while the inventory is open
-                Proxy = Rt.gameObject.AddComponent<GridProxy>();
-                _icon = Kit.Img(Rt, "Icon", null, Color.white, false); _icon.rectTransform.At(6f, 0f, 34f, 34f); _icon.preserveAspect = true; _icon.enabled = false;
-                _count = Kit.Text(Rt, "Count", "", Fonts.Mono, 10.5f, Color.white); _count.rectTransform.At(36f, 16f, 30f, 14f);
-                _key = Kit.Text(Rt, "Key", "", Fonts.Mono, 10f, new Color(1f, 1f, 1f, 0.72f)); _key.alignment = TextAlignmentOptions.Center; _key.rectTransform.At(-12f, 38f, 70f, 12f);
-            }
-            private bool _open;
-            internal void Set(ItemDrop.ItemData it, string key, bool open)
-            {
-                if (_key.text != key) _key.text = key;
-                if (open != _open) { _open = open; _tile.color = open ? new Color(0.047f, 0.051f, 0.055f, 0.42f) : new Color(0f, 0f, 0f, 0f); }
-                if (it != _item) { _item = it; _icon.sprite = it?.GetIcon(); _icon.enabled = it != null; _stack = -1; _key.alpha = it != null ? 0.72f : 0.35f; }
-                int stack = it != null ? it.m_stack : 0;
-                if (stack != _stack) { _stack = stack; _count.text = stack > 1 ? stack.ToString() : ""; }
-            }
-        }
-
         // a food eaten: its icon and a 22 x 2 px line of the time it has left (ember in its last 30 %)
         private sealed class Pip
         {

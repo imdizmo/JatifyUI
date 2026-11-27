@@ -17,17 +17,18 @@ namespace Jatify.UI
         private readonly SlotView[] _slots; private readonly Vector2[] _home; private readonly bool _held;
         private readonly float _slot, _gap; private readonly int _cols;
         private readonly Image _panelLine, _panelFill;
-        private int _shownMask = -1; private bool _hidden;
+        private int _shownMask = -1; private bool _hidden; private readonly bool[] _avail;
+        internal bool Visible => !_hidden;
 
-        internal static PieceOption[] OptionsFor(int slots, bool held, bool tiles)
+        internal static PieceOption[] OptionsFor(int slots, bool held, bool tiles, float slot, bool hideEmpty, bool heldOnly)
         {
             var list = new System.Collections.Generic.List<PieceOption>
             {
-                PieceOption.Whole("cols", "Columns", slots, 1, slots), PieceOption.Slide("slot", "Slot size", 52f, 32f, 80f), PieceOption.Slide("gap", "Spacing", 6f, 0f, 24f),
+                PieceOption.Whole("cols", "Columns", slots, 1, slots), PieceOption.Slide("slot", "Slot size", slot, 32f, 80f), PieceOption.Slide("gap", "Spacing", 6f, 0f, 24f),
                 PieceOption.Switch("tile", "Slot backgrounds", tiles), PieceOption.Switch("panel", "Back panel", false), PieceOption.Slide("panelalpha", "Panel opacity", 1f, 0.1f, 1f),
-                PieceOption.Slide("panelpad", "Panel size", 8f, 0f, 24f), PieceOption.Slide("text", "Text size", 11f, 8f, 20f), PieceOption.Switch("hideempty", "Hide empty slots", false),
+                PieceOption.Slide("panelpad", "Panel size", 8f, 0f, 24f), PieceOption.Slide("text", "Text size", 11f, 8f, 20f), PieceOption.Switch("hideempty", "Hide empty slots", hideEmpty),
             };
-            if (held) list.Add(PieceOption.Switch("heldonly", "Show only while its key is held", false));
+            if (held) list.Add(PieceOption.Switch("heldonly", "Show only while its key is held", heldOnly));
             return list.ToArray();
         }
 
@@ -42,10 +43,11 @@ namespace Jatify.UI
             return at;
         }
 
-        internal Bar(Transform parent, ThemeData t, string id, string label, int slots, bool held = false, bool tiles = true)
+        // the defaults a bar starts with are its owner's (slot size, whether it hides empty slots...); the player's choices are saved over them
+        internal Bar(Transform parent, ThemeData t, string id, string label, int slots, bool held = false, bool tiles = true, float slot = 52f, bool hideEmpty = false, bool heldOnly = false)
         {
             Id = id; _held = held; slots = Mathf.Max(1, slots);
-            Layout.Options(id, OptionsFor(slots, held, tiles));
+            Layout.Options(id, OptionsFor(slots, held, tiles, slot, hideEmpty, heldOnly)); Layout.Name(id, label);
             _slot = Layout.Opt(id, "slot"); _gap = Layout.Opt(id, "gap"); _cols = Mathf.RoundToInt(Layout.Opt(id, "cols"));
             // a bar of the same id left by an earlier build (a hot reload, a rebuild): one bar, one piece
             for (int i = parent.childCount - 1; i >= 0; i--) if (parent.GetChild(i).name == "Bar-" + id) UnityEngine.Object.Destroy(parent.GetChild(i).gameObject);
@@ -58,7 +60,7 @@ namespace Jatify.UI
             var cg = _panelLine.gameObject.AddComponent<CanvasGroup>(); cg.alpha = Layout.Opt(id, "panelalpha"); cg.blocksRaycasts = false;
             _panelLine.gameObject.SetActive(Layout.On(id, "panel"));
             bool tile = Layout.On(id, "tile"); float text = Layout.Opt(id, "text");
-            _slots = new SlotView[slots];
+            _slots = new SlotView[slots]; _avail = new bool[slots]; for (int i = 0; i < slots; i++) _avail[i] = true;
             for (int i = 0; i < slots; i++) { _slots[i] = new SlotView(Root, i, _slot, text, tile, t); _slots[i].Rt.At(_home[i].x, _home[i].y, _slot, _slot); }
         }
 
@@ -70,6 +72,8 @@ namespace Jatify.UI
         internal bool Filled(int i) => i >= 0 && i < _slots.Length && _slots[i].Item != null;
         internal void Fill(int i, ItemDrop.ItemData item, string key, bool open) { if (i >= 0 && i < _slots.Length) _slots[i].Set(item, key, open); }
         internal void Clear(int i) => Fill(i, null, "", false);
+        // a slot the game has not opened yet (a locked cell of another mod): never shown in play, shown in Layout mode
+        internal void Avail(int i, bool on) { if (i >= 0 && i < _avail.Length) _avail[i] = on; }
 
         // once per frame, after the Fills. open: the inventory is open (every slot is a drop target then). keyHeld: this bar's key.
         internal void Tick(bool keyHeld, bool open)
@@ -78,8 +82,8 @@ namespace Jatify.UI
             bool hide = !all && _held && Layout.On(Id, "heldonly") && !keyHeld;
             if (hide != _hidden) { _hidden = hide; Root.localScale = hide ? Vector3.zero : Vector3.one; }
             int mask = 0;
-            if (all || !Layout.On(Id, "hideempty")) mask = (1 << _slots.Length) - 1;
-            else for (int i = 0; i < _slots.Length; i++) if (_slots[i].Item != null) mask |= 1 << i;
+            bool empties = all || !Layout.On(Id, "hideempty");
+            for (int i = 0; i < _slots.Length; i++) if (LayoutMode.On || _avail[i] && (empties || _slots[i].Item != null)) mask |= 1 << i;
             if (mask == _shownMask) return; _shownMask = mask;
             int shown = 0; for (int i = 0; i < _slots.Length; i++) if ((mask & 1 << i) != 0) shown++;
             if (shown == _slots.Length) { for (int i = 0; i < _slots.Length; i++) { _slots[i].Rt.gameObject.SetActive(true); _slots[i].Rt.At(_home[i].x, _home[i].y, _slot, _slot); } return; }

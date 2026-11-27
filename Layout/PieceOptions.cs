@@ -29,6 +29,11 @@ namespace Jatify.UI
         private static readonly Dictionary<string, PieceOption[]> _options = new Dictionary<string, PieceOption[]>();
         private static readonly PieceOption[] NoOptions = new PieceOption[0];
 
+        // a piece's name on its mover and in the lists, for pieces that are not in Labels (bars, other mods' bars)
+        internal static void Name(string id, string label) { if (string.IsNullOrEmpty(label)) return; Labels[id] = label; if (_byId.TryGetValue(id, out var p)) p.Label = label; }
+        internal static bool Known(string id) => Labels.ContainsKey(id) || _byId.ContainsKey(id);
+        // a piece that is gone for good (another mod took its bar back): its name, options and registration
+        internal static void Forget(string id) { Labels.Remove(id); _options.Remove(id); if (_byId.TryGetValue(id, out var p)) { _byId.Remove(id); _list.Remove(p); } }
         internal static void Options(string id, params PieceOption[] options) { if (options == null || options.Length == 0) _options.Remove(id); else _options[id] = options; }
         internal static IReadOnlyList<PieceOption> OptionsOf(string id) => _options.TryGetValue(id, out var o) ? o : NoOptions;
         private static PieceOption Find(string id, string key) { foreach (var o in OptionsOf(id)) if (o.Key == key) return o; return null; }
