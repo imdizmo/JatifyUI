@@ -86,12 +86,26 @@ namespace Jatify.UI
         // card. Laid over the panel's body as an opaque page of ours; its buttons are copies of Valheim's craft button, which
         // carry our orange face and the word "Craft": each face follows its own button instead (its word; lit only when it is
         // the main action and can be pressed, or the picked kind); its texts in our fonts.
-        private static RectTransform _enchant; private static float _enchantAsked;
+        private static RectTransform _enchant; private static float _enchantAsked; private static bool _enchantUp;
+        private static readonly string[] EnchantHides = { "jatify-search", "jatify-chipbg", "jatify-chip", "jatify-subchips", "jatify-recipes", "jatify-viewseg" };
         private static void Enchant()
         {
             var g = InventoryGui.instance; if (g == null || g.m_crafting == null || !InventoryGui.IsVisible()) return;
             if (_enchant == null) { if (Time.unscaledTime < _enchantAsked) return; _enchantAsked = Time.unscaledTime + 1f; _enchant = g.m_crafting.Find("PT_EnchantWindow") as RectTransform; if (_enchant == null) return; }
-            if (!_enchant.gameObject.activeInHierarchy) return;
+            bool up = _enchant.gameObject.activeInHierarchy;
+            // our own list, search and filters make way while its window is up (PoV switches Valheim's list and card off itself),
+            // so the window sits on the panel's glass like every other tab (user: no dark page behind it)
+            if (up != _enchantUp)
+            {
+                _enchantUp = up;
+                foreach (Transform c in g.m_crafting)
+                {
+                    if (System.Array.IndexOf(EnchantHides, c.name) < 0) continue;
+                    var cg = c.GetComponent<CanvasGroup>() ?? c.gameObject.AddComponent<CanvasGroup>();
+                    cg.alpha = up ? 0f : 1f; cg.blocksRaycasts = !up;
+                }
+            }
+            if (!up) return;
             var th = Plugin.Instance.ThemeData;
             // the panel's body: under the header (Minimal) or the tab row (Classic), to the panel's edges
             float top = Cfg.Minimal ? 38f : 92f;
@@ -99,7 +113,7 @@ namespace Jatify.UI
             { _enchant.anchorMin = Vector2.zero; _enchant.anchorMax = Vector2.one; _enchant.offsetMin = new Vector2(2f, 2f); _enchant.offsetMax = new Vector2(-2f, -top); }
             if (_enchant.GetSiblingIndex() != _enchant.parent.childCount - 1) _enchant.SetAsLastSibling();
             var bg = _enchant.Find("Bg")?.GetComponent<Image>();
-            if (bg != null) { var glass = Theme.C(th.glass); glass.a = 1f; glass = Color.Lerp(glass, Color.black, 0.15f); if (bg.color != glass) bg.color = glass; if (!bg.raycastTarget) bg.raycastTarget = true; }
+            if (bg != null && bg.color.a != 0f) bg.color = new Color(0f, 0f, 0f, 0f);
             if (Cfg.Minimal) EnchantLayout(th);
             _enchant.GetComponentsInChildren(false, _g);
             foreach (var gr in _g)
@@ -151,8 +165,6 @@ namespace Jatify.UI
             if (_enchant.Find("jatify-ench-kinds") == null)
             {
                 var k = Kit.Text(_enchant, "jatify-ench-kinds", "ITEM KIND", Fonts.Mono, 10f, Theme.C(th.mute)); k.characterSpacing = 8f; k.rectTransform.At(14, 12, 180, 14);
-                var line = Kit.Img(_enchant, "jatify-ench-line", null, Theme.C(th.glassLine)); line.rectTransform.anchorMin = new Vector2(0f, 0f); line.rectTransform.anchorMax = new Vector2(0f, 1f);
-                line.rectTransform.pivot = new Vector2(0f, 0.5f); line.rectTransform.anchoredPosition = new Vector2(L + 10f, 0f); line.rectTransform.sizeDelta = new Vector2(1f, -16f);
             }
             var types = frame.Find("Types") as RectTransform;
             if (types != null)
@@ -174,7 +186,19 @@ namespace Jatify.UI
             if (list != null)
             {
                 var sr = list.GetComponent<ScrollRect>(); if (sr != null && sr.scrollSensitivity != Kit.ScrollSpeed) sr.scrollSensitivity = Kit.ScrollSpeed;
-                foreach (var t in list.GetComponentsInChildren<TMP_Text>(false)) if (t.name == "name" && t.fontSize > 13.5f) { t.fontSize = 13f; if (Fonts.Medium != null) t.font = Fonts.Medium; }
+                if (sr != null && list.Find("jatify-bar") == null)
+                {   // the thin thumb our own lists have, so it shows that this one scrolls (user)
+                    var bar = Kit.Node(list, "jatify-bar"); bar.anchorMin = new Vector2(1f, 0f); bar.anchorMax = Vector2.one; bar.pivot = new Vector2(1f, 0.5f); bar.sizeDelta = new Vector2(4f, -8f); bar.anchoredPosition = new Vector2(-1f, 0f);
+                    var thumb = Kit.Panel(bar, "Handle", Theme.C(th.line2), 2); thumb.rectTransform.Fill();
+                    var sb = bar.gameObject.AddComponent<Scrollbar>(); sb.direction = Scrollbar.Direction.BottomToTop; sb.handleRect = thumb.rectTransform; sb.targetGraphic = thumb;
+                    sr.verticalScrollbar = sb; sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+                }
+                // rows end left of the thumb
+                var vp = list.Find("Viewport") as RectTransform; if (vp != null && vp.offsetMax.x != -10f) vp.offsetMax = new Vector2(-10f, vp.offsetMax.y);
+                // a property's words on two lines when they don't fit one: the rows are narrower here than PoV drew them for
+                foreach (var t in list.GetComponentsInChildren<TMP_Text>(false))
+                    if (t.name == "name" && (t.fontSize > 12.5f || t.textWrappingMode != TextWrappingModes.Normal))
+                    { t.fontSize = 12.5f; if (Fonts.Medium != null) t.font = Fonts.Medium; t.textWrappingMode = TextWrappingModes.Normal; t.overflowMode = TextOverflowModes.Ellipsis; t.lineSpacing = -12f; t.alignment = TextAlignmentOptions.MidlineLeft; }
             }
             // the action: the one copy of the craft button that is the window's own child
             foreach (Transform c in _enchant) if (c.name == "PT_AnvilButton") { Put((RectTransform)c, X, H - 48f, 200f, 34f); break; }
