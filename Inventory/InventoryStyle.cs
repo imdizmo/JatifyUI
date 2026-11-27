@@ -91,7 +91,7 @@ namespace Jatify.UI
             _wShown = _wMaxShown = -1;
             // actions (design: To chests / Restock / Merge / Sort from x 105, 4 apart)
             float bx = min ? 70f : 105f; string L(string s) => min ? "" : s;   // Minimal: icon-only (the Bag window is narrower)
-            bx = Action(head, bx, L("To chests"), "to-chest", t, "To chests\nPuts what nearby chests already hold into them.", () => { var p = Player.m_localPlayer; if (p && !Qss.QuickStack(p)) InvActions.Say($"Put {InvActions.ToChests(p)} stack(s) into nearby chests"); });
+            bx = Action(head, bx, L("To chests"), "to-chest", t, "To chests\nPuts what nearby chests already hold into them.", () => { var p = Player.m_localPlayer; if (p && !Pov.QuickStack(p) && !Qss.QuickStack(p)) InvActions.Say($"Put {InvActions.ToChests(p)} stack(s) into nearby chests"); });
             bx = Action(head, bx, L("Restock"), "from-chest", t, "Restock\nTops up your stacks from nearby chests.", () => { var p = Player.m_localPlayer; if (p && !Qss.Restock(p)) InvActions.Say($"Took {InvActions.Restock(p)} stack(s) from nearby chests"); });
             bx = Action(head, bx, L("Merge"), "merge", t, "Merge\nJoins split stacks of the same item.", () => { var p = Player.m_localPlayer; if (p) InvActions.Say(InvActions.Merge(p) ? "Merged stacks" : "Nothing to merge"); });
             _sortText = null; _sortTip = null;
@@ -99,6 +99,7 @@ namespace Jatify.UI
             {   // click sorts; click again within 2 s switches the order and sorts again
                 var p = Player.m_localPlayer; if (!p) return;
                 if (Qss.Sort(p)) return;   // Quick Stack Store: its sort, by its own settings
+                if (Pov.Sort(p)) return;   // Path of Valheiman, once its tree gives the player a bag sort
                 if (Time.unscaledTime - _lastSort < 2f) InvActions.SortMode = (InvActions.SortMode + 1) % InvActions.SortModes.Length;
                 _lastSort = Time.unscaledTime;
                 InvActions.Sort(p);

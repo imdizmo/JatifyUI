@@ -76,7 +76,7 @@ namespace Jatify.UI
             var f = e.ConfigFile; bool save = f.SaveOnConfigSet;
             f.SaveOnConfigSet = false; e.Value = value; f.SaveOnConfigSet = save;
         }
-        internal static void Restore() { Look.RemoveStatusBar("pov-shield"); _shieldAsked = false; foreach (var e in _wasOn) Quiet(e, true); _wasOn.Clear(); if (_levelCg != null) _levelCg.alpha = 1f; if (_stripCg != null) _stripCg.alpha = 1f; if (_hudOwn != null) { _hudOwn.alpha = 1f; _hudOwn.blocksRaycasts = true; } if (_pageBack != null) UnityEngine.Object.Destroy(_pageBack.gameObject); }
+        internal static void Restore() { Look.RemoveStatusBar("pov-shield"); _shieldAsked = false; _qsAsked = false; foreach (var e in _wasOn) Quiet(e, true); _wasOn.Clear(); if (_levelCg != null) _levelCg.alpha = 1f; if (_stripCg != null) _stripCg.alpha = 1f; if (_hudOwn != null) { _hudOwn.alpha = 1f; _hudOwn.blocksRaycasts = true; } if (_pageBack != null) UnityEngine.Object.Destroy(_pageBack.gameObject); }
         internal static void Hook(Harmony h)
         {
             if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(Guid, out var info) || info.Instance == null) return;
@@ -221,12 +221,37 @@ namespace Jatify.UI
             Look.AddStatusBar("pov-shield", "Shield", new UnityEngine.Color(0.42f, 0.74f, 1f), () => { try { return (float)_shNow.GetValue(null); } catch { return 0f; } },
                 () => { try { return (bool)_shOn.GetValue(null) ? (float)_shMax.GetValue(null) : 0f; } catch { return 0f; } }, -10);
         }
+        // its quick stack and bag sort (a skill tree reward, "Tidy pack"): once the player has it, our To chests and Sort buttons
+        // and keys run PoV's, by its rules (user: a mod that adds what we add keeps it). Its two small buttons give way to ours
+        // through its API, and its stacking leaves our locked slots alone. False: not there (no node, or not found) - ours runs.
+        private static bool _qsAsked; private static System.Reflection.PropertyInfo _qsOn; private static System.Reflection.MethodInfo _qsRun, _qsSort;
+        private static bool Tidy()
+        {
+            if (!Drives) return false;
+            if (!_qsAsked)
+            {
+                _qsAsked = true;
+                var asm = BepInEx.Bootstrap.Chainloader.PluginInfos[Guid].Instance.GetType().Assembly; var api = asm.GetType("Valheiman.Api.QuickStack"); var own = asm.GetType("PassiveTree.QuickStack");
+                _qsOn = AccessTools.Property(api, "Available"); _qsRun = AccessTools.Method(own, "Run", new[] { typeof(Player) }); _qsSort = AccessTools.Method(own, "Sort", new[] { typeof(Player) });
+                try
+                {
+                    AccessTools.Method(api, "HostButtons")?.Invoke(null, new object[] { "Jatify UI" });
+                    AccessTools.Method(api, "Lock")?.Invoke(null, new object[] { "Jatify UI", (Func<Player, Vector2i, bool>)((pl, at) => pl == Player.m_localPlayer && InvActions.Locked(at.x, at.y)) });
+                }
+                catch (Exception e) { Log.Warn("Path of Valheiman quick stack: " + (e.InnerException ?? e).Message); }
+            }
+            try { return _qsOn != null && (bool)_qsOn.GetValue(null); } catch { return false; }
+        }
+        internal static bool QuickStack(Player p) { if (!Tidy() || _qsRun == null) return false; _qsRun.Invoke(null, new object[] { p }); return true; }
+        internal static bool Sort(Player p) { if (!Tidy() || _qsSort == null) return false; _qsSort.Invoke(null, new object[] { p }); return true; }
+
         internal static void LevelUnder(UnityEngine.RectTransform map)
         {
             Quiet(_level, ref _levelCg); if (_strip == null && Hud.instance != null && Hud.instance.m_rootObject != null) _strip = Hud.instance.m_rootObject.transform.Find("PT_BuffStrip") as UnityEngine.RectTransform;
             // its effects strip repeats what our effects row already shows (they are ordinary status effects): never drawn
             if (_strip != null) { if (_stripCg == null) _stripCg = _strip.GetComponent<UnityEngine.CanvasGroup>() ?? _strip.gameObject.AddComponent<UnityEngine.CanvasGroup>(); if (_stripCg.alpha != 0f) { _stripCg.alpha = 0f; _stripCg.blocksRaycasts = false; } }
             ShieldBar();
+            Tidy();
             if (map == null || !map.gameObject.activeInHierarchy) return;
             if (_level == null)
             {
