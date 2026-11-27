@@ -399,6 +399,7 @@ look?.GetMethod("AddHeaderButton").Invoke(null, new object[] { "MyMod.Runes", ru
 | `AddHeaderButton(id, icon, title, tooltip, onClick, order, lit)`, `RemoveHeaderButton(id)` | A square button in the inventory header, after Jatify's own. `lit` (optional, `Func<bool>`) shows it lit while your window is open. |
 | `WindowRect(name)`, `LayoutChanged` (event) | Where Jatify draws `inventory`, `crafting`, `character`, `chest`, `health` and `hotbar`, in screen pixels (origin bottom left); `Rect.zero` while hidden. |
 | `AddStatusBar(id, label, colour, value, max, order)`, `RemoveStatusBar(id)` | A bar in the HUD's health column, in the row under stamina, while `max` is above 0. |
+| `AddBar(id, label, slots, item, key, use, order)`, `RemoveBar(id)`, `BarSlot(id, index)` | An action bar of 1 to 16 slots that the player places and shapes in Layout mode like Jatify's own (columns, slot size, spacing, back panel). `item(i)` is what slot `i` holds, `key(i)` its key text, `use(i)` runs when the slot is clicked; each may be null. `BarSlot` is the slot's `RectTransform`, to draw your own content on. Shown in the Minimal look. |
 | `SetReserve(bar, amount)` | A darker reserved part at the end of `health`, `stamina` or `eitr`. `null` clears it. |
 | `Keys()` | Jatify's set keys by setting name, to warn about clashes. |
 

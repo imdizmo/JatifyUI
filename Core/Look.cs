@@ -75,6 +75,21 @@ namespace Jatify.UI
         }
         public static void RemoveStatusBar(string id) => Bars.RemoveAll(b => b.Id == id);
 
+        // An action bar of `slots` slots (1 to 16; more are cut to 16) that the player can place and shape like Jatify's own
+        // in Layout mode: columns, slot size, spacing, back panel. item: what slot i holds, read every frame (null: empty).
+        // key: the key text shown on slot i. use: called when slot i is clicked. Each may be null; a mod that draws its own
+        // content passes null and puts it on BarSlot. False for an empty id, an id Jatify uses or one already added, or slots < 1.
+        public static bool AddBar(string id, string label, int slots, Func<int, ItemDrop.ItemData> item, Func<int, string> key, Action<int> use, int order)
+        {
+            if (string.IsNullOrEmpty(id) || slots < 1 || ActionBars.Exists(b => b.Id == id) || Layout.Known(id)) { Log.Warn($"Look.AddBar(\"{id}\", {slots} slots) refused: an id that is empty or taken, or no slots"); return false; }
+            ActionBars.Add(new ModActionBar { Id = id, Label = string.IsNullOrEmpty(label) ? id : label, Slots = Mathf.Min(slots, 16), Item = item, Key = key, Use = use, Order = order });
+            ActionBars.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            return true;
+        }
+        public static void RemoveBar(string id) { if (ActionBars.RemoveAll(b => b.Id == id) > 0) Layout.Forget(id); }
+        // slot `index` of a bar added with AddBar, to draw on; null until the HUD has built it, and for any other bar
+        public static RectTransform BarSlot(string id, int index) => ActionBars.Exists(b => b.Id == id) ? MinimalDock.BarOf(id)?.Slot(index) : null;
+
         // A reserved part at the end of "health", "stamina" or "eitr": amount (in points, read every frame) of the bar's
         // maximum the player can't use, drawn darker. null clears it.
         public static void SetReserve(string bar, Func<float> amount)
@@ -105,6 +120,8 @@ namespace Jatify.UI
         internal sealed class ModBar { internal string Id, Label; internal Color Colour; internal Func<float> Value, Max; internal int Order; }
         internal static readonly List<HeadButton> Buttons = new List<HeadButton>();
         internal static readonly List<ModBar> Bars = new List<ModBar>();
+        internal sealed class ModActionBar { internal string Id, Label; internal int Slots, Order; internal Func<int, ItemDrop.ItemData> Item; internal Func<int, string> Key; internal Action<int> Use; internal bool Warned; }
+        internal static readonly List<ModActionBar> ActionBars = new List<ModActionBar>();
         internal static readonly Dictionary<string, Func<float>> Reserves = new Dictionary<string, Func<float>>();
 
         // a mod's callback: its exception is logged once and the entry dropped
