@@ -1324,7 +1324,7 @@ namespace Jatify.UI
         // PoV's Skills page: its gem board, then the note that Valheim's skills are held (or the skills list) under it
         private static float CharH => _eq != null && _eq.OnStats ? 41f + StatsH + 14f : Pov.Drives && _eq != null && _eq.OnSkills
             ? 67f + 44f - Equipment.PovGemsUp + Equipment.PovGemsH + 6f + (Pov.SkillsFrozen ? 70f : 34f + 330f) + 8f
-            : StatsTop - 32f + Equipment.ExtraRowsBelow(ExtraCount) + 8f - 49f + (Pov.Drives ? 56f : 0f);   // PoV: the belt is a fifth slot, its rings two rows beside it   // 20 px under the hand slots (the figure starts where the tab row was)
+            : StatsTop - 32f + Equipment.ExtraRowsBelow(ExtraCount) + 8f - 49f + (Pov.Drives ? 56f : 0f) - Equipment.Short;   // PoV: the belt is a fifth slot, its rings two rows beside it   // 20 px under the hand slots (the figure starts where the tab row was)
 
         // moves `mover` so that `by`'s top-left lands on the design point (a panel drawn inside it, not its own rect)
         private static void PlaceBy(RectTransform mover, RectTransform by, float x, float y)

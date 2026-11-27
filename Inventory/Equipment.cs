@@ -232,13 +232,13 @@ namespace Jatify.UI
             // 286 wide: left column x 0, figure 66..220, right column x 226; hands row centred under the figure
             // no figure (the eye, or Inventory > CharacterView off): the two columns stay, and two columns of other mods' small
             // slots stand where the figure was (user); T: the name and the eye in a row over them
-            bool C = Compact; float L = Lift, T = Top;
+            bool C = Compact; float L = Lift, T = Top, S = Size, P = Pitch;
             _slots = new[]
             {
-                new EqSlot(_doll, "Head", Head, 0, T, t, tooltipPrefab), new EqSlot(_doll, "Cape", Cape, 0, T + 68, t, tooltipPrefab),
-                new EqSlot(_doll, "Chest", Chest, 0, T + 136, t, tooltipPrefab), new EqSlot(_doll, "Legs", Legs, 0, T + 204, t, tooltipPrefab),
-                new EqSlot(_doll, "Trinket", Trinket, 180, T, t, tooltipPrefab), new EqSlot(_doll, "Belt", Utility, Pov.Drives ? 0 : 180, T + (Pov.Drives ? 272 : 68), t, tooltipPrefab),
-                new EqSlot(_doll, "Wishbone", null, 180, T + 136, t, tooltipPrefab, 60f, 0, 0), new EqSlot(_doll, "Wisplight", null, 180, T + 204, t, tooltipPrefab, 60f, 1, 0),
+                new EqSlot(_doll, "Head", Head, 0, T, t, tooltipPrefab, S), new EqSlot(_doll, "Cape", Cape, 0, T + P, t, tooltipPrefab, S),
+                new EqSlot(_doll, "Chest", Chest, 0, T + 2 * P, t, tooltipPrefab, S), new EqSlot(_doll, "Legs", Legs, 0, T + 3 * P, t, tooltipPrefab, S),
+                new EqSlot(_doll, "Trinket", Trinket, 240 - S, T, t, tooltipPrefab, S), new EqSlot(_doll, "Belt", Utility, Pov.Drives ? 0 : 240 - S, T + (Pov.Drives ? 4 * P : P), t, tooltipPrefab, S),
+                new EqSlot(_doll, "Wishbone", null, 240 - S, T + 2 * P, t, tooltipPrefab, S, 0, 0), new EqSlot(_doll, "Wisplight", null, 240 - S, T + 3 * P, t, tooltipPrefab, S, 1, 0),
             }.Concat(ModSlots.RingsOn
                 ? new[]
                 {   // rings under the two columns (they replaced the hands: weapons show on the action bar and the figure); ammo and keys between
@@ -290,12 +290,17 @@ namespace Jatify.UI
         // Path of Valheiman: the belt is a fifth slot under the legs, and its trinkets fill the right column as big slots (user),
         // so the rows under the columns start 90 px lower (the belt, and the second row of rings beside it)
         internal static float Top => Compact ? 30f : 0f;
-        internal static float Lift => -Top - (Pov.Drives ? 90f : 0f);
+        // Minimal: the equipment slots are the bag's size there (50, 6 apart; user), so the two columns are 48 px shorter and
+        // everything under them moves up by that
+        internal static float Size => Cfg.Minimal ? 50f : 60f;
+        internal static float Pitch => Cfg.Minimal ? 56f : 68f;
+        internal static float Short => 4f * (68f - Pitch);
+        internal static float Lift => -Top - (Pov.Drives ? 90f : 0f) + Short;
         private readonly RectTransform[] _povBig = new RectTransform[3];
         internal static RectTransform PovBig(int i)
         {
             var e = _current; if (e == null || e._doll == null || !e._doll.gameObject.activeInHierarchy) return null;
-            return e._povBig[i] != null ? e._povBig[i] : e._povBig[i] = Kit.Node(e._doll, "PovBig" + i).At(180, Top + 68 * (i + 1), 60, 60);
+            return e._povBig[i] != null ? e._povBig[i] : e._povBig[i] = Kit.Node(e._doll, "PovBig" + i).At(240 - Size, Top + Pitch * (i + 1), Size, Size);
         }
         // Path of Valheiman with the figure shown: the first six (its rings) beside the belt, two rows of three (user)
         private static int Mid => Compact ? 10 : Pov.Drives ? 6 : 0;
@@ -335,7 +340,7 @@ namespace Jatify.UI
             while (_extra.Count <= i)
             {   // the first 3 beside the ammo and key pouch, then rows of 5
                 int all = _extra.Count, n = all - Mid, m = n - ExtraBeside;
-                if (n < 0) { _extra.Add(Compact ? Kit.Node(_doll, "Extra" + all).At(73 + all % 2 * ExtraPitch, Top + 12 + all / 2 * ExtraPitch, 44, 44) : Kit.Node(_doll, "Extra" + all).At(96 + all % 3 * ExtraPitch, 280 + all / 3 * ExtraPitch, 44, 44)); continue; }
+                if (n < 0) { _extra.Add(Compact ? Kit.Node(_doll, "Extra" + all).At(73 + all % 2 * ExtraPitch, Top + 12 + all / 2 * ExtraPitch, 44, 44) : Kit.Node(_doll, "Extra" + all).At(96 + all % 3 * ExtraPitch, 4 * Pitch + (Size - 44f) / 2f + all / 3 * ExtraPitch, 44, 44)); continue; }
                 _extra.Add(Kit.Node(_doll, "Extra" + all).At(n < ExtraBeside ? (Pov.Drives ? n * ExtraPitch : 104 + n * 46) : m % ExtraPerRow * ExtraPitch, n < ExtraBeside ? 289 - Lift : 289 - Lift + ExtraPitch + m / ExtraPerRow * ExtraPitch, 44, 44));
             }
             return _extra[i];
