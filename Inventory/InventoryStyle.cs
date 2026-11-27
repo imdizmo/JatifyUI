@@ -608,6 +608,7 @@ namespace Jatify.UI
         private static RectTransform PovCell(int row, int col)
         {
             if (_frame == null) return null;
+            if (Cfg.Minimal && !_bagShown) return null;   // the Bag is hidden (Tab) while the Character window is up: its cells go with it (user: they stayed, floating)
             int key = row * 8 + col;
             if (!_povCells.TryGetValue(key, out var rt) || rt == null) _povCells[key] = rt = Kit.Node(_frame, "pov-cell");
             return rt.At(285f + (Cfg.Minimal ? MinGridDx : 0f) + col * Pitch, GridBottom + 12f + PovLabel + row * (PovLabel + Slot), Slot, Slot);   // Minimal: in the Bag window, between the grid and its bottom row
