@@ -26,7 +26,7 @@ namespace Jatify.UI
             _wasSaving = saving;
             bool done = !saving && !bad && Time.unscaledTime - _savedAt < Done;
             var t = Plugin.Instance.ThemeData;
-            string msg = saving ? "Saving world…" : bad ? "Connection problem" : done ? "World saved" : null;
+            string msg = saving ? "Saving world…" : bad ? "Connection problem" : done || LayoutMode.On ? "World saved" : null;   // Layout mode: shown, to be placed
             if (msg != null && _text.text != msg)
             {
                 _text.text = msg;
@@ -53,6 +53,7 @@ namespace Jatify.UI
             _icon = Kit.Img(_root, "Icon", h.m_saveIconImage != null ? h.m_saveIconImage.sprite : null, Color.white, false); _icon.preserveAspect = true;
             _text = Kit.Text(_root, "T", "", Fonts.Medium, 15f, Color.white); _text.alignment = TextAlignmentOptions.MidlineLeft;
             _alpha = 0f; _wasSaving = false;
+            Layout.Apply("save", _root, always: true);
         }
 
         internal static void Destroy() { if (_root != null) Object.Destroy(_root.gameObject); _root = null; }

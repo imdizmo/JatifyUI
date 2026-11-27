@@ -12,6 +12,7 @@ namespace Jatify.UI
         internal RectTransform Holder;    // HUD pieces: the transparent node Layout moves, scales and fades (the owner keeps its piece)
         internal Rect Default;            // where its owner puts it, in design pixels (top-left, y down), at BaseScale
         internal float BaseScale = 1f;
+        internal bool Always;             // Layout mode shows its mover even while the piece itself is not on screen (a named box where it will be)
         internal CanvasGroup Group;       // Layout's own, for opacity and "off" (none when the owner fades it: Layout.Alpha)
         internal bool OwnFade;
     }
@@ -38,6 +39,8 @@ namespace Jatify.UI
             ["banners"] = "Achievement banners", ["inventory"] = "Character and bag", ["crafting"] = "Crafting",
             ["pages"] = "Pages", ["tabs"] = "Tab row", ["chest"] = "Chest", ["build"] = "Build menu",
             ["pov-level"] = "Level (Path of Valheiman)", ["debuffs"] = "Debuffs", ["food-pips"] = "Food buffs", ["nameplates"] = "Nameplates",
+            ["save"] = "Saving notice", ["hover"] = "Hover text", ["flags"] = "Cheat flags", ["stagger"] = "Stagger bar", ["piece-health"] = "Piece health",
+            ["action"] = "Action progress", ["ship"] = "Ship controls", ["chat"] = "Chat",
         };
 
         internal static Vector2 Canvas => Root.Canvas != null ? ((RectTransform)Root.Canvas.transform).rect.size : new Vector2(1920f, 1080f);
@@ -54,13 +57,13 @@ namespace Jatify.UI
 
         // the owner has just placed rt where it goes by default (built it, or moved it: meads after the hotbar's end, a window)
         // mover (windows only): moved and scaled instead of rt, which is measured; its scale must be back at baseScale before the owner places it
-        internal static void Apply(string id, RectTransform rt, float baseScale = 1f, bool holder = true, bool ownFade = false, RectTransform mover = null)
+        internal static void Apply(string id, RectTransform rt, float baseScale = 1f, bool holder = true, bool ownFade = false, RectTransform mover = null, bool always = false)
         {
             if (rt == null || Root.Canvas == null || !Cfg.Minimal) return;   // Layout mode arranges the Minimal look
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             if (!_byId.TryGetValue(id, out var p)) { p = new LayoutPiece { Id = id, Label = Labels.TryGetValue(id, out var l) ? l : id }; _byId[id] = p; _list.Add(p); }
             if (p.Rt != rt) { p.Rt = rt; p.Holder = null; p.Group = null; }
-            p.BaseScale = baseScale; p.OwnFade = ownFade; p.Mover = holder ? null : mover ?? rt;
+            p.BaseScale = baseScale; p.OwnFade = ownFade; p.Always |= always; p.Mover = holder ? null : mover ?? rt;
             if (holder && p.Holder == null) p.Holder = Wrap(rt);
             Place(p, true);
             CostTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0;

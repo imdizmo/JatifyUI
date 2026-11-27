@@ -43,6 +43,7 @@ namespace Jatify.UI
             _root.gameObject.SetActive(false);
         }
 
+        internal RectTransform Strip => _root;
         internal void Tick()
         {
             if (Time.unscaledTime < _next) return;

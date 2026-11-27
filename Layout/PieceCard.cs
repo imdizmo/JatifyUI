@@ -38,6 +38,7 @@ namespace Jatify.UI
             Tick();
         }
 
+        private bool _placed;
         private PieceState State() => LayoutStore.Get(_p.Id);
 
         // a change to the picked piece's state: the piece's current place is kept as its state when it had none
@@ -72,7 +73,9 @@ namespace Jatify.UI
             var r = Layout.Design(_p.Rt); var cv = Layout.Canvas; var size = _root.sizeDelta;
             float x = r.xMax + 12f; if (x + size.x > cv.x) x = r.xMin - 12f - size.x;
             x = Mathf.Clamp(x, 0f, cv.x - size.x); float y = Mathf.Clamp(r.y, 0f, cv.y - size.y);
-            _root.At(x, y, size.x, size.y);
+            // not while the mouse is held: the card sits beside the piece, so a size change moved it, and the slider with it, out
+            // from under the pointer mid-drag, and the value jumped (user)
+            if (!Input.GetMouseButton(0) || !_placed) { _root.At(x, y, size.x, size.y); _placed = true; }
             if (!X.isFocused && !Y.isFocused && r.position != _shownAt) { _shownAt = r.position; X.SetTextWithoutNotify(Mathf.RoundToInt(r.x).ToString()); Y.SetTextWithoutNotify(Mathf.RoundToInt(r.y).ToString()); }
         }
 

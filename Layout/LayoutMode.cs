@@ -62,7 +62,7 @@ namespace Jatify.UI
             var cv = _overlay.gameObject.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = 30600;   // over the banners and the build menu (30500)
             _overlay.gameObject.AddComponent<GraphicRaycaster>();
             // the screen's centre lines, always there (user); the lines a dragged piece lines up on are drawn while it moves (Guides)
-            var ac = Theme.C(Plugin.Instance.ThemeData.accent); ac.a = 0.55f;
+            var ac = new Color(0.9f, 0.2f, 0.2f, 0.75f);   // red, as in ElvUI's mover grid (user)
             var cvs = Layout.Canvas;
             var vl = Kit.Img(_overlay, "centre-v", null, ac); vl.raycastTarget = false; vl.rectTransform.At(cvs.x / 2f - 0.5f, 0f, 1f, cvs.y);
             var hl = Kit.Img(_overlay, "centre-h", null, ac); hl.raycastTarget = false; hl.rectTransform.At(0f, cvs.y / 2f - 0.5f, cvs.x, 1f);
@@ -125,7 +125,7 @@ namespace Jatify.UI
             var t = Plugin.Instance.ThemeData;
             foreach (var p in Layout.Pieces)
             {
-                bool shown = p.Rt != null && p.Rt.gameObject.activeInHierarchy && !Hidden.Contains(p.Id);
+                bool shown = p.Rt != null && (p.Rt.gameObject.activeInHierarchy || p.Always) && !Hidden.Contains(p.Id);
                 if (!_movers.TryGetValue(p.Id, out var mv))
                 {
                     if (!shown) continue;
@@ -135,16 +135,18 @@ namespace Jatify.UI
                 if (!shown) continue;
                 var r = Layout.Design(p.Rt);
                 mv.line.rectTransform.At(r.x, r.y, Mathf.Max(12f, r.width), Mathf.Max(12f, r.height));
+                if (mv.label.rectTransform.sizeDelta.x != Mathf.Max(12f, r.width)) mv.label.rectTransform.At(0, 0, Mathf.Max(12f, r.width), Mathf.Max(12f, r.height));
                 var ac = Theme.C(t.accent); mv.line.color = p.Id == Selected ? ac : new Color(ac.r, ac.g, ac.b, 0.5f);   // readable on bright scenes too
             }
         }
 
         private static (Image, TextMeshProUGUI) Mover(LayoutPiece p, ThemeData t)
         {
-            var (line, fill) = Kit.Box(_overlay, "mover-" + p.Id, new Color(1f, 1f, 1f, 0.04f), Theme.C(t.glassLine), 4);
+            // a named, darkened box over every piece, there or not (user: as ElvUI's movers): the name is always in its middle
+            var (line, fill) = Kit.Box(_overlay, "mover-" + p.Id, new Color(0.03f, 0.04f, 0.05f, 0.38f), Theme.C(t.glassLine), 4);
             line.raycastTarget = true;
-            var label = Kit.Text(line.rectTransform, "Label", p.Label, Fonts.Mono, 10f, Theme.C(t.text)); label.rectTransform.At(4, 2, 300, 14);
-            label.gameObject.SetActive(false);
+            var label = Kit.Text(line.rectTransform, "Label", p.Label, Fonts.Medium, 11.5f, Color.Lerp(Theme.C(t.accent), Color.white, 0.55f)); label.alignment = TextAlignmentOptions.Center;
+            label.textWrappingMode = TextWrappingModes.NoWrap; label.overflowMode = TextOverflowModes.Overflow; label.raycastTarget = false; label.rectTransform.At(0, 0, 100, 20);
             var d = line.gameObject.AddComponent<MoverDrag>(); d.Id = p.Id; d.Label = label;
             return (line, label);
         }
@@ -209,9 +211,20 @@ namespace Jatify.UI
             public void OnBeginDrag(PointerEventData e) => Begin(Id, ToDesign(e.position));
             public void OnDrag(PointerEventData e) => DragTo(Id, ToDesign(e.position));
             public void OnEndDrag(PointerEventData e) => End(Id);
-            public void OnPointerClick(PointerEventData e) { if (!e.dragging) Select(Id); }
-            public void OnPointerEnter(PointerEventData e) { if (Label != null) Label.gameObject.SetActive(true); }
-            public void OnPointerExit(PointerEventData e) { if (Label != null) Label.gameObject.SetActive(false); }
+            public void OnPointerClick(PointerEventData e)
+            {
+                if (e.dragging) return;
+                if (e.button == PointerEventData.InputButton.Right)
+                {   // as ElvUI: Shift + right-click hides the mover for now, Ctrl + right-click puts the piece back where it starts
+                    bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift), ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+                    if (shift) LayoutPanel.Current?.Toggle(Id);
+                    else if (ctrl) { Step(); LayoutStore.Remove(Id); Layout.Reapply(Id); if (Selected == Id) Select(Id); }
+                    return;
+                }
+                Select(Id);
+            }
+            public void OnPointerEnter(PointerEventData e) { if (Label != null) Label.color = Color.white; }
+            public void OnPointerExit(PointerEventData e) { if (Label != null) Label.color = Color.Lerp(Theme.C(Plugin.Instance.ThemeData.accent), Color.white, 0.55f); }
         }
 
         internal static void Unload() { if (On) Exit(); NameplatePreview.Destroy(); }

@@ -126,6 +126,19 @@ namespace Jatify.UI
                 _buffs.sizeDelta = new Vector2(420f, 260f - 24f - Size - 6f);   // the buffs' own rows: the debuffs' row under them is its own piece
                 _debuffs.anchoredPosition = _buffs.anchoredPosition + new Vector2(0f, -(260f - 24f - Size));
                 Layout.Apply("buffs", _buffs); Layout.Apply("debuffs", _debuffs); Layout.SampleFor("buffs", on => _sampleOn = on);
+                Layout.Apply("flags", _flags.Strip, always: true);
+                // Valheim's own HUD parts that Jatify leaves where they are: pieces too, each a named box in Layout mode whether it
+                // is showing or not (user: every element movable). Placed once; Valheim does not move them again.
+                var vh = Hud.instance;
+                if (vh != null)
+                {
+                    void Own(string id, Transform tr) { if (tr is RectTransform r) Layout.Apply(id, r, 1f, holder: false, always: true); }
+                    Own("stagger", vh.m_staggerProgress != null ? vh.m_staggerProgress.transform : null);
+                    Own("piece-health", vh.m_pieceHealthRoot);
+                    Own("action", vh.m_actionBarRoot != null ? vh.m_actionBarRoot.transform : null);
+                    Own("ship", vh.m_shipControlsRoot != null ? vh.m_shipControlsRoot.transform : null);   // the controls, not their root: that one fills the screen
+                    Own("chat", Chat.instance != null ? Chat.instance.m_chatWindow : null);
+                }
                 if (Epic.On) { _abilities?.Restore(); _abilities = new EpicAbilities(_min.Abilities, t, true); }   // after the power, not in the hidden dock
             }
             _chestKeys = KeyBar(_root, t, ("LMB", "Move stack"), ("Shift+LMB", "Split stack"), ("Alt+LMB", "Lock slot"), ("Ctrl Q", "Put similar"), ("Ctrl E", "Take everything"), ("Esc", "Close"));   // design: chest open
