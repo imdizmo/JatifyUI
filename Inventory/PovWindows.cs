@@ -19,7 +19,7 @@ namespace Jatify.UI
         // PoV's "Box radius" switch (shows how far its craft-from-chests reaches; there once a craft node gives that): it sat
         // left of Valheim's craft button, which here is over our recipe list. On the Craft / Upgrade row, left of our Repair pill.
         internal static bool RadiusShown => _radius != null && _radius.gameObject.activeInHierarchy;
-        private static Image _radiusIcon;
+        private static Image _radiusIcon; private static bool _radiusForMin;
         private static RectTransform _radius; private static Image _radiusLine, _radiusFill; private static TextMeshProUGUI _radiusText; private static TMP_Text _radiusOwn; internal static bool ForceRadius; private static float _radiusAsked; private static PropertyInfo _radiusOn; private static readonly Vector3[] _rc = new Vector3[4];
         private static void Radius()
         {
@@ -38,12 +38,18 @@ namespace Jatify.UI
             var th = Plugin.Instance.ThemeData;
             // our own face, as the Repair pill has: PoV repaints its plate on hover and press, so restyling its parts never held (user)
             var face = _radius.Find("jatify-face") as RectTransform;
-            if (face != null && _radiusText == null) { UnityEngine.Object.DestroyImmediate(face.gameObject); face = null; }   // a face from before a reload: its parts are not ours any more
+            // a face from before a reload (its parts are not ours any more), or built for the other look (a tab in Minimal, a pill
+            // in Classic: after a switch it showed as half a tab on Classic's row; user): built again
+            if (face != null && (_radiusText == null || _radiusForMin != Cfg.Minimal))
+            {
+                UnityEngine.Object.DestroyImmediate(face.gameObject); face = null;
+                var mask = _radius.GetComponent<RectMask2D>(); if (mask != null) UnityEngine.Object.DestroyImmediate(mask);
+            }
             if (face == null)
             {
                 var (line, fill) = Kit.Box(_radius, "jatify-face", Theme.C(th.raised), Theme.C(th.glassLine), Cfg.Minimal ? 10 : 8); face = line.rectTransform; face.Fill(); line.raycastTarget = true;
                 var t = Kit.Text(face, "T", "", Fonts.Medium, 13f, Theme.C(th.dim)); t.alignment = TextAlignmentOptions.Center; t.rectTransform.Fill(); t.raycastTarget = false;
-                _radiusLine = line; _radiusFill = fill; _radiusText = t; _radiusOwn = null; _radiusIcon = null;
+                _radiusLine = line; _radiusFill = fill; _radiusText = t; _radiusOwn = null; _radiusIcon = null; _radiusForMin = Cfg.Minimal;
                 if (Cfg.Minimal)
                 {   // Minimal: a tab on the crafting panel's left edge, under Repair's (user): a chest icon, the name in its tooltip
                     face.offsetMax = new Vector2(12f, 0f); if (_radius.GetComponent<RectMask2D>() == null) _radius.gameObject.AddComponent<RectMask2D>();
@@ -87,7 +93,7 @@ namespace Jatify.UI
         // carry our orange face and the word "Craft": each face follows its own button instead (its word; lit only when it is
         // the main action and can be pressed, or the picked kind); its texts in our fonts.
         private static RectTransform _enchant; private static float _enchantAsked; private static bool _enchantUp;
-        private static readonly string[] EnchantHides = { "jatify-search", "jatify-chipbg", "jatify-chip", "jatify-subchips", "jatify-recipes", "jatify-viewseg", "jatify-listline" };
+        private static readonly string[] EnchantHides = { "jatify-search", "jatify-chipbg", "jatify-chip", "jatify-subchips", "jatify-recipes", "jatify-viewseg", "jatify-listline", "jatify-ctopline" };   // ctopline: Classic's line (and knot) under its filter chips
         private static void Enchant()
         {
             var g = InventoryGui.instance; if (g == null || g.m_crafting == null || !InventoryGui.IsVisible()) return;
