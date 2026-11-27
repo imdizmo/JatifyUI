@@ -210,7 +210,9 @@ namespace Jatify.UI
         {
             if (piece == null) return;
             if (cg == null) cg = piece.GetComponent<UnityEngine.CanvasGroup>() ?? piece.gameObject.AddComponent<UnityEngine.CanvasGroup>();
-            float a = InventoryGui.IsVisible() ? 0f : 1f; if (cg.alpha != a) { cg.alpha = a; cg.blocksRaycasts = a > 0f; }
+            // Layout mode shows it with the inventory open too, and its own fade and off switch apply
+            float a = (InventoryGui.IsVisible() && !LayoutMode.On ? 0f : 1f) * (piece == _level && Cfg.Minimal ? Layout.Alpha("pov-level") : 1f);
+            if (cg.alpha != a) { cg.alpha = a; cg.blocksRaycasts = a > 0f; }
         }
         // its rune shield (a second health pool): PoV draws it on Valheim's health bar, which our HUD replaces, so it was not on
         // screen at all. A bar of ours in the health column, from its public Valheiman.Api.Shield.
@@ -267,7 +269,9 @@ namespace Jatify.UI
             map.GetWorldCorners(_lc); UnityEngine.Vector3 under = (_lc[0] + _lc[3]) * 0.5f; float unit = (_lc[3].x - _lc[0].x) / UnityEngine.Mathf.Max(1f, map.rect.width);
             _level.GetWorldCorners(_lc); float h = _lc[1].y - _lc[0].y;
             var at = new UnityEngine.Vector3(under.x, under.y - h * 0.5f - 10f * unit, _level.position.z);
+            // placed here every pass, then Layout mode's saved place for it (Minimal): a piece of its own, "pov-level"
             if ((_level.position - at).sqrMagnitude > 0.01f) _level.position = at;
+            Layout.Apply("pov-level", _level, 1f, holder: false, ownFade: true);
         }
 
         internal static void HideOwnHud()
