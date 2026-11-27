@@ -156,7 +156,7 @@ namespace Jatify.UI
                 var (kb, _) = Kit.Box(kclip, "Tab", Theme.C(t.glass), Theme.C(t.line2), 10); kb.rectTransform.At(-12, 0, 64, 60);
                 _eq?.MovePouch(_keyTab, _frame, 850f - 208f - 10f, 0f);
             }
-            if (!Cfg.Minimal && Pov.Drives)
+            if (Pov.Drives)
             {   // its purse: a tab of ours for PoV's own plate (coin total; click or drop coins on it) to sit on, above its other two
                 _povPurse = Kit.Node(_frame, "jatify-pov-purse-tab").At(849, 0, 52, 60);
                 var pclip = Kit.Node(_povPurse, "Clip").Fill(); pclip.gameObject.AddComponent<RectMask2D>();
@@ -164,7 +164,7 @@ namespace Jatify.UI
                 var (pb, _) = Kit.Box(pclip, "Tab", Theme.C(t.glass), Theme.C(t.line2), 10); pb.rectTransform.At(-12, 0, 64, 60);
                 _povPurseSpot = Kit.Node(_povPurse, "Spot").At(2, 8, 48, 44);
             }
-            if (!Cfg.Minimal && Pov.Drives)
+            if (Pov.Drives)
             {   // Path of Valheiman's quiver and utility rows: a tab each above the key pouch's, opening a small pouch of its cells (user)
                 for (int i = 0; i < 2; i++)
                 {
@@ -597,12 +597,15 @@ namespace Jatify.UI
         private static readonly Dictionary<int, RectTransform> _povCells = new Dictionary<int, RectTransform>();
         private static RectTransform PovCell(int row, int col)
         {
-            if (_frame == null || Cfg.Minimal) return null;
+            if (_frame == null) return null;
             int key = row * 8 + col;
             if (!_povCells.TryGetValue(key, out var rt) || rt == null) _povCells[key] = rt = Kit.Node(_frame, "pov-cell");
-            return rt.At(285f + col * Pitch, GridBottom + 12f + PovLabel + row * (PovLabel + Slot), Slot, Slot);
+            return rt.At(285f + (Cfg.Minimal ? MinGridDx : 0f) + col * Pitch, GridBottom + 12f + PovLabel + row * (PovLabel + Slot), Slot, Slot);   // Minimal: in the Bag window, between the grid and its bottom row
         }
-        private static float TrashTop => GridBottom + 30f;                                              // just under the separator line
+        // Minimal with Path of Valheiman: its food, potion and tool cells take two labelled rows under the grid, so the Bag
+        // window's bottom row (key pouch, trash) and its end move down by that much
+        private static float MinPov => Cfg.Minimal && Pov.Drives ? 2f * (PovLabel + Slot) + 10f : 0f;
+        private static float TrashTop => GridBottom + 30f + MinPov;                                              // just under the separator line
         // the stats card sits under the hands row (y 505) whenever Food / Tools / Meads are under the grid
         private const float StatsTop = 505f;
         private static bool BeltColumns => !BeltRows && !BeltBlocks;
@@ -893,9 +896,12 @@ namespace Jatify.UI
             {   // PoV's two tabs above it, each pouch beside its tab
                 // "!= null", not "?.": after a respawn the panel is rebuilt, and the old tab is a destroyed object that "?." still calls into
                 // (the whole inventory then failed to restyle; found in the grave test)
-                if (_povTabs[i] != null) _povTabs[i].At(850f - 1f, lastRow - 66f * (i + 2), 52, 60);
-                if (i == 0 && _povPurse != null) _povPurse.At(850f - 1f, lastRow - 66f * 4, 52, 60);
-                if (_povPops[i] != null) _povPops[i].At(850f + 52f + 6f, lastRow - 66f * (i + 2), 208, 60);   // to the right of its tab (user), one tab high: all three can be open without covering each other
+                // Minimal: down the Bag window's right edge from under its header (its trash and key pouch are inside the window)
+                float ty = Cfg.Minimal ? 46f + 66f * (i + 1) : lastRow - 66f * (i + 2);
+                float tx = Cfg.Minimal ? BagX + BagW - 1f : 850f - 1f;   // the Bag window is narrower than the frame
+                if (_povTabs[i] != null) _povTabs[i].At(tx, ty, 52, 60);
+                if (i == 0 && _povPurse != null) _povPurse.At(tx, Cfg.Minimal ? 46f : lastRow - 66f * 4, 52, 60);
+                if (_povPops[i] != null) _povPops[i].At(tx + 1f + 52f + 6f, ty, 208, 60);   // to the right of its tab (user), one tab high: all three can be open without covering each other
             }
             _gearTab?.At(Lx - 52f + 1f, 123f - 32f, 52, 60); // the gear's fold off the left edge, level with the action bar
             var pop = _frame.Find("KeyPouch") as RectTransform; if (pop != null) { if (Pov.Drives) pop.At(850f + 52f + 6f, lastRow - 66f, 208, 200); else pop.At(850f - 208f - 10f, Mathf.Max(60f, lastRow - 66f - 140f), 208, 200); }   // a lip on the panel's right edge, beside the bag's last row, however many rows (user)
@@ -1293,7 +1299,7 @@ namespace Jatify.UI
             foreach (var go in new[] { _charPanel?.gameObject, _charTitle?.gameObject, _charLine, _eq?.Root?.gameObject })
                 if (go != null && go.activeSelf != on) go.SetActive(on);
         }
-        private static float CharH => StatsTop - 32f + Equipment.ExtraRowsBelow(ExtraCount) + 8f - 49f;   // 20 px under the hand slots (the figure starts where the tab row was)
+        private static float CharH => StatsTop - 32f + Equipment.ExtraRowsBelow(ExtraCount) + 8f - 49f + (Pov.Drives ? 56f : 0f);   // PoV: the belt is a fifth slot, its rings two rows beside it   // 20 px under the hand slots (the figure starts where the tab row was)
 
         // moves `mover` so that `by`'s top-left lands on the design point (a panel drawn inside it, not its own rect)
         private static void PlaceBy(RectTransform mover, RectTransform by, float x, float y)

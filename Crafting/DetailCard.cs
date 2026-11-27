@@ -68,7 +68,8 @@ namespace Jatify.UI
             var thumb = Kit.Panel(bar, "Handle", Theme.C(t.line2), 2); thumb.rectTransform.Fill();
             var sb = bar.gameObject.AddComponent<Scrollbar>(); sb.direction = Scrollbar.Direction.BottomToTop; sb.handleRect = thumb.rectTransform; sb.targetGraphic = thumb;
             sr.verticalScrollbar = sb; sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
-            var req = _reqLabel = Kit.Text(desc, "jatify-requires", M ? "MATERIALS" : "REQUIRES", Fonts.Mono, M ? 10f : 12.5f, Theme.C(t.mute));   // crafting text: +2 px (user) l.Own(req); req.characterSpacing = 8f;
+            var req = _reqLabel = Kit.Text(desc, "jatify-requires", M ? "MATERIALS" : "REQUIRES", Fonts.Mono, M ? 10f : 12.5f, Theme.C(t.mute));   // crafting text: +2 px (user)
+            l.Own(req); req.characterSpacing = 8f;
             req.rectTransform.anchorMin = req.rectTransform.anchorMax = req.rectTransform.pivot = new Vector2(0f, 0f); req.rectTransform.anchoredPosition = new Vector2(14f, 244f); req.rectTransform.sizeDelta = new Vector2(200f, 16f);
             l.Rect(desc.Find("requirements") as RectTransform, r => r.localScale = Vector3.zero);   // replaced by our chips
             // design: two columns of chips (icon, name, "need / have N", tick) between REQUIRES and the stepper row

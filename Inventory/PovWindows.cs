@@ -57,7 +57,7 @@ namespace Jatify.UI
             var tc = on ? Color.white : Theme.C(th.dim); if (_radiusText.color != tc) _radiusText.color = tc;
             // level with our Repair pill and the same height, just left of it; without one (no station), at the row's right end
             var panel = g.m_crafting; panel.GetWorldCorners(_rc); float unit = (_rc[2].x - _rc[0].x) / Mathf.Max(1f, panel.rect.width);
-            float right = _rc[2].x - 4f * unit, mid = _rc[1].y - 61f * unit;
+            float right = _rc[2].x - (Cfg.Minimal ? 12f : 4f) * unit, mid = _rc[1].y - (Cfg.Minimal ? 20f : 61f) * unit;   // Minimal: its tabs are in the header row; lower, it lay on the card's favourite star
             var rep = g.m_repairButton != null && g.m_repairButton.gameObject.activeInHierarchy ? (RectTransform)g.m_repairButton.transform : null;
             if (rep != null && rep.localScale.x > 0.9f) { rep.GetWorldCorners(_rc); right = _rc[0].x - 6f * unit; mid = (_rc[0].y + _rc[1].y) * 0.5f; }
             float mine = Mathf.Max(0.0001f, _radius.lossyScale.x), w = Mathf.Max(96f, Kit.W(_radiusText) + 26f);

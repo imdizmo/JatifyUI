@@ -162,7 +162,7 @@ namespace Jatify.UI
             if (!show) return;
 
             var inv = p.GetInventory();
-            if (_min != null) { _min.Tick(p, inv, InventoryGui.IsVisible()); Gauges(); }   // after Tick: it sets Eitr, which shares the gauges' row
+            if (_min != null) { _min.Tick(p, inv, InventoryGui.IsVisible()); Gauges(); if (Pov.Drives) Pov.LevelUnder(_minimap?.Root); }   // PoV: its level pair under the map, its shield in the gauges, its effects strip off (the Classic dock does the same)   // after Tick: it sets Eitr, which shares the gauges' row
             else ClassicDock(p, inv);
             _abilities?.Tick();
             TickBuffs(p);
