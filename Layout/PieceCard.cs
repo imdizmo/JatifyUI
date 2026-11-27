@@ -47,7 +47,7 @@ namespace Jatify.UI
         private void Change(Action<PieceState> edit)
         {
             LayoutMode.Step();
-            var s = State() ?? Anchors.From(_p.Id, Layout.Design(_p.Rt), Layout.Canvas);
+            var s = State() ?? new PieceState { id = _p.Id, anchor = -1 };
             edit(s); LayoutStore.Set(s); Layout.Reapply(_p.Id);
         }
 

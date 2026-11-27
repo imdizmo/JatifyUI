@@ -223,7 +223,7 @@ namespace Jatify.UI
                 Layout.Apply("power", _power); if (Epic.On) Layout.Apply("abilities", Abilities);
             }
             // the health bars make room for a tools bar shown above the hotbar, while neither has been placed by the player
-            bool up = !Pov.Drives && tools != null && tools.Visible && (alt || invOpen || !Layout.On("tools", "heldonly")) && LayoutStore.Get("tools") == null && LayoutStore.Get("vitals") == null;
+            bool up = !Pov.Drives && tools != null && tools.Visible && (alt || invOpen || !Layout.On("tools", "heldonly")) && !LayoutStore.Placed("tools") && !LayoutStore.Placed("vitals");
             if (up != _up) { _up = up; _vit.Home(HotX, up ? VitUp : VitDown); _pipsRoot.At(HotX, up ? VitUp : VitDown, 96f, 30f); Layout.Apply("food-pips", _pipsRoot); }
         }
 

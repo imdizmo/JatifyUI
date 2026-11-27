@@ -92,7 +92,13 @@ namespace Jatify.UI
             if (_kind == 0)
             {
                 var d = LayoutStore.Data;
-                y = Head("Text", y);
+                y = Head("Presets and sharing", y);
+                Button(_content, "Load Minimal", 14, y, 130, 28, () => { Presets.Load("Minimal"); _said = "Minimal loaded. Undo brings your layout back."; Fill(); });
+                Button(_content, "Load Classic", 152, y, 130, 28, () => { Presets.Load("Classic"); _said = "Classic loaded. Undo brings your layout back."; Fill(); });
+                Button(_content, "Copy my layout", 290, y, 140, 28, () => { GUIUtility.systemCopyBuffer = Presets.Export(); _said = "Copied. Paste it to whoever should have your layout."; Fill(); });
+                Button(_content, "Paste a layout", 438, y, 140, 28, () => { _said = Presets.Import(GUIUtility.systemCopyBuffer, out var why) ? "Layout pasted. Undo brings yours back." : why; Fill(); }); y += 36f;
+                y = Note(_said ?? "A preset or a pasted layout replaces this character's layout. It never moves an item, and Undo brings yours back.", y, w);
+                y = Head("Text", y + 4f);
                 Kit.Text(_content, "Label", "Typeface", Fonts.Medium, 13f, Theme.C(_t.dim)).rectTransform.At(14, y, 200, 30);
                 string face = _t.font == "Norse" || _t.font == "Serif" ? _t.font : "Jatify";
                 Button(_content, face, 220, y + 1, 200, 28, () => { Plugin.Instance.SetText(face == "Jatify" ? "Norse" : face == "Norse" ? "Serif" : "Jatify", _t.textScale); _t = Plugin.Instance.ThemeData; Layout.Changed(); Fill(); }); y += 34f;
@@ -203,6 +209,7 @@ namespace Jatify.UI
             return b.ToString();
         }
         // the top row's entry at `at` one place up (-1) or down (1): the whole order is saved, then the row is built again
+        private string _said;   // what the last preset or sharing button did
         internal static void SetStyle(int style)
         {
             LayoutMode.Step(); LayoutStore.Data.style = style; LayoutStore.Save(); Layout.Changed(); Current?.Fill();
@@ -220,7 +227,7 @@ namespace Jatify.UI
         private static void Change(LayoutPiece p, Action<PieceState> edit)
         {
             LayoutMode.Step();
-            var s = LayoutStore.Get(p.Id) ?? Anchors.From(p.Id, Layout.Design(p.Rt), Layout.Canvas);
+            var s = LayoutStore.Get(p.Id) ?? new PieceState { id = p.Id, anchor = -1 };
             edit(s); LayoutStore.Set(s); Layout.Reapply(p.Id);
         }
 

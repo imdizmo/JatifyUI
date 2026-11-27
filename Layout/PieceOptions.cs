@@ -52,9 +52,9 @@ namespace Jatify.UI
             value = o.Fit(value);
             var s = LayoutStore.Get(id);
             if (s == null)
-            {   // no saved place yet: keep the piece exactly where it is
+            {   // nothing saved for it yet
                 if (value == o.Def) return;
-                s = _byId.TryGetValue(id, out var p) && p.Rt != null && Root.Canvas != null ? Anchors.From(id, Design(p.Rt), Canvas) : new PieceState { id = id, anchor = 4 };
+                s = new PieceState { id = id, anchor = -1 };   // its options only: the piece stays where its owner puts it
                 LayoutMode.Step(); LayoutStore.Set(s);
             }
             else LayoutMode.Step();

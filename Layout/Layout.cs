@@ -117,7 +117,7 @@ namespace Jatify.UI
                 p.Default = Design(rt);
                 if (s == null) { Fade(p, h, null); return; }
                 h.localScale = new Vector3(s.scale, s.scale, 1f);
-                Move(h, rt, Target(s, Design(rt).size));
+                if (s.Placed) Move(h, rt, Target(s, Design(rt).size));
                 Fade(p, h, s);
                 return;
             }
@@ -126,7 +126,7 @@ namespace Jatify.UI
             if (owner) p.Default = Design(rt);
             if (s == null) { if (!owner) Move(m, rt, p.Default.position); Fade(p, m, null); return; }
             Scale(m, p.BaseScale * s.scale);
-            Move(m, rt, Target(s, Design(rt).size));
+            if (s.Placed) Move(m, rt, Target(s, Design(rt).size)); else if (!owner) Move(m, rt, p.Default.position);
             Fade(p, m, s);
         }
 

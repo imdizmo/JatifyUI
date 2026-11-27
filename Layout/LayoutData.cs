@@ -14,6 +14,10 @@ namespace Jatify.UI
         public float alpha = 1f;
         public int order;
         public bool off;
+        // anchor -1: no place saved. The piece stays where its owner puts it; its size, opacity and options still apply.
+        internal bool Placed => anchor >= 0;
+        // a new place for the same piece: everything else it had comes along
+        internal PieceState Keep(PieceState old) { if (old != null) { scale = old.scale; alpha = old.alpha; order = old.order; off = old.off; opts = new Dictionary<string, float>(old.opts); } return this; }
         // the piece's own options (Layout.Options declares them): only what differs from the default, key a-z0-9
         public Dictionary<string, float> opts = new Dictionary<string, float>();
         internal PieceState Copy() { var c = (PieceState)MemberwiseClone(); c.opts = new Dictionary<string, float>(opts); return c; }
@@ -71,7 +75,7 @@ namespace Jatify.UI
                 var f = parts[i].Split(','); if (f.Length < 8 || f.Length > 8 + MaxOpts || !v2 && f.Length != 8 || f[0].Length == 0 || f[0].Length > 32) return null;
                 bool ok = int.TryParse(f[1], out var a) & float.TryParse(f[2], System.Globalization.NumberStyles.Float, Inv, out var x) & float.TryParse(f[3], System.Globalization.NumberStyles.Float, Inv, out var y)
                         & float.TryParse(f[4], System.Globalization.NumberStyles.Float, Inv, out var sc) & float.TryParse(f[5], System.Globalization.NumberStyles.Float, Inv, out var al) & int.TryParse(f[6], out var o);
-                if (!ok || a < 0 || a > 8 || float.IsNaN(x) || float.IsNaN(y) || float.IsInfinity(x) || float.IsInfinity(y)) return null;
+                if (!ok || a < (v2 ? -1 : 0) || a > 8 || float.IsNaN(x) || float.IsNaN(y) || float.IsInfinity(x) || float.IsInfinity(y)) return null;
                 var st = new PieceState { id = f[0], anchor = a, x = Mathf.Clamp(x, -10000f, 10000f), y = Mathf.Clamp(y, -10000f, 10000f), scale = Mathf.Clamp(sc, 0.5f, 2f), alpha = Mathf.Clamp(al, 0.1f, 1f), order = o, off = f[7] == "1" };
                 for (int k = 8; k < f.Length; k++)
                 {

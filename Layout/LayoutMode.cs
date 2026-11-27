@@ -105,7 +105,7 @@ namespace Jatify.UI
             Step();
             var r = Layout.Design(p.Rt); var old = LayoutStore.Get(p.Id);
             var s = Anchors.From(p.Id, new Rect(r.position + by, r.size), Layout.Canvas);
-            if (old != null) { s.scale = old.scale; s.alpha = old.alpha; s.order = old.order; s.off = old.off; }
+            s.Keep(old);
             LayoutStore.Set(s); Layout.Reapply(p.Id);
         }
 
@@ -174,7 +174,7 @@ namespace Jatify.UI
             var others = new List<Rect>(); foreach (var o in Layout.Pieces) if (o != p && o.Rt != null && o.Rt.gameObject.activeInHierarchy) others.Add(Layout.Design(o.Rt));
             var tl = Snap.Move(r, pointer - _grab, others, d.grid, d.gridSize, d.snapPieces, Layout.Canvas);
             var old = LayoutStore.Get(id); var s = Anchors.From(id, new Rect(tl, r.size), Layout.Canvas);
-            if (old != null) { s.scale = old.scale; s.alpha = old.alpha; s.order = old.order; s.off = old.off; }
+            s.Keep(old);
             LayoutStore.Set(s); Layout.Reapply(id); _moved = true;
             Guides(new Rect(tl, r.size), others);
         }

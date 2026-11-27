@@ -25,6 +25,7 @@ namespace Jatify.UI
 
         internal static void Save() { if (_into != null) _into[Key] = Data.Write(); }
 
+        internal static bool Placed(string id) { var s = Get(id); return s != null && s.Placed; }
         internal static PieceState Get(string id) { foreach (var s in Data.pieces) if (s.id == id) return s; return null; }
         internal static void Set(PieceState s) { Remove(s.id); Data.pieces.Add(s); }
         internal static void Remove(string id) => Data.pieces.RemoveAll(s => s.id == id);
