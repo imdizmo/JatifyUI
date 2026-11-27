@@ -23,7 +23,7 @@ namespace Jatify.UI
     //    the holder, so the owner's own moves and fades (slide-ins) still work inside it, and nothing runs per frame.
     //  - Windows Valheim owns (inventory, crafting, boss bar) are placed by their owner every frame: Apply then places them
     //    directly (holder: false), and an owner that fades the window itself multiplies in Alpha(id) (ownFade: true).
-    internal static class Layout
+    internal static partial class Layout
     {
         private static readonly Dictionary<string, LayoutPiece> _byId = new Dictionary<string, LayoutPiece>();
         private static readonly List<LayoutPiece> _list = new List<LayoutPiece>();
@@ -162,6 +162,6 @@ namespace Jatify.UI
         }
 
         // unload: the CanvasGroups we put on Valheim's objects go (our holders go with Jatify's canvas)
-        internal static void Unload() { foreach (var g in _added) if (g != null) UnityEngine.Object.Destroy(g); _added.Clear(); _byId.Clear(); _list.Clear(); _samples.Clear(); }
+        internal static void Unload() { foreach (var g in _added) if (g != null) UnityEngine.Object.Destroy(g); _added.Clear(); _byId.Clear(); _list.Clear(); _samples.Clear(); _options.Clear(); }
     }
 }
