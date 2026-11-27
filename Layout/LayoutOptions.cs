@@ -115,13 +115,13 @@ namespace Jatify.UI
                 // a setting that only does something in the Classic look is left out while its part is Minimal (user: ticking it changed nothing)
                 if (Array.IndexOf(ClassicOnly, path) >= 0 && (path == "HUD.MinimapPanel" ? Cfg.Min(Cfg.MinimapStyle) : path == "HUD.CompassMinimal" ? Cfg.Min(Cfg.CompassStyle) : Cfg.Minimal)) { classicOnly++; continue; }
                 var type = e.SettingType; string label = Words(e.Definition.Key); float y0 = y;
-                if (type == typeof(bool)) { if (!any) { y = Head("Settings", y + (y > 10f ? 8f : 0f)); any = true; } y = Check(label, y, (bool)e.BoxedValue, v => e.BoxedValue = v); }
+                if (type == typeof(bool)) { if (!any) { y = Head("Settings", y + (y > 10f ? 8f : 0f)); any = true; } y = Check(label, y, (bool)e.BoxedValue, v => { e.BoxedValue = v; Changed(); }); }
                 else if (type.IsEnum)
                 {
                     if (!any) { y = Head("Settings", y + (y > 10f ? 8f : 0f)); any = true; }
                     var l = Kit.Text(_content, "Label", label, Fonts.Medium, 13f, Theme.C(_t.dim)); l.rectTransform.At(14, y, 200, 30); l.alignment = TextAlignmentOptions.MidlineLeft;
                     var names = Enum.GetNames(type); var cur = e.BoxedValue.ToString(); var entry = e;
-                    Button(_content, Words(cur), 220, y + 1, 200, 28, () => { int i = Array.IndexOf(names, entry.BoxedValue.ToString()); entry.BoxedValue = Enum.Parse(entry.SettingType, names[(i + 1) % names.Length]); Fill(); }); y += 34f;
+                    Button(_content, Words(cur), 220, y + 1, 200, 28, () => { int i = Array.IndexOf(names, entry.BoxedValue.ToString()); entry.BoxedValue = Enum.Parse(entry.SettingType, names[(i + 1) % names.Length]); Changed(); Fill(); }); y += 34f;
                 }
                 else if (type == typeof(int) || type == typeof(float))
                 {
@@ -129,7 +129,7 @@ namespace Jatify.UI
                     var rt = range.GetType(); object lo = rt.GetProperty("MinValue")?.GetValue(range), hi = rt.GetProperty("MaxValue")?.GetValue(range); if (lo == null || hi == null) continue;
                     if (!any) { y = Head("Settings", y + (y > 10f ? 8f : 0f)); any = true; }
                     bool whole = type == typeof(int); var entry = e;
-                    y = Slide(label, y, Convert.ToSingle(lo), Convert.ToSingle(hi), Convert.ToSingle(e.BoxedValue), v => { if (whole) entry.BoxedValue = Mathf.RoundToInt(v); else entry.BoxedValue = Mathf.Round(v * 100f) / 100f; },
+                    y = Slide(label, y, Convert.ToSingle(lo), Convert.ToSingle(hi), Convert.ToSingle(e.BoxedValue), v => { if (whole) entry.BoxedValue = Mathf.RoundToInt(v); else entry.BoxedValue = Mathf.Round(v * 100f) / 100f; Changed(); },
                         v => whole ? Mathf.RoundToInt(v).ToString() : (Mathf.Round(v * 100f) / 100f).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
                 }
                 else continue;
@@ -159,6 +159,11 @@ namespace Jatify.UI
             _content.sizeDelta = new Vector2(0f, y + 8f);
         }
 
+        // a setting changed here shows at once: not every setting's owner watches it while playing (some are read when their
+        // part is built), so the UI is built again a moment after the last change (a slider drag is many changes)
+        private static float _rebuildAt = -1f;
+        private static void Changed() => _rebuildAt = Time.unscaledTime + 0.25f;
+        internal static void Tick() { if (_rebuildAt > 0f && Time.unscaledTime >= _rebuildAt && !Input.GetMouseButton(0)) { _rebuildAt = -1f; Plugin.Instance.Rebuild(); } }
         private static BepInEx.Configuration.ConfigEntryBase Entry(string path)
         {
             int dot = path.IndexOf('.'); var cfg = Plugin.Instance.Config; string sec = path.Substring(0, dot), key = path.Substring(dot + 1);

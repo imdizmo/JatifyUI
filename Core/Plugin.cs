@@ -29,6 +29,15 @@ namespace Jatify.UI
         internal void RevertColours() => _theme.Revert();
         private bool _dumped, _invStyled, _buildStyled;
 
+        // everything built again with the settings as they are now: the HUD at once, the inventory and crafting on their next frame.
+        // For the options window, where a changed setting should show straight away whether or not its owner watches it (user).
+        internal void Rebuild()
+        {
+            if (_theme != null) Root.Restyle(_theme.D);
+            if (_invStyled) { _invStyled = false; InventoryStyle.Restore(); CraftingStyle.Restore(); }
+            if (LayoutMode.On) Layout.Samples(true);
+        }
+
         private void Awake()
         {
             Instance = this;
