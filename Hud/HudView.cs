@@ -137,7 +137,7 @@ namespace Jatify.UI
                     Own("piece-health", vh.m_pieceHealthRoot);
                     Own("action", vh.m_actionBarRoot != null ? vh.m_actionBarRoot.transform : null);
                     Own("ship", vh.m_shipControlsRoot != null ? vh.m_shipControlsRoot.transform : null);   // the controls, not their root: that one fills the screen
-                    Own("chat", Chat.instance != null ? Chat.instance.m_chatWindow : null);
+                    // not the chat yet: its window fills the screen, so its mover covered everything
                 }
                 if (Epic.On) { _abilities?.Restore(); _abilities = new EpicAbilities(_min.Abilities, t, true); }   // after the power, not in the hidden dock
             }
