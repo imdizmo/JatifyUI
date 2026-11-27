@@ -218,6 +218,8 @@ namespace Jatify.UI
             if (inv == null || Root.Canvas == null) return;
             bool chest = c != null;
             if (chest != _chestMode) { _chestMode = chest; foreach (var part in new[] { _tools, _searchBox, _onlyTile, _wbar, _sw }) if (part != null) part.gameObject.SetActive(chest); }   // only on a switch: the chest code shows / hides some of them itself
+            // another mod pays for crafts from chests: our per-chest switch decides nothing there, so it is not shown (user)
+            if (_sw != null && Stock.Other && _sw.gameObject.activeSelf) _sw.gameObject.SetActive(false);
             int cols = inv.GetWidth(), rows = inv.GetHeight();
             // tall, narrow containers (wardrobe 5 x 10) are shown wider; only the cells move, each keeps its slot
             int shownCols = Wide(cols, rows), shownRows = (cols * rows + shownCols - 1) / shownCols;

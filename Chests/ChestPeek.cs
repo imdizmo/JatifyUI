@@ -83,7 +83,7 @@ namespace Jatify.UI
             // Valheim's own actions for this chest ("[E] Open (Hold to stack)"), then whether crafting uses it
             if (HoverCard.Actions.Count == 0) HoverCard.Actions.Add(("E", open ? "Open" : "Open (needs access)"));
             foreach (var (k, what) in HoverCard.Actions) { HoverCard.Row(bg.rectTransform, k, what, 12f, y, t); y += 24f; }
-            if (open)
+            if (open && !Stock.Other)
             {
                 bool craft = !ChestPanel.NoCraft(c);
                 var dot = Kit.Img(bg.rectTransform, "Dot", Kit.Circle(), Theme.C(craft ? t.accent : t.mute), false); dot.rectTransform.At(18, y + 7, 7, 7);
