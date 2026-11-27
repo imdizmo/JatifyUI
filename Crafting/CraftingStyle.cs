@@ -76,8 +76,16 @@ namespace Jatify.UI
                 if (_povTabText[k] != null && _povTabOwn[k].text != _povTabText[k].text) _povTabOwn[k].text = _povTabText[k].text;
                 words += Kit.W(_povTabOwn[k]); n++;
             }
+            if (Cfg.Minimal && g.m_tabCraft != null)
+            {   // Minimal, four tabs: Craft and Upgrade move up to the title and lose their air, or the fourth runs past the panel (user)
+                bool tight = n == 2; var cr = (RectTransform)g.m_tabCraft.transform;
+                var (cx, cw, ux, uw) = tight ? (244f, 46f, 290f, 64f) : (262f, 57f, 319f, 76f);
+                if (cr.anchoredPosition.x != cx || cr.sizeDelta.x != cw) { cr.anchoredPosition = new Vector2(cx, cr.anchoredPosition.y); cr.sizeDelta = new Vector2(cw, cr.sizeDelta.y); }
+                if (up.anchoredPosition.x != ux || up.sizeDelta.x != uw) { up.anchoredPosition = new Vector2(ux, up.anchoredPosition.y); up.sizeDelta = new Vector2(uw, up.sizeDelta.y); }
+                up.GetWorldCorners(_pc); x = _pc[3].x; y0 = _pc[0].y;
+            }
             if (n == 0) return;
-            g.m_crafting.GetWorldCorners(_pc); float room = (_pc[2].x - x) / unit - 10f, pad = Mathf.Clamp((room - words) / n, 10f, 24f);
+            g.m_crafting.GetWorldCorners(_pc); float room = (_pc[2].x - x) / unit - 14f, pad = Mathf.Clamp((room - words) / n, 8f, 24f);
             for (int k = 0; k < 2; k++)
             {
                 if (_povTabs[k] == null || !_povTabs[k].gameObject.activeInHierarchy) continue;

@@ -94,7 +94,7 @@ namespace Jatify.UI
             if (!_enchant.gameObject.activeInHierarchy) return;
             var th = Plugin.Instance.ThemeData;
             // the panel's body: under the header (Minimal) or the tab row (Classic), to the panel's edges
-            float top = Cfg.Minimal ? 46f : 92f;
+            float top = Cfg.Minimal ? 38f : 92f;
             if (_enchant.anchorMin != Vector2.zero || _enchant.anchorMax != Vector2.one || _enchant.offsetMax != new Vector2(-2f, -top) || _enchant.offsetMin != new Vector2(2f, 2f))
             { _enchant.anchorMin = Vector2.zero; _enchant.anchorMax = Vector2.one; _enchant.offsetMin = new Vector2(2f, 2f); _enchant.offsetMax = new Vector2(-2f, -top); }
             if (_enchant.GetSiblingIndex() != _enchant.parent.childCount - 1) _enchant.SetAsLastSibling();
@@ -112,6 +112,9 @@ namespace Jatify.UI
                     bool main = ((RectTransform)btn.transform).rect.height > 34f, on = main ? btn.interactable : !btn.interactable;
                     if (own != null && tx.text != own.text) tx.text = own.text;
                     var fc = on ? Theme.C(main ? th.accent : th.accentSoft) : Theme.C(th.raised2); var face = owner.GetComponent<Image>(); if (face != null && face.color != fc) face.color = fc;
+                    // a copy keeps pointing at the sprite and font of the load it was copied in: ours of now, if those are gone
+                    if (face != null && face.sprite == null) { face.sprite = Kit.Rounded(8); face.type = Image.Type.Sliced; }
+                    var ff = main ? Fonts.Bold : Fonts.Medium; if (ff != null && tx.font != ff) tx.font = ff;
                     var tc = on ? (main ? new Color(0.02f, 0.08f, 0.05f) : Color.white) : Theme.C(th.dim); if (tx.color != tc) tx.color = tc;
                     if (!main && tx.fontSize > 12f) tx.fontSize = 12f;
                     continue;
