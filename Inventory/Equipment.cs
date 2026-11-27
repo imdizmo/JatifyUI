@@ -52,7 +52,7 @@ namespace Jatify.UI
         {
             var line = Kit.Img(_root, "TabLine", null, Theme.C(t.glassLine)); line.rectTransform.At(0, 34, 240, 1);
             if (Cfg.Minimal) line.enabled = false;   // Minimal: the tabs are lips under the window (PlaceLips)
-            (_tabChar, _tabCharT, _tabCharI) = Tab("Character", "host_helmet_icon", 0, Cfg.Minimal ? 102 : 96, () => _page = 0, t);   // Minimal: a lip of its own, the whole word
+            (_tabChar, _tabCharT, _tabCharI) = Tab("Character", "host_helmet_icon", 0, Cfg.Minimal ? 106 : 96, () => _page = 0, t);   // Minimal: a lip of its own, the whole word
             (_tabSkills, _tabSkillsT, _tabSkillsI) = Tab("Skills", "walknut_bw", 98, Cfg.Minimal ? 71 : 68, () => _page = 1, t);
             (_tabStats, _tabStatsT, _tabStatsI) = Tab("Stats", "tab-book", 168, Cfg.Minimal ? 74 : 68, () => _page = 2, t);   // Minimal: room right of the word (user: the lip ended at the text)
             // Minimal: a Stats lip too (user: it was missing; with Path of Valheiman there was no way to see its stats)
