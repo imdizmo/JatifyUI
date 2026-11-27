@@ -137,7 +137,9 @@ namespace Jatify.UI
                     Own("piece-health", vh.m_pieceHealthRoot);
                     Own("action", vh.m_actionBarRoot != null ? vh.m_actionBarRoot.transform : null);
                     Own("ship", vh.m_shipControlsRoot != null ? vh.m_shipControlsRoot.transform : null);   // the controls, not their root: that one fills the screen
-                    // not the chat yet: its window fills the screen, so its mover covered everything
+                    // the chat: its dark box is the piece (the window itself fills the screen), "root" is what moves
+                    var cw = Chat.instance != null ? Chat.instance.m_chatWindow : null;
+                    if (cw != null && cw.Find("root/bkg") is RectTransform cb && cw.Find("root") is RectTransform cr) Layout.Apply("chat", cb, 1f, holder: false, mover: cr, always: true);
                 }
                 if (Epic.On) { _abilities?.Restore(); _abilities = new EpicAbilities(_min.Abilities, t, true); }   // after the power, not in the hidden dock
             }

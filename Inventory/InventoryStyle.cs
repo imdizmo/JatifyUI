@@ -1250,7 +1250,7 @@ namespace Jatify.UI
             {   // Minimal: a page's own window, in Crafting's place, and with the Bag set (Tab)
                 bool on = Pages.Open != null && _bagShown && !chest;
                 if (page.gameObject.activeSelf != on) page.gameObject.SetActive(on);
-                if (on) { Place(page, 1036f, 88f); Jatify.UI.Layout.Apply("pages", page, 1f, holder: false); }
+                Place(page, 1036f, 88f); Jatify.UI.Layout.Apply("pages", page, 1f, holder: false, always: true);   // placed open or not: Layout mode shows its mover either way, and it opens where that was left
             }
             if (Cfg.Minimal) { PlaceBy(_for.m_info, _for.m_info.Find("jatify-panel") as RectTransform, (1920f - 670f) / 2f, 8f); Jatify.UI.Layout.Apply("tabs", _for.m_info.Find("jatify-panel") as RectTransform, 1f, holder: false, mover: _for.m_info); }   // the tab row, panel-less, top centre where the compass sits (hidden while the inventory is open)
             else Place(_for.m_info, 1080f + rx, 39f); // inside the design's 670 x 140 character panel at (1030, 32); vanilla's name sits above its box

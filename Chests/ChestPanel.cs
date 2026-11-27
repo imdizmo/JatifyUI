@@ -248,6 +248,7 @@ namespace Jatify.UI
             float k = canvas.lossyScale.x / _frame.parent.lossyScale.x;
             if (Mathf.Abs(_frame.localScale.x - k) > 0.0001f) _frame.localScale = new Vector3(k, k, 1f);
             _frame.position = canvas.TransformPoint(new Vector3(left - canvas.rect.width / 2f, canvas.rect.height / 2f - Top, 0f));
+            Jatify.UI.Layout.Apply("chest", _frame, 1f, holder: false, mover: _g.m_container, always: true);   // then where the player put it in Layout mode (user: the chest opens where its mover was left)
             float tw = chest ? _toolsW - (_canRename ? 0f : _renameW) : _bagClose != null && _bagClose.gameObject.activeSelf ? Btn + 8f : 0f;   // a bag's title stops short of its close button
             _tools.At(pw - Pad - tw, 13, tw, Btn);
             _name.rectTransform.At(58, 10, pw - 58 - tw - Pad - 12, 23); _sub.rectTransform.At(58, 33, pw - 58 - tw - Pad - 12, 16);

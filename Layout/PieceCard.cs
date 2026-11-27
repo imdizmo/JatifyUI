@@ -22,6 +22,7 @@ namespace Jatify.UI
             _p = p; _t = t; Current = this;
             var (line, _) = Kit.Box(overlay, "jatify-card", Theme.C(t.glass), Theme.C(t.glassLine), 12); line.raycastTarget = true;
             _root = line.rectTransform;
+            var own = line.gameObject.AddComponent<Canvas>(); own.overrideSorting = true; own.sortingOrder = 30615; line.gameObject.AddComponent<GraphicRaycaster>();   // over the movers
             var title = Kit.Text(_root, "Title", p.Label, Fonts.Bold, 15f, Color.white); title.rectTransform.At(14, 10, W - 28, 22); title.overflowMode = TextOverflowModes.Ellipsis;
             float y = 40f;
             var s = State();

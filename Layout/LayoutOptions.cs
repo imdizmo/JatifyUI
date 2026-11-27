@@ -39,7 +39,7 @@ namespace Jatify.UI
         private LayoutOptions(Transform overlay, ThemeData t)
         {
             _t = t; Current = this;
-            var glass = Theme.C(t.glass); glass.a = Mathf.Max(glass.a, 0.96f);
+            var glass = Color.Lerp(Theme.C(t.glass), Color.black, 0.25f); glass.a = 1f;   // solid: it sits over everything, and the movers showed through it (user)
             var (line, _) = Kit.Box(overlay, "jatify-layout-options", glass, Theme.C(t.glassLine), 14); line.raycastTarget = true; _root = line.rectTransform;
             // over the movers (they are made after it, in the same overlay)
             var own = line.gameObject.AddComponent<Canvas>(); own.overrideSorting = true; own.sortingOrder = 30620; line.gameObject.AddComponent<GraphicRaycaster>();
