@@ -1237,6 +1237,7 @@ namespace Jatify.UI
             {   // Layout mode: Character and bag (the player panel moves, our frame is what shows), Crafting (its panel shows)
                 Jatify.UI.Layout.Apply("inventory", _bounds ?? _frame, 1f, holder: false, mover: _for.m_player);
                 Jatify.UI.Layout.Apply("crafting", _for.m_crafting.Find("jatify-panel") as RectTransform, 1f, holder: false, ownFade: true, mover: _for.m_crafting);
+                Pov.Lay();   // again, now that Layout mode has put the windows where the player wants them: its cells sit on places in our windows, and stayed behind (user)
             }
             else Place(_for.m_crafting, 1044f + rx, 204f);
             Pov.SeeCrafting(_for);   // where the crafting panel is, now that it is in place for the frame

@@ -25,6 +25,7 @@ namespace Jatify.UI
                 X(o.xMin, wanted.x, 0f); X(o.xMax, wanted.x, 0f); X(o.xMin, wanted.x + w, w); X(o.xMax, wanted.x + w, w);
                 Y(o.yMin, wanted.y, 0f); Y(o.yMax, wanted.y, 0f); Y(o.yMin, wanted.y + h, h); Y(o.yMax, wanted.y + h, h);
             }
+            foreach (var o in others) { X(o.center.x, wanted.x + w / 2f, w / 2f); Y(o.center.y, wanted.y + h / 2f, h / 2f); }   // centre on another piece's centre
             X(canvas.x / 2f, wanted.x + w / 2f, w / 2f); Y(canvas.y / 2f, wanted.y + h / 2f, h / 2f);
             return new Vector2(sx, sy);
         }
@@ -55,7 +56,12 @@ namespace Jatify.UI
             _overlay = Kit.Node(Root.Canvas.transform, "jatify-layout"); _overlay.Fill();
             var cv = _overlay.gameObject.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = 30600;   // over the banners and the build menu (30500)
             _overlay.gameObject.AddComponent<GraphicRaycaster>();
-            Layout.Samples(true);
+            // the screen's centre lines, always there (user); the lines a dragged piece lines up on are drawn while it moves (Guides)
+            var ac = Theme.C(Plugin.Instance.ThemeData.accent); ac.a = 0.55f;
+            var cvs = Layout.Canvas;
+            var vl = Kit.Img(_overlay, "centre-v", null, ac); vl.raycastTarget = false; vl.rectTransform.At(cvs.x / 2f - 0.5f, 0f, 1f, cvs.y);
+            var hl = Kit.Img(_overlay, "centre-h", null, ac); hl.raycastTarget = false; hl.rectTransform.At(0f, cvs.y / 2f - 0.5f, cvs.x, 1f);
+            Layout.Samples(true); NameplatePreview.Show(true);
             Layout.ReapplyAll();   // hidden and faint pieces show as ghosts
             new LayoutPanel(_overlay, Plugin.Instance.ThemeData);
             Log.Info("layout mode: on");
@@ -65,10 +71,10 @@ namespace Jatify.UI
         {
             if (!On) return;
             On = false; Selected = null; ExitFrame = Time.frameCount; PieceCard.Current?.Close(); LayoutPanel.Current?.Close();
-            Layout.Samples(false);
+            Layout.Samples(false); NameplatePreview.Show(false);
             LayoutStore.Save(); Layout.ReapplyAll();   // ghosts back to their real opacity
             if (_overlay != null) Object.Destroy(_overlay.gameObject);
-            _overlay = null; _movers.Clear();
+            _overlay = null; _movers.Clear(); _guides.Clear();
             Log.Info("layout mode: off");
         }
 
@@ -157,9 +163,37 @@ namespace Jatify.UI
             var old = LayoutStore.Get(id); var s = Anchors.From(id, new Rect(tl, r.size), Layout.Canvas);
             if (old != null) { s.scale = old.scale; s.alpha = old.alpha; s.order = old.order; s.off = old.off; }
             LayoutStore.Set(s); Layout.Reapply(id); _moved = true;
+            Guides(new Rect(tl, r.size), others);
         }
 
-        internal static void End(string id) { if (!_moved) LayoutStore.Undo(); }   // a click, not a drag: no undo step for it
+        internal static void End(string id) { if (!_moved) LayoutStore.Undo(); Guides(default, null); }   // a click, not a drag: no undo step for it
+
+        // while a piece is dragged: a line wherever one of its edges or its centre sits on another piece's edge or centre, or on
+        // the screen's edges and centre (user). Vertical lines for matches in x, horizontal for y; none when nothing lines up.
+        private static readonly List<Image> _guides = new List<Image>();
+        private static void Guides(Rect moved, List<Rect> others)
+        {
+            int n = 0;
+            if (others != null && _overlay != null)
+            {
+                var cv = Layout.Canvas; var all = new List<Rect>(others) { new Rect(0f, 0f, cv.x, cv.y) };
+                float[] mx = { moved.xMin, moved.center.x, moved.xMax }, my = { moved.yMin, moved.center.y, moved.yMax };
+                var xs = new List<float>(); var ys = new List<float>();
+                foreach (var o in all)
+                {
+                    foreach (var v in new[] { o.xMin, o.center.x, o.xMax }) foreach (var m in mx) if (Mathf.Abs(m - v) < 0.6f && !xs.Exists(q => Mathf.Abs(q - v) < 0.6f)) xs.Add(v);
+                    foreach (var v in new[] { o.yMin, o.center.y, o.yMax }) foreach (var m in my) if (Mathf.Abs(m - v) < 0.6f && !ys.Exists(q => Mathf.Abs(q - v) < 0.6f)) ys.Add(v);
+                }
+                foreach (var x in xs) { if (n >= 12) break; Guide(n++).rectTransform.At(x - 0.5f, 0f, 1f, cv.y); }
+                foreach (var y in ys) { if (n >= 12) break; Guide(n++).rectTransform.At(0f, y - 0.5f, cv.x, 1f); }
+            }
+            for (int i = 0; i < _guides.Count; i++) if (_guides[i] != null && _guides[i].gameObject.activeSelf != i < n) _guides[i].gameObject.SetActive(i < n);
+        }
+        private static Image Guide(int i)
+        {
+            while (_guides.Count <= i) { var g = Kit.Img(_overlay, "guide", null, new Color(1f, 1f, 1f, 0.85f)); g.raycastTarget = false; _guides.Add(g); }
+            return _guides[i];
+        }
 
         private static LayoutPiece Find(string id) { foreach (var p in Layout.Pieces) if (p.Id == id) return p; return null; }
 
@@ -174,6 +208,6 @@ namespace Jatify.UI
             public void OnPointerExit(PointerEventData e) { if (Label != null) Label.gameObject.SetActive(false); }
         }
 
-        internal static void Unload() { if (On) Exit(); }
+        internal static void Unload() { if (On) Exit(); NameplatePreview.Destroy(); }
     }
 }

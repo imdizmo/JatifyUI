@@ -31,6 +31,9 @@ namespace Jatify.UI
             _reset = Btn("Reset all", ref x, 132, () => { if (Time.unscaledTime - _resetAsk < 3f) { ResetAll(); _resetAsk = -10f; } else _resetAsk = Time.unscaledTime; });
             Btn("Done", ref x, 64, LayoutMode.Exit, true);
             var cv = Layout.Canvas; _bar.At((cv.x - x - 4f) / 2f, 80f, x + 4f, 44f);   // under the compass
+            // both panels can be dragged out of the way by their background (user); where they were left holds for the session
+            if (_barAt.HasValue) _bar.anchoredPosition = _barAt.Value;
+            bar.gameObject.AddComponent<PanelDrag>().Moved = at => _barAt = at;
 
             var (list, _) = Kit.Box(overlay, "jatify-layout-list", Theme.C(t.glass), Theme.C(t.glassLine), 12); list.raycastTarget = true; _list = list.rectTransform;
             var title = Kit.Text(_list, "Title", "Pieces", Fonts.Bold, 15f, Color.white); title.rectTransform.At(14, 10, 200, 22);
@@ -39,8 +42,21 @@ namespace Jatify.UI
             var sr = view.gameObject.AddComponent<ScrollRect>(); sr.content = _content; sr.horizontal = false; sr.scrollSensitivity = Kit.ScrollSpeed; sr.movementType = ScrollRect.MovementType.Clamped;
             float h = Mathf.Min(cv.y - 400f, 38f + 30f * Layout.Pieces.Count + 10f);
             _list.At(cv.x - 280f, 280f, 260f, h); view.At(6, 38, 248, h - 46f);   // under the minimap
+            if (_listAt.HasValue) _list.anchoredPosition = _listAt.Value;
+            list.gameObject.AddComponent<PanelDrag>().Moved = at => _listAt = at;
             Rows();
             SetGrid(LayoutStore.Data.grid, LayoutStore.Data.gridSize);
+        }
+        private static Vector2? _barAt, _listAt;
+        private sealed class PanelDrag : MonoBehaviour, UnityEngine.EventSystems.IDragHandler, UnityEngine.EventSystems.IBeginDragHandler
+        {
+            internal System.Action<Vector2> Moved;
+            public void OnBeginDrag(UnityEngine.EventSystems.PointerEventData e) { }
+            public void OnDrag(UnityEngine.EventSystems.PointerEventData e)
+            {
+                var rt = (RectTransform)transform; float k = Root.Canvas != null ? Mathf.Max(0.01f, Root.Canvas.scaleFactor) : 1f;
+                rt.anchoredPosition += e.delta / k; Moved?.Invoke(rt.anchoredPosition);
+            }
         }
 
         private void Rows()

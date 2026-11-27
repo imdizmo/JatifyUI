@@ -36,7 +36,7 @@ namespace Jatify.UI
 
         internal readonly RectTransform Root;
         private readonly ThemeData _t;
-        private readonly RectTransform _vitals, _hotbar, _tools, _food, _meads, _power;
+        private readonly RectTransform _vitals, _hotbar, _tools, _food, _meads, _power, _pipsRoot;
         internal readonly RectTransform Abilities;   // EpicLoot's ability circles, after the power (EpicAbilities builds into it)
         private readonly Image _hp, _st, _ei, _powerIcon, _powerCd;
         private readonly Image[] _gauge = new Image[3];   // adrenaline (trinkets) and mod gauges: the row under stamina, shared with Eitr
@@ -75,7 +75,9 @@ namespace Jatify.UI
             Root.anchorMin = Root.anchorMax = Root.pivot = new Vector2(0.5f, 0f); Root.anchoredPosition = Vector2.zero; Root.sizeDelta = new Vector2(1920f, 260f);
 
             _vitals = Kit.Node(Root, "Vitals").At(HotX, VitDown, VitW, VitH);
-            for (int i = 0; i < 3; i++) _pips[i] = new Pip(_vitals, i * 32f);
+            // the food you have eaten: its own block over the bars, so Layout mode can move it and switch it off by itself (user)
+            _pipsRoot = Kit.Node(Root, "FoodPips").At(HotX, VitDown, 96f, 30f);
+            for (int i = 0; i < 3; i++) _pips[i] = new Pip(_pipsRoot, i * 32f);
             _hpNum = Kit.Text(_vitals, "HpNumber", "", Fonts.Mono, 11.5f, Color.white); _hpNum.alignment = TextAlignmentOptions.MidlineRight; _hpNum.richText = true;
             _hpNum.rectTransform.At(VitW - 160f, 8f, 160f, 18f);
             _hp = Bar(_vitals, "Health", 34f, 6f, new Color(0.898f, 0.282f, 0.302f));
@@ -105,7 +107,7 @@ namespace Jatify.UI
             for (int i = 0; i < 8; i++) _povTools[i] = new Mini(_povL);
             _povL.gameObject.SetActive(false); _povR.gameObject.SetActive(false);
             Layout.SampleFor("food-pips", on => _sampleFood = on);
-            Layout.Apply("vitals", _vitals); Layout.Apply("hotbar", _hotbar); if (!Pov.Drives) { Layout.Apply("tools", _tools); Layout.Apply("food", _food); }   // PoV: its bars are those two pieces (PovBars)   // meads, power, abilities: after the hotbar's end (Tick)
+            Layout.Apply("vitals", _vitals); Layout.Apply("food-pips", _pipsRoot); Layout.Apply("hotbar", _hotbar); if (!Pov.Drives) { Layout.Apply("tools", _tools); Layout.Apply("food", _food); }   // PoV: its bars are those two pieces (PovBars)   // meads, power, abilities: after the hotbar's end (Tick)
         }
 
         // a slim bar: a dark track and its fill, no label
@@ -193,8 +195,10 @@ namespace Jatify.UI
             bool tools = (alt || invOpen) && rows;   // inventory open: shown, to drop onto
             if (_tools.gameObject.activeSelf != tools) _tools.gameObject.SetActive(tools);
             if (tools) for (int i = 0; i < 4; i++) { var it = inv.GetItemAt(i, s0 + 1); _tool[i].Set(it); _tool[i].Key(Key(1, i)); _tool[i].Proxy.X = i; _tool[i].Proxy.Y = s0 + 1; }
-            if (tools != _up) { _up = tools; _vitals.At(HotX, tools ? VitUp : VitDown, VitW, VitH); Layout.Apply("vitals", _vitals); }
-            if (_vitals.gameObject.activeSelf == invOpen) _vitals.gameObject.SetActive(!invOpen);   // inventory open: the bars are for dropping onto; the vitals would sit under the crafting window
+            if (tools != _up) { _up = tools; _vitals.At(HotX, tools ? VitUp : VitDown, VitW, VitH); Layout.Apply("vitals", _vitals); _pipsRoot.At(HotX, tools ? VitUp : VitDown, 96f, 30f); Layout.Apply("food-pips", _pipsRoot); }
+            bool vitOff = invOpen && !LayoutMode.On;   // Layout mode: shown whatever is open, to be placed
+            if (_pipsRoot.gameObject.activeSelf == vitOff) _pipsRoot.gameObject.SetActive(!vitOff);
+            if (_vitals.gameObject.activeSelf == vitOff) _vitals.gameObject.SetActive(!vitOff);   // inventory open: the bars are for dropping onto; the vitals would sit under the crafting window
 
             p.GetGuardianPowerHUD(out var se, out var cd);
             if (_power.gameObject.activeSelf != (se != null)) _power.gameObject.SetActive(se != null);

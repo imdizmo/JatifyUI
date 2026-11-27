@@ -37,7 +37,7 @@ namespace Jatify.UI
             ["boss"] = "Boss bar", ["mount"] = "Mount", ["raid"] = "Raid banner", ["notices"] = "Messages", ["tracker"] = "Achievement tracker",
             ["banners"] = "Achievement banners", ["inventory"] = "Character and bag", ["crafting"] = "Crafting",
             ["pages"] = "Pages", ["tabs"] = "Tab row", ["chest"] = "Chest", ["build"] = "Build menu",
-            ["pov-level"] = "Level (Path of Valheiman)",
+            ["pov-level"] = "Level (Path of Valheiman)", ["debuffs"] = "Debuffs", ["food-pips"] = "Food buffs", ["nameplates"] = "Nameplates",
         };
 
         internal static Vector2 Canvas => Root.Canvas != null ? ((RectTransform)Root.Canvas.transform).rect.size : new Vector2(1920f, 1080f);

@@ -24,7 +24,8 @@ namespace Jatify.UI
         private readonly RectTransform _power;
         private readonly Image _powerIcon, _powerCd;
         private EpicAbilities _abilities;
-        private readonly RectTransform _buffs;
+        private readonly RectTransform _buffs, _debuffs;   // debuffs: a block of their own (Layout mode moves the two apart; user)
+        private readonly List<Buff> _debuffPool = new List<Buff>();
         private readonly List<Buff> _buffPool = new List<Buff>(), _foodPool = new List<Buff>();
         private readonly RectTransform _foodRow;
         private readonly List<StatusEffect> _effects = new List<StatusEffect>();
@@ -104,6 +105,9 @@ namespace Jatify.UI
             _buffs = Kit.Node(_root, "Buffs");
             _buffs.anchorMin = _buffs.anchorMax = _buffs.pivot = new Vector2(1f, 1f);
             _buffs.anchoredPosition = new Vector2(-230f, -24f); _buffs.sizeDelta = new Vector2(420f, 260f);
+            _debuffs = Kit.Node(_root, "Debuffs");
+            _debuffs.anchorMin = _debuffs.anchorMax = _debuffs.pivot = new Vector2(1f, 1f);
+            _debuffs.anchoredPosition = _buffs.anchoredPosition + new Vector2(0f, -(260f - 24f - Size)); _debuffs.sizeDelta = new Vector2(420f, Size + 19f);
 
             _compass = new Compass(_root, t);
             _raid = new RaidBanner(_root, t);   // under the compass
@@ -119,7 +123,9 @@ namespace Jatify.UI
                 _min = new MinimalDock(_root, t); _dock.gameObject.SetActive(false); _side.gameObject.SetActive(false);
                 _mount = new MountFrame(_min.Root, t, MinimalDock.MountAt);   // the dock is hidden: it never showed in Minimal before
                 _buffs.anchoredPosition = new Vector2(-216f, -27f);   // right 222, top 28: the icons end left of the 168 px minimap
-                Layout.Apply("buffs", _buffs); Layout.SampleFor("buffs", on => _sampleOn = on);
+                _buffs.sizeDelta = new Vector2(420f, 260f - 24f - Size - 6f);   // the buffs' own rows: the debuffs' row under them is its own piece
+                _debuffs.anchoredPosition = _buffs.anchoredPosition + new Vector2(0f, -(260f - 24f - Size));
+                Layout.Apply("buffs", _buffs); Layout.Apply("debuffs", _debuffs); Layout.SampleFor("buffs", on => _sampleOn = on);
                 if (Epic.On) { _abilities?.Restore(); _abilities = new EpicAbilities(_min.Abilities, t, true); }   // after the power, not in the hidden dock
             }
             _chestKeys = KeyBar(_root, t, ("LMB", "Move stack"), ("Shift+LMB", "Split stack"), ("Alt+LMB", "Lock slot"), ("Ctrl Q", "Put similar"), ("Ctrl E", "Take everything"), ("Esc", "Close"));   // design: chest open
@@ -180,7 +186,8 @@ namespace Jatify.UI
             if (_chestKeys.gameObject.activeSelf != (hints && chestOpen)) _chestKeys.gameObject.SetActive(hints && chestOpen);
             bool screen = invOpen || StoreGui.IsVisible();   // a full window open: the inventory, or the trader's shop (user: the HUD drew over it)
             if (_hintsL.gameObject.activeSelf != (hints && !screen)) _hintsL.gameObject.SetActive(hints && !screen);
-            foreach (var r in new[] { _buffs, _compass.Root, _flags.Box }) if (r.gameObject.activeSelf == screen) r.gameObject.SetActive(!screen); // the inventory screen has no dock
+            bool hudOff = screen && !LayoutMode.On;   // Layout mode: every piece shows, to be placed, whatever is open (user: the bars and buffs were missing)
+            foreach (var r in new[] { _buffs, _debuffs, _compass.Root, _flags.Box }) if (r.gameObject.activeSelf == hudOff) r.gameObject.SetActive(!hudOff); // the inventory screen has no dock
             var bottom = _min != null ? _min.Root : _dock; bool bottomOn = _min != null ? !StoreGui.IsVisible() : !screen;   // Minimal: the bars stay up with the inventory open (drop items onto them)
             if (bottom.gameObject.activeSelf != bottomOn) bottom.gameObject.SetActive(bottomOn);
             bool side = _min == null && !screen && (SpecialRows.On || Es.Drives || Pov.Drives); if (_side.gameObject.activeSelf != side) _side.gameObject.SetActive(side);   // Minimal: none
@@ -248,7 +255,7 @@ namespace Jatify.UI
             var foods = p.GetFoods();
             // debuffs first in the pool (red frames), then buffs and food
             int n = 0, bad = 0;
-            foreach (var se in _effects) { if (se.m_icon == null || !IsDebuff(se)) continue; Pool(n++).Set(se.m_icon, se.m_ttl > 0f ? se.GetRemaningTime() : -1f, false, true, -1f, se.m_ttl > 0f ? null : se.GetIconText()); bad++; }
+            foreach (var se in _effects) { if (se.m_icon == null || !IsDebuff(se)) continue; DebuffPool(bad++).Set(se.m_icon, se.m_ttl > 0f ? se.GetRemaningTime() : -1f, false, true, -1f, se.m_ttl > 0f ? null : se.GetIconText()); }
             foreach (var se in _effects) { if (se.m_icon == null || IsDebuff(se)) continue; Pool(n++).Set(se.m_icon, se.m_ttl > 0f ? se.GetRemaningTime() : -1f, false, false, -1f, se.m_ttl > 0f ? null : se.GetIconText()); }
             bool asBuffs = Cfg.FoodAsBuffs == null || Cfg.FoodAsBuffs.Value; int nf = 0;
             if (_min == null) foreach (var f in foods)   // Minimal: food has its own place above the health bar
@@ -263,19 +270,35 @@ namespace Jatify.UI
             // WoW style (user): buffs from the top, right to left, 46 px apart, a new row 64 px lower once 420 px is used;
             // debuffs on their own row, frames level with the bottom edge of the minimap (y 260 on screen, this block starts at 24)
             float x = 0f; int row = 0;
-            for (int i = bad; i < n; i++)
+            for (int i = 0; i < n; i++)
             {
                 if (x + Size > 420f) { x = 0f; row++; }
                 _buffPool[i].Root.At(420 - Size - x, row * (Size + 24f), Size, Size + 19f);
                 x += Pitch;
             }
             // debuffs on their own row level with the minimap's foot, or under the last buff row when the buffs run that far (user: they overlapped)
-            float dy = Mathf.Max(260 - 24 - Size, n > bad ? (row + 1) * (Size + 24f) : 0f);
-            for (int i = 0; i < bad; i++) _buffPool[i].Root.At(420 - Size - i * Pitch, dy, Size, Size + 19f);
-            BuffSample(_sampleOn && n == 0);
+            float dy = Mathf.Max(260 - 24 - Size, n > 0 ? (row + 1) * (Size + 24f) : 0f);
+            var dat = _buffs.anchoredPosition + new Vector2(0f, -dy); if ((_debuffs.anchoredPosition - dat).sqrMagnitude > 0.01f) _debuffs.anchoredPosition = dat;
+            for (int i = 0; i < _debuffPool.Count; i++) { bool on = i < bad; if (_debuffPool[i].Root.gameObject.activeSelf != on) _debuffPool[i].Root.gameObject.SetActive(on); if (on) _debuffPool[i].Root.At(420 - Size - i * Pitch, 0, Size, Size + 19f); }
+            BuffSample(_sampleOn && n == 0); DebuffSample(_sampleOn && bad == 0);
         }
 
         // Layout mode, no buffs on you: three stand-ins (Rested, Wet, Shelter) so the buffs can be placed
+        private RectTransform _sampleDebuffs;
+        private void DebuffSample(bool on)
+        {
+            if (!on) { if (_sampleDebuffs != null && _sampleDebuffs.gameObject.activeSelf) _sampleDebuffs.gameObject.SetActive(false); return; }
+            if (_sampleDebuffs == null)
+            {
+                _sampleDebuffs = Kit.Node(_debuffs, "jatify-sample-debuffs").Fill(); int i = 0;
+                foreach (var (name, time) in new[] { ("Wet", 75f), ("Cold", -1f) })
+                {
+                    var se = ObjectDB.instance != null ? ObjectDB.instance.GetStatusEffect(name.GetStableHashCode()) : null; if (se == null || se.m_icon == null) continue;
+                    var b = new Buff(_sampleDebuffs, _t); b.Set(se.m_icon, time, false, true); b.Root.At(420 - Size - i++ * Pitch, 0, Size, Size + 19f);
+                }
+            }
+            if (!_sampleDebuffs.gameObject.activeSelf) _sampleDebuffs.gameObject.SetActive(true);
+        }
         private bool _sampleOn; private RectTransform _sampleBuffs;
         private void BuffSample(bool on)
         {
@@ -284,7 +307,7 @@ namespace Jatify.UI
             {
                 _sampleBuffs = Kit.Node(_buffs, "jatify-sample-buffs").Fill();
                 int i = 0;
-                foreach (var (name, time) in new[] { ("Rested", 420f), ("Wet", 75f), ("Shelter", -1f) })
+                foreach (var (name, time) in new[] { ("Rested", 420f), ("Shelter", -1f) })
                 {
                     var se = ObjectDB.instance != null ? ObjectDB.instance.GetStatusEffect(name.GetStableHashCode()) : null; if (se == null || se.m_icon == null) continue;
                     var b = new Buff(_sampleBuffs, _t); b.Set(se.m_icon, time, false, false); b.Root.At(420 - Size - i++ * Pitch, 0, Size, Size + 19f);
@@ -641,6 +664,12 @@ namespace Jatify.UI
         {
             while (_foodPool.Count <= i) _foodPool.Add(new Buff(_foodRow, _t, true));
             return _foodPool[i];
+        }
+
+        private Buff DebuffPool(int i)
+        {
+            while (_debuffPool.Count <= i) _debuffPool.Add(new Buff(_debuffs, _t));
+            return _debuffPool[i];
         }
 
         private Buff Pool(int i)

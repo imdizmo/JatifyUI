@@ -46,6 +46,8 @@ namespace Jatify.UI
             var t = Plugin.Instance.ThemeData;
             Style(e.m_baseHud, t, false); Style(e.m_baseHudMount, t, false); Style(e.m_baseHudPlayer, t, false); Style(e.m_baseHudBoss, t, true);
             Creature(e.m_baseHud, t); Boss(e.m_baseHudBoss, t);
+            // Minimal: Layout mode's Nameplates piece sets the size and opacity of every plate made from these
+            if (Cfg.Minimal) foreach (var tpl in new[] { e.m_baseHud, e.m_baseHudMount, e.m_baseHudPlayer }) if (tpl != null && tpl.GetComponent<PlateLayout>() == null) _l.Added(tpl.AddComponent<PlateLayout>());
             Rebuild(e);
         }
 
