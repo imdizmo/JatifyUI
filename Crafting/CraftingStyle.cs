@@ -29,43 +29,63 @@ namespace Jatify.UI
             if (r.anchoredPosition != _repairAt) r.anchoredPosition = _repairAt;
         }
         internal static bool Salvaging { get; private set; }
-        private static Button _povTab; private static float _povTabAsked; private static TMP_Text _povTabText, _povTabOwn; private static readonly Vector3[] _pc = new Vector3[4];
+        // ... and Enchant, a fourth tab at its rune table, with a window of PoV's own where the list and the card are
+        // (PovWindows.Enchant restyles that window while it is up)
+        internal static bool Enchanting => _povTabs[1] != null && _povTabs[1].gameObject.activeInHierarchy && !_povTabs[1].interactable;
+        private static readonly string[] PovTabNames = { "PT_TabSalvage", "PT_TabEnchant" };
+        private static readonly Button[] _povTabs = new Button[2]; private static float _povTabAsked; private static readonly TMP_Text[] _povTabText = new TMP_Text[2], _povTabOwn = new TMP_Text[2];
+        private static readonly Vector3[] _pc = new Vector3[4];
         private static CanvasGroup _craftType;
         private static void PovSalvage()
         {
             var g = _for; if (g == null || g.m_tabUpgrade == null) return;
-            if (_povTab == null)
+            if ((_povTabs[0] == null || _povTabs[1] == null) && Time.unscaledTime >= _povTabAsked)
             {
-                if (Time.unscaledTime < _povTabAsked) { Salvaging = false; return; }
                 _povTabAsked = Time.unscaledTime + 1f;
-                foreach (var b in g.GetComponentsInChildren<Button>(true)) if (b.name == "PT_TabSalvage") { _povTab = b; break; }
-                if (_povTab == null) { Salvaging = false; return; }
-                var br = (RectTransform)_povTab.transform;
-                var btc = _povTab.GetComponent<ButtonTextColor>(); if (btc != null) btc.enabled = false;
-                _povTab.transition = Selectable.Transition.None;
-                var img = _povTab.GetComponent<Image>(); if (img != null) { img.material = null; img.sprite = Kit.Rounded(8); img.color = new Color(0, 0, 0, 0); }
-                foreach (var tx in _povTab.GetComponentsInChildren<TMP_Text>(true)) { if (_povTabText == null && tx.gameObject.activeSelf) _povTabText = tx; tx.rectTransform.localScale = Vector3.zero; }
-                var old = br.Find("jatify-face"); if (old != null) UnityEngine.Object.DestroyImmediate(old.gameObject);   // a restyle (new look, theme edit) builds it again
-                var face = Kit.Img(br, "jatify-face", null, new Color(0, 0, 0, 0)); face.rectTransform.Fill(); face.raycastTarget = false;
-                _povTabOwn = Kit.Text(face.rectTransform, "T", "", Fonts.Medium, 13.5f, Theme.C(_t.dim)); _povTabOwn.alignment = TextAlignmentOptions.Center; _povTabOwn.rectTransform.Fill();
-                var ul = Kit.Panel(face.rectTransform, "On", Theme.C(_t.accent), 1); ul.rectTransform.anchorMin = new Vector2(0f, 0f); ul.rectTransform.anchorMax = new Vector2(1f, 0f); ul.rectTransform.pivot = new Vector2(0.5f, 0f);
-                ul.rectTransform.offsetMin = new Vector2(12f, -1f); ul.rectTransform.offsetMax = new Vector2(-12f, 1f);
-                _tabs.Add(_povTab);
+                foreach (var b in g.GetComponentsInChildren<Button>(true))
+                {
+                    int k = System.Array.IndexOf(PovTabNames, b.name); if (k < 0 || _povTabs[k] != null) continue;
+                    _povTabs[k] = b; var br = (RectTransform)b.transform;
+                    var btc = b.GetComponent<ButtonTextColor>(); if (btc != null) btc.enabled = false;
+                    b.transition = Selectable.Transition.None;
+                    var img = b.GetComponent<Image>(); if (img != null) { img.material = null; img.sprite = Kit.Rounded(8); img.color = new Color(0, 0, 0, 0); }
+                    _povTabText[k] = null;
+                    foreach (var tx in b.GetComponentsInChildren<TMP_Text>(true)) { if (tx.transform.parent != null && tx.transform.parent.name == "T") continue; if (_povTabText[k] == null && tx.gameObject.activeSelf && tx.name != "T") _povTabText[k] = tx; if (tx.name != "T") tx.rectTransform.localScale = Vector3.zero; }
+                    var old = br.Find("jatify-face"); if (old != null) UnityEngine.Object.DestroyImmediate(old.gameObject);   // a restyle (new look, theme edit) builds it again
+                    var face = Kit.Img(br, "jatify-face", null, new Color(0, 0, 0, 0)); face.rectTransform.Fill(); face.raycastTarget = false;
+                    _povTabOwn[k] = Kit.Text(face.rectTransform, "T", "", Fonts.Medium, 13.5f, Theme.C(_t.dim)); _povTabOwn[k].alignment = TextAlignmentOptions.Center; _povTabOwn[k].rectTransform.Fill();
+                    var ul = Kit.Panel(face.rectTransform, "On", Theme.C(_t.accent), 1); ul.rectTransform.anchorMin = new Vector2(0f, 0f); ul.rectTransform.anchorMax = new Vector2(1f, 0f); ul.rectTransform.pivot = new Vector2(0.5f, 0f);
+                    ul.rectTransform.offsetMin = new Vector2(8f, -1f); ul.rectTransform.offsetMax = new Vector2(-8f, 1f);
+                    _tabs.Add(b);
+                }
             }
-            bool shown = _povTab.gameObject.activeInHierarchy;
-            Salvaging = shown && !_povTab.interactable;
+            Salvaging = _povTabs[0] != null && _povTabs[0].gameObject.activeInHierarchy && !_povTabs[0].interactable;
             if (g.m_itemCraftType != null)
             {   // its "Salvage: <item>" line (Valheim's craft-type label) lay over the card; the title and the button already say it
                 if (_craftType == null) _craftType = g.m_itemCraftType.GetComponent<CanvasGroup>() ?? g.m_itemCraftType.gameObject.AddComponent<CanvasGroup>();
                 float a = Salvaging ? 0f : 1f; if (_craftType.alpha != a) _craftType.alpha = a;
             }
-            if (!shown) return;
-            if (_povTabText != null && _povTabOwn.text != _povTabText.text) _povTabOwn.text = _povTabText.text;
-            // right of our Upgrade tab, same height: by world corners, since it lives in Valheim's tab row, not ours
-            var up = (RectTransform)g.m_tabUpgrade.transform; var me = (RectTransform)_povTab.transform;
-            up.GetWorldCorners(_pc); float unit = (_pc[2].x - _pc[0].x) / Mathf.Max(1f, up.rect.width), h = _pc[1].y - _pc[0].y; var left = new Vector3(_pc[3].x + (Cfg.Minimal ? 0f : 4f) * unit, _pc[0].y, 0f);
-            float mine = Mathf.Max(0.0001f, me.lossyScale.x); var size = new Vector2((Cfg.Minimal ? 74f : 84f) * unit / mine, h / mine); if ((me.sizeDelta - size).sqrMagnitude > 0.01f) me.sizeDelta = size;
-            me.GetWorldCorners(_pc); var d = left - _pc[0]; d.z = 0f; if (d.sqrMagnitude > 0.01f) me.position += d;
+            // right of our Upgrade tab, one after the other, same height: by world corners, since they live in Valheim's tab row, not
+            // ours. Each as wide as its word and a pad; the pad shrinks when the row would run past the panel (Minimal, four tabs).
+            var up = (RectTransform)g.m_tabUpgrade.transform; up.GetWorldCorners(_pc);
+            float unit = (_pc[2].x - _pc[0].x) / Mathf.Max(1f, up.rect.width), h = _pc[1].y - _pc[0].y, x = _pc[3].x + (Cfg.Minimal ? 0f : 4f) * unit, y0 = _pc[0].y;
+            float words = 0f; int n = 0;
+            for (int k = 0; k < 2; k++)
+            {
+                if (_povTabs[k] == null || !_povTabs[k].gameObject.activeInHierarchy) continue;
+                if (_povTabText[k] != null && _povTabOwn[k].text != _povTabText[k].text) _povTabOwn[k].text = _povTabText[k].text;
+                words += Kit.W(_povTabOwn[k]); n++;
+            }
+            if (n == 0) return;
+            g.m_crafting.GetWorldCorners(_pc); float room = (_pc[2].x - x) / unit - 10f, pad = Mathf.Clamp((room - words) / n, 10f, 24f);
+            for (int k = 0; k < 2; k++)
+            {
+                if (_povTabs[k] == null || !_povTabs[k].gameObject.activeInHierarchy) continue;
+                var me = (RectTransform)_povTabs[k].transform; float w = Kit.W(_povTabOwn[k]) + pad;
+                float mine = Mathf.Max(0.0001f, me.lossyScale.x); var size = new Vector2(w * unit / mine, h / mine); if ((me.sizeDelta - size).sqrMagnitude > 0.01f) me.sizeDelta = size;
+                me.GetWorldCorners(_pc); var d = new Vector3(x - _pc[0].x, y0 - _pc[0].y, 0f); if (d.sqrMagnitude > 0.01f) me.position += d;
+                x += w * unit;
+            }
         }
 
         private static RecipeView _view;
@@ -365,7 +385,7 @@ namespace Jatify.UI
 
         internal static void Restore()
         {
-            _povTab = null; _povTabText = _povTabOwn = null; Salvaging = false; if (_craftType != null) _craftType.alpha = 1f; _craftType = null;
+            for (int k = 0; k < 2; k++) { _povTabs[k] = null; _povTabText[k] = null; _povTabOwn[k] = null; } Salvaging = false; if (_craftType != null) _craftType.alpha = 1f; _craftType = null;
             _tabs.Clear(); _view = null; _card = null; _craftFace = null; _craftText = null; _progress = null; _repair = default; _enchant = null; _station = null; _stationIcon = null; _stationChip = null; _knotL = _knotR = null; _upLocked = null;
             CraftFilter.Destroy(); Pages.Destroy();
             foreach (var (name, font, size, marker) in _rows)

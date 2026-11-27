@@ -82,6 +82,44 @@ namespace Jatify.UI
             if (d.sqrMagnitude > 0.01f) _radius.position += d;
         }
 
+        // PoV's Enchant window at its rune table (user: rework it): it is drawn inside Valheim's crafting panel, over our list and
+        // card. Laid over the panel's body as an opaque page of ours; its buttons are copies of Valheim's craft button, which
+        // carry our orange face and the word "Craft": each face follows its own button instead (its word; lit only when it is
+        // the main action and can be pressed, or the picked kind); its texts in our fonts.
+        private static RectTransform _enchant; private static float _enchantAsked;
+        private static void Enchant()
+        {
+            var g = InventoryGui.instance; if (g == null || g.m_crafting == null || !InventoryGui.IsVisible()) return;
+            if (_enchant == null) { if (Time.unscaledTime < _enchantAsked) return; _enchantAsked = Time.unscaledTime + 1f; _enchant = g.m_crafting.Find("PT_EnchantWindow") as RectTransform; if (_enchant == null) return; }
+            if (!_enchant.gameObject.activeInHierarchy) return;
+            var th = Plugin.Instance.ThemeData;
+            // the panel's body: under the header (Minimal) or the tab row (Classic), to the panel's edges
+            float top = Cfg.Minimal ? 46f : 92f;
+            if (_enchant.anchorMin != Vector2.zero || _enchant.anchorMax != Vector2.one || _enchant.offsetMax != new Vector2(-2f, -top) || _enchant.offsetMin != new Vector2(2f, 2f))
+            { _enchant.anchorMin = Vector2.zero; _enchant.anchorMax = Vector2.one; _enchant.offsetMin = new Vector2(2f, 2f); _enchant.offsetMax = new Vector2(-2f, -top); }
+            if (_enchant.GetSiblingIndex() != _enchant.parent.childCount - 1) _enchant.SetAsLastSibling();
+            var bg = _enchant.Find("Bg")?.GetComponent<Image>();
+            if (bg != null) { var glass = Theme.C(th.glass); glass.a = 1f; glass = Color.Lerp(glass, Color.black, 0.15f); if (bg.color != glass) bg.color = glass; if (!bg.raycastTarget) bg.raycastTarget = true; }
+            _enchant.GetComponentsInChildren(false, _g);
+            foreach (var gr in _g)
+            {
+                if (!(gr is TMP_Text tx)) continue;
+                var owner = tx.transform.parent;
+                if (owner != null && owner.name == "jatify-face")
+                {   // our face on one of its buttons
+                    var btn = owner.parent != null ? owner.parent.GetComponent<Button>() : null; if (btn == null) continue;
+                    TMP_Text own = null; foreach (Transform c in btn.transform) if (c.name == "Text") { own = c.GetComponent<TMP_Text>(); break; }
+                    bool main = ((RectTransform)btn.transform).rect.height > 34f, on = main ? btn.interactable : !btn.interactable;
+                    if (own != null && tx.text != own.text) tx.text = own.text;
+                    var fc = on ? Theme.C(main ? th.accent : th.accentSoft) : Theme.C(th.raised2); var face = owner.GetComponent<Image>(); if (face != null && face.color != fc) face.color = fc;
+                    var tc = on ? (main ? new Color(0.02f, 0.08f, 0.05f) : Color.white) : Theme.C(th.dim); if (tx.color != tc) tx.color = tc;
+                    if (!main && tx.fontSize > 12f) tx.fontSize = 12f;
+                    continue;
+                }
+                var font = tx.fontSize >= 15f ? Fonts.Bold : Fonts.Medium; if (font != null && tx.font != font && tx.font != Fonts.Mono) tx.font = font;
+            }
+        }
+
         internal static void Tick()
         {
             if (!Pov.Drives) return;
@@ -92,6 +130,7 @@ namespace Jatify.UI
                 _inst = t != null ? AccessTools.Field(t, "Instance") : null;
             }
             Radius();
+            Enchant();
             var w = _inst?.GetValue(null) as Component; if (w == null || !w.gameObject.activeInHierarchy) { if (_hot.Count > 0) _hot.Clear(); return; }
             if (Time.unscaledTime < _next) return; _next = Time.unscaledTime + 0.05f;   // 20 times a second is enough for hover colours, and a third of the cost
             var th = Plugin.Instance.ThemeData;
