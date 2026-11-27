@@ -1285,7 +1285,7 @@ namespace Jatify.UI
             if (_charPanel != null)
             {
                 _charPanel.At(0f, 0f, CharW, CharH);
-                _eq?.PlaceLips(CharH - 3f - 67f);
+                _eq?.PlaceLips(CharH - 1f - 67f);   // from the window's bottom line, as the Bag's tabs hang from its side
                 if (!MinTabs) _eq?.PlacePouch(_frame, 285f + MinGridDx, TrashTop - 32f + 7f);   // the key pouch: the Bag window's bottom left, level with the trash   // the tabs hang from its bottom edge, flush (equipment root: frame y 67)
                 var p = Player.m_localPlayer; if (_charTitle != null && p != null && _charTitle.text.Length == 0) _charTitle.text = p.GetPlayerName();
             }

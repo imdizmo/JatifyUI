@@ -52,9 +52,9 @@ namespace Jatify.UI
         {
             var line = Kit.Img(_root, "TabLine", null, Theme.C(t.glassLine)); line.rectTransform.At(0, 34, 240, 1);
             if (Cfg.Minimal) line.enabled = false;   // Minimal: the tabs are lips under the window (PlaceLips)
-            (_tabChar, _tabCharT, _tabCharI) = Tab("Character", "host_helmet_icon", 0, Cfg.Minimal ? 105 : 96, () => _page = 0, t);   // Minimal: a lip of its own, the whole word
+            (_tabChar, _tabCharT, _tabCharI) = Tab("Character", "host_helmet_icon", 0, Cfg.Minimal ? 102 : 96, () => _page = 0, t);   // Minimal: a lip of its own, the whole word
             (_tabSkills, _tabSkillsT, _tabSkillsI) = Tab("Skills", "walknut_bw", 98, Cfg.Minimal ? 71 : 68, () => _page = 1, t);
-            (_tabStats, _tabStatsT, _tabStatsI) = Tab("Stats", "tab-book", 168, 68, () => _page = 2, t);
+            (_tabStats, _tabStatsT, _tabStatsI) = Tab("Stats", "tab-book", 168, Cfg.Minimal ? 74 : 68, () => _page = 2, t);   // Minimal: room right of the word (user: the lip ended at the text)
             // Minimal: a Stats lip too (user: it was missing; with Path of Valheiman there was no way to see its stats)
             // PvP: Valheim's pvp icon and a mini switch; flips vanilla's toggle, which applies it. It sits in the top panel, left of the
             // settings button (user; MovePvp), once that panel is built. Minimal: in the header row, right of the name
@@ -96,7 +96,15 @@ namespace Jatify.UI
         private (Image, TextMeshProUGUI, Image) Tab(string label, string icon, float x, float w, System.Action on, ThemeData t)
         {
             var hit = Kit.Img(_root, label, null, new Color(0, 0, 0, 0)); hit.rectTransform.At(x, 0, w, 34); hit.raycastTarget = true;
-            if (Cfg.Minimal) { hit.sprite = Kit.RoundedBottom(8); hit.type = Image.Type.Sliced; _lips.Add(hit); }   // a lip: flat top flush with the window, rounded bottom; painted in Tick (open: the window's glass)
+            if (Cfg.Minimal)
+            {   // a lip built like the Bag's edge tabs (user: the flat shapes looked laid over the window): a glass box with the same
+                // outline, hanging from the window's bottom edge, its top 12 px clipped away so the rounded corners are only below
+                _lips.Add(hit);
+                var clip = Kit.Node(hit.rectTransform, "Clip").Fill(); clip.gameObject.AddComponent<RectMask2D>();
+                var (lb, lf) = Kit.Box(clip, "Lip", Theme.C(t.glass), Theme.C(t.line2), 10); lb.rectTransform.anchorMin = Vector2.zero; lb.rectTransform.anchorMax = Vector2.one;
+                lb.rectTransform.offsetMin = Vector2.zero; lb.rectTransform.offsetMax = new Vector2(0f, 12f); lb.raycastTarget = false;
+                _lipFills.Add(lf);
+            }
             bool helm = icon == "host_helmet_icon";
             var ic = Kit.Img(hit.rectTransform, "Icon", Kit.Icon(icon), Color.white, false); ic.preserveAspect = true; ic.rectTransform.At(8, helm ? 10 : 9, helm ? 20 : 16, helm ? 14 : 16);
             var tx = Kit.Text(hit.rectTransform, "T", label, Fonts.Medium, 13f, Theme.C(t.dim)); tx.alignment = TextAlignmentOptions.MidlineLeft; tx.rectTransform.At(helm ? 35 : 31, 0, w - 30, 34);
@@ -106,12 +114,12 @@ namespace Jatify.UI
         }
         internal void PlacePouch(Transform parent, float x, float y) => _pouch.Place(parent, x, y);
         internal RectTransform PouchCell(int i) => _pouch.Cell(i);   // PoV's key cells are laid over ours while the pouch is open
-        private readonly List<Image> _lips = new List<Image>();
+        private readonly List<Image> _lips = new List<Image>(), _lipFills = new List<Image>();
         // Minimal: the tabs hang under the window's bottom edge (WoW style); y in this panel's coordinates
         internal void PlaceLips(float y)
         {
             float x = 0f;
-            foreach (var l in _lips) { var r = l.rectTransform; if (Mathf.Abs(r.anchoredPosition.y + y) > 0.5f || Mathf.Abs(r.anchoredPosition.x - x) > 0.5f) r.At(x, y, r.sizeDelta.x, 32f); x += r.sizeDelta.x + 2f; }
+            foreach (var l in _lips) { var r = l.rectTransform; if (Mathf.Abs(r.anchoredPosition.y + y) > 0.5f || Mathf.Abs(r.anchoredPosition.x - x) > 0.5f) r.At(x, y, r.sizeDelta.x, 32f); x += r.sizeDelta.x + 4f; }
         }
         private readonly KeyPouch _pouch;
 
@@ -372,7 +380,7 @@ namespace Jatify.UI
             if (lips)
             {   // Minimal: the open lip in the window's glass, the others darker; no underline
                 var open = Theme.C(_t.glass); var shut = new Color(open.r * 0.6f, open.g * 0.6f, open.b * 0.6f, open.a * 0.8f);   // the closed ones: the same glass, dimmer
-                for (int i = 0; i < _lips.Count; i++) _lips[i].color = _page == i ? open : shut;
+                for (int i = 0; i < _lipFills.Count; i++) _lipFills[i].color = _page == i ? open : shut;
             }
             _tabStats.enabled = _page == 2 && !lips; _tabStatsT.color = _page == 2 ? Color.white : Theme.C(_t.dim); _tabStatsI.color = new Color(1f, 1f, 1f, _page == 2 ? 1f : 0.55f);
             _tabChar.enabled = _page == 0 && !lips; _tabCharT.color = _page == 0 ? Color.white : Theme.C(_t.dim); _tabCharI.color = new Color(1f, 1f, 1f, _page == 0 ? 1f : 0.55f);
