@@ -20,7 +20,7 @@ namespace Jatify.UI
         // right of Upgrade; its logic, list and button text stay PoV's.
         // Path of Valheiman's sheet moves Valheim's repair button (with the repair panel's parts) to its own sheet's corner at
         // 40 px, every frame: our pill, which is that button, shrank to a speck beside the panel (user). Put back after its pass.
-        private static Vector2 _repairAt;
+        private static Vector2 _repairAt; internal const float MinTabTop = 62f;   // Minimal: where the left-edge tabs start, under the header
         internal static void RepairHome()
         {
             if (_repair.line == null || _for == null || _for.m_repairButton == null) return;
@@ -204,11 +204,19 @@ namespace Jatify.UI
                 var rb = g.m_repairButton; var parent0 = rb.transform.parent;
                 Sprite vanillaIcon = null;   // Valheim's repair hammer, reused small (user)
                 foreach (var im in rb.GetComponentsInChildren<Image>(true)) if (im.sprite != null && im != g.m_repairButtonGlow) { vanillaIcon = im.sprite; if (im.sprite.name.Contains("repair") || im.sprite.name.Contains("hammer")) break; }
-                // Minimal: under the recipe list, at the panel's bottom left (user: in the header it lay over the Craft / Upgrade tabs
-                // once another mod adds a third tab and a button of its own; the header has room for the title and three tabs)
-                _repairAt = m ? new Vector2(0f, 10f) : new Vector2(-4f, -46f);
+                // Minimal: a tab on the panel's left edge, like the Bag's (user). In the header it lay over the Craft / Upgrade tabs once
+                // another mod adds a third tab and a button of its own: the header has room for the title and three tabs.
+                _repairAt = m ? new Vector2(-51f - 13f, -MinTabTop) : new Vector2(-4f, -46f);   // 13: our glass runs that far past the panel's own left edge
                 _repair = Pill(c, rb, vanillaIcon ?? Kit.Icon("hammer"), "Repair", _repairAt, m ? 90f : 100f);
-                if (m) _l.Rect((RectTransform)rb.transform, r => { r.anchorMin = r.anchorMax = r.pivot = Vector2.zero; r.anchoredPosition = _repairAt; });
+                if (m)
+                {
+                    var bt = (RectTransform)rb.transform;
+                    _l.Rect(bt, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0f, 1f); r.anchoredPosition = _repairAt; r.sizeDelta = new Vector2(52f, 60f); });
+                    // the face 12 px wider than the tab and clipped, so its right corners are hidden under the panel's edge
+                    var clip = Kit.Node(bt, "Clip").Fill(); _l.Own(clip); clip.gameObject.AddComponent<RectMask2D>();
+                    var fr = _repair.line.rectTransform; fr.SetParent(clip, false); fr.anchorMin = Vector2.zero; fr.anchorMax = Vector2.one; fr.offsetMin = Vector2.zero; fr.offsetMax = new Vector2(12f, 0f);
+                    _repair.icon.rectTransform.At(14, 18, 24, 24); _repair.text.gameObject.SetActive(false);
+                }
                 // Valheim Enchantment System copies the repair button and its wooden tile (74 px higher) when the inventory is
                 // built: its button as ours, beside Repair (Tick), its tile hidden
                 var en = parent0 != null ? parent0.Find("enchantment_menu")?.GetComponent<Button>() : null;
@@ -307,7 +315,7 @@ namespace Jatify.UI
             if (_repair.line != null && _for.m_repairButton != null)
             {   // green while something you carry can be repaired here (Valheim makes the button interactable then)
                 bool can = _for.m_repairButton.interactable;
-                _repair.line.color = Theme.C(can ? _t.accent : _t.glassLine); _repair.fill.color = Theme.C(can ? _t.accentSoft : _t.raised);
+                _repair.line.color = Theme.C(can ? _t.accent : Cfg.Minimal ? _t.line2 : _t.glassLine); _repair.fill.color = Theme.C(can ? _t.accentSoft : Cfg.Minimal ? _t.glass : _t.raised);   // Minimal: a tab, in the panel's glass
                 _repair.icon.color = new Color(1f, 1f, 1f, can ? 1f : 0.45f);   // Valheim's own colours, faded when there is nothing to repair
                 _repair.text.color = can ? Color.white : Theme.C(_t.mute);
             }
@@ -319,8 +327,6 @@ namespace Jatify.UI
                 if (er.anchoredPosition.x != x) er.anchoredPosition = new Vector2(x, -46f);
             }
             if (Pov.Drives) PovSalvage();
-            // Minimal: the list ends above the Repair pill (and Path of Valheiman's button beside it) while one of them shows
-            if (Cfg.Minimal && _view != null) _view.Lift(_for.m_repairButton != null && _for.m_repairButton.gameObject.activeInHierarchy || PovWindows.RadiusShown ? 38f : 0f);
             Plugin.Timed("crafting.card", () => _card?.Tick());
             foreach (var b in _tabs)
             {

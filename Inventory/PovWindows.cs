@@ -19,6 +19,7 @@ namespace Jatify.UI
         // PoV's "Box radius" switch (shows how far its craft-from-chests reaches; there once a craft node gives that): it sat
         // left of Valheim's craft button, which here is over our recipe list. On the Craft / Upgrade row, left of our Repair pill.
         internal static bool RadiusShown => _radius != null && _radius.gameObject.activeInHierarchy;
+        private static Image _radiusIcon;
         private static RectTransform _radius; private static Image _radiusLine, _radiusFill; private static TextMeshProUGUI _radiusText; private static TMP_Text _radiusOwn; internal static bool ForceRadius; private static float _radiusAsked; private static PropertyInfo _radiusOn; private static readonly Vector3[] _rc = new Vector3[4];
         private static void Radius()
         {
@@ -40,9 +41,17 @@ namespace Jatify.UI
             if (face != null && _radiusText == null) { UnityEngine.Object.DestroyImmediate(face.gameObject); face = null; }   // a face from before a reload: its parts are not ours any more
             if (face == null)
             {
-                var (line, fill) = Kit.Box(_radius, "jatify-face", Theme.C(th.raised), Theme.C(th.glassLine), 8); face = line.rectTransform; face.Fill(); line.raycastTarget = true;
+                var (line, fill) = Kit.Box(_radius, "jatify-face", Theme.C(th.raised), Theme.C(th.glassLine), Cfg.Minimal ? 10 : 8); face = line.rectTransform; face.Fill(); line.raycastTarget = true;
                 var t = Kit.Text(face, "T", "", Fonts.Medium, 13f, Theme.C(th.dim)); t.alignment = TextAlignmentOptions.Center; t.rectTransform.Fill(); t.raycastTarget = false;
-                _radiusLine = line; _radiusFill = fill; _radiusText = t; _radiusOwn = null;
+                _radiusLine = line; _radiusFill = fill; _radiusText = t; _radiusOwn = null; _radiusIcon = null;
+                if (Cfg.Minimal)
+                {   // Minimal: a tab on the crafting panel's left edge, under Repair's (user): a chest icon, the name in its tooltip
+                    face.offsetMax = new Vector2(12f, 0f); if (_radius.GetComponent<RectMask2D>() == null) _radius.gameObject.AddComponent<RectMask2D>();
+                    t.gameObject.SetActive(false);
+                    _radiusIcon = Kit.Img(face, "I", Kit.Icon("box"), Theme.C(th.dim), false); _radiusIcon.preserveAspect = true; _radiusIcon.rectTransform.At(14, 18, 24, 24);
+                    var prefab = g.m_playerGrid != null ? g.m_playerGrid.m_elementPrefab?.GetComponent<UITooltip>()?.m_tooltipPrefab : null;
+                    if (prefab != null) { var tip = line.gameObject.GetComponent<UITooltip>() ?? line.gameObject.AddComponent<UITooltip>(); tip.m_tooltipPrefab = prefab; tip.Set("Box radius", "Shows how far this station reaches for chests (Path of Valheiman)."); }
+                }
             }
             _radius.GetComponentsInChildren(true, _g);
             foreach (var gr in _g)
@@ -53,8 +62,9 @@ namespace Jatify.UI
             }
             string label = _radiusOwn != null ? _radiusOwn.text : "Box radius"; bool on = label.StartsWith("✓"); if (on) label = label.Substring(1).Trim();
             if (_radiusText.text != label) _radiusText.text = label;
-            var lc = Theme.C(on ? th.accent : th.glassLine); if (_radiusLine.color != lc) _radiusLine.color = lc;
-            var fc = Theme.C(on ? th.accentSoft : th.raised); if (_radiusFill.color != fc) _radiusFill.color = fc;
+            var lc = Theme.C(on ? th.accent : Cfg.Minimal ? th.line2 : th.glassLine); if (_radiusLine.color != lc) _radiusLine.color = lc;
+            var fc = Theme.C(on ? th.accentSoft : Cfg.Minimal ? th.glass : th.raised); if (_radiusFill.color != fc) _radiusFill.color = fc;
+            if (_radiusIcon != null) { var ic = on ? Color.white : Theme.C(th.dim); if (_radiusIcon.color != ic) _radiusIcon.color = ic; }
             var tc = on ? Color.white : Theme.C(th.dim); if (_radiusText.color != tc) _radiusText.color = tc;
             // level with our Repair pill and the same height, just left of it; without one (no station), at the row's right end
             var panel = g.m_crafting; panel.GetWorldCorners(_rc); float unit = (_rc[2].x - _rc[0].x) / Mathf.Max(1f, panel.rect.width);
@@ -62,13 +72,12 @@ namespace Jatify.UI
             var rep = g.m_repairButton != null && g.m_repairButton.gameObject.activeInHierarchy ? (RectTransform)g.m_repairButton.transform : null;
             float mine = Mathf.Max(0.0001f, _radius.lossyScale.x), w = Mathf.Max(Cfg.Minimal ? 90f : 96f, Kit.W(_radiusText) + 26f);
             if (Cfg.Minimal)
-            {   // Minimal: at the panel's bottom left, right of the Repair pill there (or in its place)
-                panel.GetWorldCorners(_rc); float left = _rc[0].x + 12f * unit; mid = _rc[0].y + 25f * unit;
-                if (rep != null && rep.localScale.x > 0.9f) { rep.GetWorldCorners(_rc); left = _rc[3].x + 6f * unit; mid = (_rc[0].y + _rc[1].y) * 0.5f; }
-                right = left + w * unit;
+            {   // Minimal: on the panel's left edge, under the Repair tab (or in its place)
+                w = 52f; panel.GetWorldCorners(_rc); right = _rc[1].x + (1f - 13f) * unit;
+                float top = _rc[1].y - (CraftingStyle.MinTabTop + (rep != null ? 66f : 0f)) * unit; mid = top - 30f * unit;
             }
             else if (rep != null && rep.localScale.x > 0.9f) { rep.GetWorldCorners(_rc); right = _rc[0].x - 6f * unit; mid = (_rc[0].y + _rc[1].y) * 0.5f; }
-            var size = new Vector2(w * unit / mine, 30f * unit / mine); if ((_radius.sizeDelta - size).sqrMagnitude > 0.01f) _radius.sizeDelta = size;
+            var size = new Vector2(w * unit / mine, (Cfg.Minimal ? 60f : 30f) * unit / mine); if ((_radius.sizeDelta - size).sqrMagnitude > 0.01f) _radius.sizeDelta = size;
             _radius.GetWorldCorners(_rc); var d = new Vector3(right - _rc[2].x, mid - (_rc[0].y + _rc[1].y) * 0.5f, 0f);
             if (d.sqrMagnitude > 0.01f) _radius.position += d;
         }
