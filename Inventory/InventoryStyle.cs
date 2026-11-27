@@ -332,6 +332,7 @@ namespace Jatify.UI
 
         // Minimal: one slim row of text tabs (no tiles or icons), 670 x 56; the open one in the accent with a 2 px underline (PaintTabs);
         // the character name hidden, the settings gear at the row's right end
+        internal static readonly List<(string name, string label)> TabNames = new List<(string, string)>();   // the top row's entries as laid out: Layout options orders them
         private static float _minTabsEnd;   // where the next text tab would start: "Settings" goes there
         private static void MinimalTabs(RectTransform info, RectTransform panel, List<(RectTransform b, TextMeshProUGUI lt, float w)> laid, ThemeData t)
         {
@@ -344,13 +345,24 @@ namespace Jatify.UI
             br.anchoredPosition = panel.anchoredPosition + new Vector2(0f, -14f); br.sizeDelta = new Vector2(3840f, 128f);   // the row sits 8..64 from the top: this runs from above the screen to ~100
             back.transform.SetSiblingIndex(panel.GetSiblingIndex() + 1);
             _l.Hide(info.Find("TitlePanel")?.gameObject);
+            // the row's own options (Layout): text, icons or both, their sizes, the space between entries; and the player's order
+            Jatify.UI.Layout.Options("tabs", PieceOption.Choice("show", "Shows", 0, "Text", "Icons", "Text and icons"), PieceOption.Slide("text", "Text size", 13f, 10f, 20f),
+                PieceOption.Slide("icon", "Icon size", 18f, 12f, 32f), PieceOption.Slide("gap", "Space between", 14f, 4f, 40f));
+            int show = Mathf.RoundToInt(Jatify.UI.Layout.Opt("tabs", "show")); float ts = Jatify.UI.Layout.Opt("tabs", "text"), isz = Jatify.UI.Layout.Opt("tabs", "icon"), tgap = Jatify.UI.Layout.Opt("tabs", "gap");
+            var order = LayoutStore.Data.tabOrder; var sorted = new List<(RectTransform b, TextMeshProUGUI lt, float w)>(laid);
+            int Rank((RectTransform b, TextMeshProUGUI lt, float w) e) { int at = order.IndexOf(e.b.name); return at >= 0 ? at : 1000 + laid.IndexOf(e); }
+            sorted.Sort((p, q) => Rank(p).CompareTo(Rank(q)));
+            TabNames.Clear(); foreach (var e in sorted) TabNames.Add((e.b.name, e.lt.text));
             float x = -335f + 32f;
-            foreach (var (b, lt, _) in laid)
+            foreach (var (b, lt, _) in sorted)
             {
-                foreach (var icn in new[] { "Icon", "Checked", "Image" }) _l.Off(b.Find(icn)?.GetComponent<Graphic>());
-                lt.fontSize = 13f; float w = Kit.W(lt) + 2f, cx = x + w / 2f; x += w + 14f; _minTabsEnd = x;   // 14 apart: seven tabs and the gear fit in 670
+                var icon = b.Find("Icon")?.GetComponent<Graphic>(); bool withIcon = show != 0 && icon != null, withText = show != 1 || icon == null;
+                foreach (var icn in new[] { "Icon", "Checked", "Image" }) if (!(withIcon && icn == "Icon")) _l.Off(b.Find(icn)?.GetComponent<Graphic>());
+                lt.fontSize = ts; float tw = withText ? Kit.W(lt) + 2f : 0f, iw = withIcon ? isz + (withText ? 6f : 0f) : 0f, w = tw + iw, cx = x + w / 2f; x += w + tgap; _minTabsEnd = x;   // 14 apart by default: seven tabs and the gear fit in 670
+                if (withIcon) _l.Rect((RectTransform)icon.transform, r => { r.anchorMin = r.anchorMax = new Vector2(0f, 0.5f); r.pivot = new Vector2(0f, 0.5f); r.anchoredPosition = new Vector2(0f, 0f); r.sizeDelta = new Vector2(isz, isz); });
+                if (!withText) _l.Off(lt);
                 _l.Rect(b, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f); r.anchoredPosition = new Vector2(cx, 2f); r.sizeDelta = new Vector2(w, 56f); });
-                lt.rectTransform.At(0, 0, w, 56); lt.alignment = TextAlignmentOptions.Center;
+                lt.rectTransform.At(iw, 0, Mathf.Max(tw, 1f), 56); lt.alignment = TextAlignmentOptions.Center;
                 var hit = Kit.Img(b, "jatify-hit", null, Color.clear); _l.Own(hit); hit.rectTransform.Fill(); hit.raycastTarget = true;   // the icons are off and the tile is a 2 px line: without this nothing took the click
                 var tb = b.GetComponent<Button>();
                 if (tb != null)

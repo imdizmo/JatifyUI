@@ -111,6 +111,17 @@ namespace Jatify.UI
                     y = Slide("Size", y, 0.5f, 2f, s?.scale ?? 1f, v => Change(piece, st => st.scale = Mathf.Round(v * 20f) / 20f), v => Mathf.RoundToInt(Mathf.Round(v * 20f) / 20f * 100f) + "%");
                     y = Slide("Opacity", y, 0.1f, 1f, s?.alpha ?? 1f, v => Change(piece, st => st.alpha = Mathf.Round(v * 20f) / 20f), v => Mathf.RoundToInt(Mathf.Round(v * 20f) / 20f * 100f) + "%");
                     y = OptionRows.Draw(_content, _t, pid, y, 560f, null) + (Layout.OptionsOf(pid).Count > 0 ? 6f : 0f);
+                    if (pid == "tabs" && InventoryStyle.TabNames.Count > 0)
+                    {   // the entries' order: up and down
+                        for (int i = 0; i < InventoryStyle.TabNames.Count; i++)
+                        {
+                            int at = i; var l = Kit.Text(_content, "Entry", (i + 1) + ".  " + InventoryStyle.TabNames[i].label, Fonts.Medium, 13f, Theme.C(_t.text)); l.rectTransform.At(14, y, 300, 28); l.alignment = TextAlignmentOptions.MidlineLeft;
+                            if (i > 0) Button(_content, "Up", 320, y + 1, 60, 26, () => MoveTab(at, -1));
+                            if (i < InventoryStyle.TabNames.Count - 1) Button(_content, "Down", 386, y + 1, 60, 26, () => MoveTab(at, 1));
+                            y += 30f;
+                        }
+                        y += 6f;
+                    }
                     Button(_content, "Reset this piece", 14, y, 150, 28, () => { LayoutMode.Step(); LayoutStore.Remove(pid); Layout.Reapply(pid); Layout.Changed(); Fill(); });
                     Button(_content, "Pick on screen", 172, y, 140, 28, () => LayoutMode.Select(pid)); y += 44f;
                 }
@@ -179,6 +190,17 @@ namespace Jatify.UI
             var b = new System.Text.StringBuilder();
             for (int i = 0; i < key.Length; i++) { if (i > 0 && char.IsUpper(key[i]) && !char.IsUpper(key[i - 1])) b.Append(' ').Append(char.ToLowerInvariant(key[i])); else b.Append(key[i]); }
             return b.ToString();
+        }
+        // the top row's entry at `at` one place up (-1) or down (1): the whole order is saved, then the row is built again
+        internal static void MoveTab(int at, int by)
+        {
+            var names = new List<string>(); foreach (var e in InventoryStyle.TabNames) names.Add(e.name);
+            int to = at + by; if (at < 0 || at >= names.Count || to < 0 || to >= names.Count) return;
+            foreach (var n in names) if (!LayoutData.NameOk(n)) return;   // a name the layout cannot hold: leave the order alone
+            LayoutMode.Step(); (names[at], names[to]) = (names[to], names[at]);
+            LayoutStore.Data.tabOrder = names; LayoutStore.Save();
+            var moved = InventoryStyle.TabNames[at]; InventoryStyle.TabNames[at] = InventoryStyle.TabNames[to]; InventoryStyle.TabNames[to] = moved;
+            Layout.Changed(); Current?.Fill();
         }
         private static void Change(LayoutPiece p, Action<PieceState> edit)
         {

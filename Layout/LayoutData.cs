@@ -29,6 +29,8 @@ namespace Jatify.UI
         public bool grid = true;
         public int gridSize = 16;
         public bool snapPieces = true;
+        // the top row's entries in the player's order, by name; one not listed goes last. Written as one "tabs:a;b;c" part.
+        public List<string> tabOrder = new List<string>();
 
         private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
         private static string F(float f) => f.ToString("0.##", Inv);
@@ -42,10 +44,12 @@ namespace Jatify.UI
                   .Append(',').Append(F(s.alpha)).Append(',').Append(s.order).Append(',').Append(s.off ? 1 : 0);
                 foreach (var kv in s.opts) sb.Append(',').Append(kv.Key).Append('=').Append(F(kv.Value));
             }
+            if (tabOrder.Count > 0) sb.Append("|tabs:").Append(string.Join(";", tabOrder));
             return sb.ToString();
         }
 
         internal const int MaxOpts = 32;
+        internal static bool NameOk(string k) { if (k.Length == 0 || k.Length > 40) return false; foreach (var c in k) if (!(char.IsLetterOrDigit(c) || c == ' ' || c == '_' || c == '.' || c == '-')) return false; return true; }
         private static bool KeyOk(string k) { if (k.Length == 0 || k.Length > 24) return false; foreach (var c in k) if (!(c >= 'a' && c <= 'z' || c >= '0' && c <= '9')) return false; return true; }
         // null when the text isn't a layout
         internal static LayoutData Read(string text)
@@ -55,6 +59,12 @@ namespace Jatify.UI
             var d = new LayoutData { grid = parts[1] == "1", gridSize = int.TryParse(parts[2], out var g) ? Mathf.Clamp(g, 4, 128) : 16, snapPieces = parts[3] == "1" };
             for (int i = 4; i < parts.Length; i++)
             {
+                if (v2 && parts[i].StartsWith("tabs:"))
+                {
+                    var names = parts[i].Substring(5).Split(';'); if (names.Length > MaxOpts) return null;
+                    foreach (var name in names) { if (!NameOk(name)) return null; d.tabOrder.Add(name); }
+                    continue;
+                }
                 var f = parts[i].Split(','); if (f.Length < 8 || f.Length > 8 + MaxOpts || !v2 && f.Length != 8 || f[0].Length == 0 || f[0].Length > 32) return null;
                 bool ok = int.TryParse(f[1], out var a) & float.TryParse(f[2], System.Globalization.NumberStyles.Float, Inv, out var x) & float.TryParse(f[3], System.Globalization.NumberStyles.Float, Inv, out var y)
                         & float.TryParse(f[4], System.Globalization.NumberStyles.Float, Inv, out var sc) & float.TryParse(f[5], System.Globalization.NumberStyles.Float, Inv, out var al) & int.TryParse(f[6], out var o);
