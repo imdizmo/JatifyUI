@@ -483,6 +483,15 @@ namespace Jatify.UI
             var wood = plate.Find("bkg")?.GetComponent<UnityEngine.UI.Image>(); if (wood != null && wood.enabled) wood.enabled = false;
             var tx = plate.Find("weight_text")?.GetComponent<TMPro.TMP_Text>();
             if (tx != null) { if (Fonts.Mono != null && tx.font != Fonts.Mono) tx.font = Fonts.Mono; if (tx.color != UnityEngine.Color.white) tx.color = UnityEngine.Color.white; }
+            // the coin picture in the tab's middle with the total under it (user): PoV has the picture above the plate's top edge,
+            // where our tab cut it off, and the number alone in the middle
+            var coin = plate.Find("weight_icon") as UnityEngine.RectTransform;
+            if (coin != null) { var at = new UnityEngine.Vector2(0f, 9f); if (coin.anchoredPosition != at) coin.anchoredPosition = at; var sz = new UnityEngine.Vector2(34f, 34f); if (coin.sizeDelta != sz) coin.sizeDelta = sz; }
+            if (tx != null)
+            {
+                var at = new UnityEngine.Vector2(0f, -21f); if (tx.rectTransform.anchoredPosition != at) tx.rectTransform.anchoredPosition = at;
+                if (tx.alignment != TMPro.TextAlignmentOptions.Center) tx.alignment = TMPro.TextAlignmentOptions.Center;
+            }
             Layered(plate, spot);
         }
 
