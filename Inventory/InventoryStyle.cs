@@ -956,9 +956,11 @@ namespace Jatify.UI
         {
             var (b, f) = Kit.Box(head, "jatify-act", Theme.C(t.raised), Theme.C(t.glassLine), 8);
             var tx = Kit.Text(b.rectTransform, "T", label, Fonts.Medium, 12.5f, Theme.C(t.dim)); tx.alignment = TextAlignmentOptions.MidlineLeft;
-            float w = Kit.W(tx) + 14f + 21f;
+            // icon-only (Minimal): a square, the icon in its middle (user: they sat left of centre in a button sized for a label)
+            float w = label.Length == 0 ? 30f : Kit.W(tx) + 14f + 21f;
             var rt = b.rectTransform; rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 0.5f); rt.anchoredPosition = new Vector2(x, 0f); rt.sizeDelta = new Vector2(w, 30f);
-            var ic = Kit.IconImg(b.rectTransform, icon, Theme.C(t.dim), 16f); ic.rectTransform.At(8, 7, 16, 16);
+            var ic = Kit.IconImg(b.rectTransform, icon, Theme.C(t.dim), 16f); ic.rectTransform.At(label.Length == 0 ? 7 : 8, 7, 16, 16); ic.preserveAspect = true;
+            if (icon == "host_helmet_icon") ic.rectTransform.At(5, 9, 20, 14);   // Valheim's helmet is wide and drawn high in its box
             tx.rectTransform.At(28, 0, w - 28, 30);
             b.raycastTarget = true; var btn = b.gameObject.AddComponent<Button>(); btn.targetGraphic = f;
             var cb = btn.colors; cb.highlightedColor = new Color(1.3f, 1.3f, 1.35f); btn.colors = cb;
