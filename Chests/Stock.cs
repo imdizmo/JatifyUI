@@ -89,6 +89,8 @@ namespace Jatify.UI
             _prefabOf[sharedName] = pf; return pf;
         }
 
+        // which one (the notice names it); null when none
+        internal static string OtherGuid => Other ? Array.Find(Others, BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey) : null;
         internal static bool Other
         {
             get

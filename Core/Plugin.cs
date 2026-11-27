@@ -194,6 +194,7 @@ namespace Jatify.UI
             Safe("qss-hide", Qss.Tick);
             Safe("dead-mods-tick", () => { DeadMods.Tick(); DeadMods.TickLate(); });
             Safe("deprecated-mods", DeprecatedMods.Tick);
+            Safe("taken-over", TakenOver.Tick);
 #if JATIFY_DEV
             if (Dev.Build) Safe("test-panel", TestPanel.Tick);   // F8 test kit and shot.request: dev builds only
             if (Dev.Build) Safe("devshot", DevShot.Tick);
@@ -278,6 +279,7 @@ namespace Jatify.UI
             Safe("qss-unload", Qss.Unload);
             Safe("dead-mods-stop", DeadMods.Stop);
             Safe("deprecated-unload", DeprecatedMods.Destroy);   // its trash can back: it never spawns it twice
+            Safe("taken-over-unload", TakenOver.Destroy);
             Safe("sync-unload", Sync.Unload);
             Safe("campfire-unload", Campfire.Module.Unload);   // after unpatching (its postfixes stay out of the hand-back), before Kit and Fonts go
             if (_theme != null) { _theme.Changed -= Root.Restyle; _theme.Dispose(); }
