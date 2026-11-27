@@ -407,6 +407,7 @@ namespace Jatify.UI
                     // PoV hides a closed, empty cell; the ones a player can open get a padlocked place of ours instead (user)
                     if (!c.gameObject.activeSelf) { if (Array.IndexOf(Reachable, name) >= 0) Locked(_extra(small++), true, name, c); continue; }
                     var at = _extra(small++); Locked(at, false, name); Over(c, at); Label(c, false);
+                    Hint(c, name);
                 }
                 // its other trinkets: big slots down the right column, under the first (user)
                 for (int i = 0; i < Big.Length; i++)
@@ -696,6 +697,24 @@ namespace Jatify.UI
         // rings 7 to 10, the earring and the tome are left out: no player opens them through the tree
         private static readonly string[] Reachable = { "Ring0", "Ring1", "Ring2", "Ring3", "Ring4", "Ring5", "Trinket2", "Trinket3", "TrinketHand" };
         private static int _lockedSeen;
+        // an open ring cell PoV has not given a slot picture yet (those past the first two) drew nothing at all: an empty,
+        // invisible slot. The ring picture of a cell that has one, shown while the cell is empty.
+        private static readonly System.Collections.Generic.HashSet<UnityEngine.UI.Image> _hinted = new System.Collections.Generic.HashSet<UnityEngine.UI.Image>();
+        private static void Hint(UnityEngine.RectTransform cell, string name)
+        {
+            if (!name.StartsWith("Ring")) return;
+            var h = cell.Find("Slot hint")?.GetComponent<UnityEngine.UI.Image>(); if (h == null) return;
+            if (h.sprite == null)
+            {
+                UnityEngine.UI.Image src = null;
+                foreach (var n in Reachable) { if (!n.StartsWith("Ring")) continue; var o = _sheet.Find(n + "/Slot hint")?.GetComponent<UnityEngine.UI.Image>(); if (o != null && o.sprite != null) { src = o; break; } }
+                if (src == null) return;
+                h.sprite = src.sprite; h.color = src.color; h.preserveAspect = src.preserveAspect; _hinted.Add(h);
+            }
+            if (!_hinted.Contains(h)) return;
+            var icon = cell.Find("icon")?.GetComponent<UnityEngine.UI.Image>(); bool empty = icon == null || !icon.enabled;
+            if (h.enabled != empty) h.enabled = empty;
+        }
         private static void Locked(UnityEngine.RectTransform at, bool on, string name, UnityEngine.RectTransform cell = null)
         {
             if (at == null) return;
