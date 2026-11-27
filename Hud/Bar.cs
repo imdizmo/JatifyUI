@@ -17,6 +17,7 @@ namespace Jatify.UI
         private readonly SlotView[] _slots; private readonly Vector2[] _home; private readonly bool _held;
         private readonly float _slot, _gap; private readonly int _cols;
         private readonly Image _panelLine, _panelFill;
+        private readonly CanvasGroup _fade;
         private int _shownMask = -1; private bool _hidden; private readonly bool[] _avail;
         internal bool Visible => !_hidden;
 
@@ -51,7 +52,7 @@ namespace Jatify.UI
             _slot = Layout.Opt(id, "slot"); _gap = Layout.Opt(id, "gap"); _cols = Mathf.RoundToInt(Layout.Opt(id, "cols"));
             // a bar of the same id left by an earlier build (a hot reload, a rebuild): one bar, one piece
             for (int i = parent.childCount - 1; i >= 0; i--) if (parent.GetChild(i).name == "Bar-" + id) UnityEngine.Object.Destroy(parent.GetChild(i).gameObject);
-            Root = Kit.Node(parent, "Bar-" + id);
+            Root = Kit.Node(parent, "Bar-" + id); _fade = Root.gameObject.AddComponent<CanvasGroup>();
             _home = Cells(slots, _cols, _slot, _gap, out var size); Size = size; Root.sizeDelta = size;
             float pad = Layout.Opt(id, "panelpad");
             (_panelLine, _panelFill) = Kit.Box(Root, "Panel", Theme.C(t.glass), Theme.C(t.glassLine), 10);
@@ -80,7 +81,8 @@ namespace Jatify.UI
         {
             bool all = open || LayoutMode.On;
             bool hide = !all && _held && Layout.On(Id, "heldonly") && !keyHeld;
-            if (hide != _hidden) { _hidden = hide; Root.localScale = hide ? Vector3.zero : Vector3.one; }
+            // hidden: unseen and unclickable, but still measured (Layout places it by its rect)
+            if (hide != _hidden) { _hidden = hide; _fade.alpha = hide ? 0f : 1f; _fade.blocksRaycasts = !hide; }
             int mask = 0;
             bool empties = all || !Layout.On(Id, "hideempty");
             for (int i = 0; i < _slots.Length; i++) if (LayoutMode.On || _avail[i] && (empties || _slots[i].Item != null)) mask |= 1 << i;
