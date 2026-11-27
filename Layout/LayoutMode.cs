@@ -42,6 +42,7 @@ namespace Jatify.UI
     internal static class LayoutMode
     {
         internal static bool On;
+        internal static readonly HashSet<string> Hidden = new HashSet<string>();   // pieces put out of view for this visit (the list's switches)
         internal static string Selected;
         internal static int ExitFrame = -1;   // the Esc that closed Layout mode doesn't also reach Valheim that frame
         private static RectTransform _overlay;
@@ -74,7 +75,7 @@ namespace Jatify.UI
         internal static void Exit()
         {
             if (!On) return;
-            On = false; Selected = null; ExitFrame = Time.frameCount; PieceCard.Current?.Close(); LayoutPanel.Current?.Close();
+            On = false; Selected = null; Hidden.Clear(); ExitFrame = Time.frameCount; PieceCard.Current?.Close(); LayoutPanel.Current?.Close();
             if (_openedInv && InventoryGui.instance != null && InventoryGui.IsVisible()) InventoryGui.instance.Hide(); _openedInv = false;
             Layout.Samples(false); NameplatePreview.Show(false);
             LayoutStore.Save(); Layout.ReapplyAll();   // ghosts back to their real opacity
@@ -124,7 +125,7 @@ namespace Jatify.UI
             var t = Plugin.Instance.ThemeData;
             foreach (var p in Layout.Pieces)
             {
-                bool shown = p.Rt != null && p.Rt.gameObject.activeInHierarchy;
+                bool shown = p.Rt != null && p.Rt.gameObject.activeInHierarchy && !Hidden.Contains(p.Id);
                 if (!_movers.TryGetValue(p.Id, out var mv))
                 {
                     if (!shown) continue;

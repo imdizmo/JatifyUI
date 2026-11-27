@@ -36,7 +36,7 @@ namespace Jatify.UI
             bar.gameObject.AddComponent<PanelDrag>().Moved = at => _barAt = at;
 
             var (list, _) = Kit.Box(overlay, "jatify-layout-list", Theme.C(t.glass), Theme.C(t.glassLine), 12); list.raycastTarget = true; _list = list.rectTransform;
-            var title = Kit.Text(_list, "Title", "Pieces", Fonts.Bold, 15f, Color.white); title.rectTransform.At(14, 10, 200, 22);
+            var title = Kit.Text(_list, "Title", "Show while arranging", Fonts.Bold, 14f, Color.white); title.rectTransform.At(14, 10, 200, 22);
             var view = Kit.Node(_list, "View").At(6, 38, 248, 0); view.gameObject.AddComponent<RectMask2D>(); view.gameObject.AddComponent<Image>().color = Color.clear;
             _content = Kit.Node(view, "Content"); _content.anchorMin = new Vector2(0f, 1f); _content.anchorMax = Vector2.one; _content.pivot = new Vector2(0.5f, 1f); _content.anchoredPosition = Vector2.zero;
             var sr = view.gameObject.AddComponent<ScrollRect>(); sr.content = _content; sr.horizontal = false; sr.scrollSensitivity = Kit.ScrollSpeed; sr.movementType = ScrollRect.MovementType.Clamped;
@@ -82,10 +82,11 @@ namespace Jatify.UI
         // a piece on or off (its state keeps its place; off draws as a ghost while Layout mode is on)
         internal void Toggle(string id)
         {
-            LayoutMode.Step();
-            var p = Find(id); if (p == null) return;
-            var s = LayoutStore.Get(id) ?? Anchors.From(id, Layout.Design(p.Rt), Layout.Canvas);
-            s.off = !s.off; LayoutStore.Set(s); Layout.Reapply(id); Paint();
+            // a view switch (user): the piece and its mover are out of the way while Layout mode is on, to declutter it. Nothing is
+            // saved and nothing changes in play; a piece is switched off for good on its own card.
+            if (!LayoutMode.Hidden.Remove(id)) LayoutMode.Hidden.Add(id);
+            if (LayoutMode.Selected == id && LayoutMode.Hidden.Contains(id)) { LayoutMode.Selected = null; PieceCard.Current?.Close(); }
+            Layout.Reapply(id); Paint();
         }
 
         internal void ResetAll() { LayoutStore.Push(); LayoutStore.Clear(); Layout.ReapplyAll(); Paint(); if (LayoutMode.Selected != null) LayoutMode.Select(LayoutMode.Selected); }
@@ -115,7 +116,7 @@ namespace Jatify.UI
             if (_snap != null) _snap.text = d.snapPieces ? "Snap to pieces" : "No snapping";
             foreach (var kv in _rows)
             {
-                bool on = !(LayoutStore.Get(kv.Key)?.off ?? false);
+                bool on = !LayoutMode.Hidden.Contains(kv.Key);
                 kv.Value.sw.color = on ? Theme.C(_t.accent) : new Color(1f, 1f, 1f, 0.15f);
                 kv.Value.knob.rectTransform.At(on ? 18 : 2, 2, 12, 12);
             }

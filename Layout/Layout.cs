@@ -90,7 +90,7 @@ namespace Jatify.UI
         internal static void Samples(bool on) { foreach (var s in _samples.Values) { try { s(on); } catch (Exception e) { Log.Warn("layout sample: " + e.Message); } } }
 
         // for owners that fade their piece themselves (ownFade): multiply this in
-        internal static float Alpha(string id) { var s = LayoutStore.Get(id); return Ghost(s == null ? 1f : s.off ? 0f : s.alpha); }
+        internal static float Alpha(string id) { if (LayoutMode.On && LayoutMode.Hidden.Contains(id)) return 0f; var s = LayoutStore.Get(id); return Ghost(s == null ? 1f : s.off ? 0f : s.alpha); }
 
         // Layout mode: every piece shows at least faintly, hidden or not, so it can always be found
         private static float Ghost(float a) => LayoutMode.On ? Mathf.Max(a, 0.35f) : a;
@@ -146,15 +146,16 @@ namespace Jatify.UI
 
         private static void Fade(LayoutPiece p, RectTransform on, PieceState s)
         {
-            if (p.OwnFade || s == null && p.Group == null) return;
+            bool view = LayoutMode.On && LayoutMode.Hidden.Contains(p.Id);   // out of view while arranging (the list's switch)
+            if (p.OwnFade || s == null && p.Group == null && !view) return;
             if (p.Group == null)
             {
                 p.Group = on.GetComponent<CanvasGroup>();
                 if (p.Group == null) { p.Group = on.gameObject.AddComponent<CanvasGroup>(); if (p.Holder == null) _added.Add(p.Group); }
             }
-            float a = Ghost(s == null ? 1f : s.off ? 0f : s.alpha);
+            float a = view ? 0f : Ghost(s == null ? 1f : s.off ? 0f : s.alpha);
             if (!Mathf.Approximately(p.Group.alpha, a)) p.Group.alpha = a;
-            bool hit = s == null || !s.off || LayoutMode.On; if (p.Group.blocksRaycasts != hit) p.Group.blocksRaycasts = hit;
+            bool hit = !view && (s == null || !s.off || LayoutMode.On); if (p.Group.blocksRaycasts != hit) p.Group.blocksRaycasts = hit;
         }
 
         // unload: the CanvasGroups we put on Valheim's objects go (our holders go with Jatify's canvas)
