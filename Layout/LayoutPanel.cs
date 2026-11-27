@@ -12,6 +12,7 @@ namespace Jatify.UI
         internal static LayoutPanel Current;
         private readonly RectTransform _bar, _list, _content; private readonly ThemeData _t; private readonly RawImage _grid;
         private readonly Dictionary<string, (Image sw, Image knob)> _rows = new Dictionary<string, (Image, Image)>();
+        private Image _allSw, _allKnob;
         private TextMeshProUGUI _gridOn, _gridSize, _snap, _reset; private float _resetAsk = -10f;
         private Texture2D _gridTex; private int _gridTexSize;
         internal readonly List<string> Labels = new List<string>();
@@ -42,6 +43,16 @@ namespace Jatify.UI
 
             var (list, _) = Kit.Box(overlay, "jatify-layout-list", Theme.C(t.glass), Theme.C(t.glassLine), 12); list.raycastTarget = true; _list = list.rectTransform;
             var title = Kit.Text(_list, "Title", "Show while arranging", Fonts.Bold, 14f, Color.white); title.rectTransform.At(14, 10, 200, 22);
+            // one switch for all of them (user): everything out of view, or everything back
+            var all = Kit.Panel(_list, "All", Theme.C(t.accent), 8); all.rectTransform.At(210, 13, 32, 16); all.raycastTarget = true; _allSw = all;
+            _allKnob = Kit.Img(all.rectTransform, "Knob", Kit.Circle(), Color.white, false); _allKnob.rectTransform.At(18, 2, 12, 12);
+            all.gameObject.AddComponent<Button>().onClick.AddListener(() =>
+            {
+                bool hide = LayoutMode.Hidden.Count < Layout.Pieces.Count;
+                LayoutMode.Hidden.Clear(); if (hide) foreach (var p in Layout.Pieces) LayoutMode.Hidden.Add(p.Id);
+                if (hide) { LayoutMode.Selected = null; PieceCard.Current?.Close(); }
+                Layout.ReapplyAll(); Paint();
+            });
             var view = Kit.Node(_list, "View").At(6, 38, 248, 0); view.gameObject.AddComponent<RectMask2D>(); view.gameObject.AddComponent<Image>().color = Color.clear;
             _content = Kit.Node(view, "Content"); _content.anchorMin = new Vector2(0f, 1f); _content.anchorMax = Vector2.one; _content.pivot = new Vector2(0.5f, 1f); _content.anchoredPosition = Vector2.zero;
             var sr = view.gameObject.AddComponent<ScrollRect>(); sr.content = _content; sr.horizontal = false; sr.scrollSensitivity = Kit.ScrollSpeed; sr.movementType = ScrollRect.MovementType.Clamped;
@@ -120,6 +131,7 @@ namespace Jatify.UI
             if (_gridOn != null) _gridOn.text = d.grid ? "Grid: on" : "Grid: off";
             if (_gridSize != null) _gridSize.text = d.gridSize.ToString();
             if (_snap != null) _snap.text = d.snapPieces ? "Snap to pieces" : "No snapping";
+            if (_allSw != null) { bool anyOn = LayoutMode.Hidden.Count < Layout.Pieces.Count; _allSw.color = anyOn ? Theme.C(_t.accent) : new Color(1f, 1f, 1f, 0.15f); _allKnob.rectTransform.At(anyOn ? 18 : 2, 2, 12, 12); }
             foreach (var kv in _rows)
             {
                 bool on = !LayoutMode.Hidden.Contains(kv.Key);

@@ -18,6 +18,10 @@ namespace Jatify.UI
         internal enum LookKind { Classic, Minimal }
         internal static ConfigEntry<LookKind> Look;
         internal static bool Minimal => Look != null && Look.Value == LookKind.Minimal;
+        // a part of the UI in the other look than the rest (user: mix the two). FollowLook: whatever Look says.
+        internal enum PartStyle { FollowLook, Minimal, Classic }
+        internal static ConfigEntry<PartStyle> NameplateStyle, MinimapStyle, CompassStyle;
+        internal static bool Min(ConfigEntry<PartStyle> part) => part == null || part.Value == PartStyle.FollowLook ? Minimal : part.Value == PartStyle.Minimal;
         internal const string Hidden = "jatify.hidden";   // a ConfigDescription tag: kept in the file, not shown on the settings page
 
         // a player coming from 0.2.0 or older: jatify.ui.cfg already has entries but no Look. Read before anything is bound
@@ -36,6 +40,9 @@ namespace Jatify.UI
         {
             Detect(c);
             Look = c.Bind("General", "Look", Updated ? LookKind.Classic : LookKind.Minimal, "The current character's look (each character keeps its own). Minimal: the clean default. Classic: Jatify UI's look before 0.3.0.");
+            NameplateStyle = c.Bind("Look", "Nameplates", PartStyle.FollowLook, "Which look the nameplates over creatures and the boss bar use: the same as the rest (FollowLook), Minimal or Classic.");
+            MinimapStyle = c.Bind("Look", "Minimap", PartStyle.FollowLook, "Which look the minimap uses: the same as the rest (FollowLook), Minimal (bare) or Classic (framed, with its lines).");
+            CompassStyle = c.Bind("Look", "Compass", PartStyle.FollowLook, "Which look the compass uses: the same as the rest (FollowLook), Minimal or Classic.");
             JatifyCursor = c.Bind("HUD", "JatifyCursor", true, "The Jatify mouse cursor instead of the system one.");
             CursorSize = c.Bind("HUD", "CursorSize", 96, new ConfigDescription("Cursor size in pixels.", new AcceptableValueList<int>(32, 48, 64, 96)));
             FoodAsBuffs = c.Bind("HUD", "FoodTimersAsBuffs", true, "Eaten food's time left with the buffs by the minimap; off: in a row of its own above the health bar.");

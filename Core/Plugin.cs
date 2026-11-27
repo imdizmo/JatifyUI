@@ -48,6 +48,8 @@ namespace Jatify.UI
             ExtraRows.Bind(Config);
             Cfg.Bind(Config); Knots.Bind();
             Cfg.Look.SettingChanged += (_, __) => { UpdateWizard.Remember(); if (_theme != null) Root.Restyle(_theme.D); if (_invStyled) { _invStyled = false; InventoryStyle.Restore(); CraftingStyle.Restore(); } };   // the inventory restyles on its next frame open (now, if it is)   // a new look rebuilds through the restyle path, as a theme edit does
+            // a part switched to the other look: the HUD is built again (the nameplates notice by themselves)
+            foreach (var part in new[] { Cfg.MinimapStyle, Cfg.CompassStyle, Cfg.NameplateStyle }) part.SettingChanged += (_, __) => { if (_theme != null) Root.Restyle(_theme.D); };
             // the figure on or off changes the equipment column's layout: the same rebuild
             Cfg.CharacterView.SettingChanged += (_, __) => { if (_invStyled) { _invStyled = false; InventoryStyle.Restore(); CraftingStyle.Restore(); } };
             HotKeys.Bind(Config);

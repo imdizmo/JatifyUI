@@ -35,8 +35,8 @@ namespace Jatify.UI
         {
             var e = EnemyHud.instance;
             if (e == null || !On.Value) { if (_for != null) Restore(); return; }
-            if (e == _for && _lookMin == Cfg.Minimal) { Cover(); return; }   // a new look restyles the templates too
-            Restore(); _for = e; _lookMin = Cfg.Minimal;
+            if (e == _for && _lookMin == Cfg.Min(Cfg.NameplateStyle)) { Cover(); return; }   // a new look restyles the templates too
+            Restore(); _for = e; _lookMin = Cfg.Min(Cfg.NameplateStyle);
             if (e.m_hudRoot != null)
             {
                 var root = e.m_hudRoot; var had = root.GetComponent<CanvasGroup>();
@@ -46,8 +46,8 @@ namespace Jatify.UI
             var t = Plugin.Instance.ThemeData;
             Style(e.m_baseHud, t, false); Style(e.m_baseHudMount, t, false); Style(e.m_baseHudPlayer, t, false); Style(e.m_baseHudBoss, t, true);
             Creature(e.m_baseHud, t); Boss(e.m_baseHudBoss, t);
-            // Minimal: Layout mode's Nameplates piece sets the size and opacity of every plate made from these
-            if (Cfg.Minimal) foreach (var tpl in new[] { e.m_baseHud, e.m_baseHudMount, e.m_baseHudPlayer }) if (tpl != null && tpl.GetComponent<PlateLayout>() == null) _l.Added(tpl.AddComponent<PlateLayout>());
+            // Layout mode's Nameplates piece sets the size and opacity of every plate made from these, in either look
+            foreach (var tpl in new[] { e.m_baseHud, e.m_baseHudMount, e.m_baseHudPlayer }) if (tpl != null && tpl.GetComponent<PlateLayout>() == null) _l.Added(tpl.AddComponent<PlateLayout>());
             Rebuild(e);
         }
 
@@ -124,7 +124,7 @@ namespace Jatify.UI
         private static void Creature(GameObject tpl, ThemeData t)
         {
             if (tpl == null) return;
-            if (Cfg.Minimal) { CreatureMinimal(tpl); return; }
+            if (Cfg.Min(Cfg.NameplateStyle)) { CreatureMinimal(tpl); return; }
             var tr = tpl.transform; float s = NameScale.Value;
             var name = tr.Find("Name")?.GetComponent<TMP_Text>();
             if (name != null)
@@ -156,7 +156,7 @@ namespace Jatify.UI
         private static void Boss(GameObject tpl, ThemeData t)
         {
             if (tpl == null) return;
-            if (Cfg.Minimal) { BossMinimal(tpl); return; }
+            if (Cfg.Min(Cfg.NameplateStyle)) { BossMinimal(tpl); return; }
             var tr = tpl.transform; var red = Theme.C(t.health);
             var name = tr.Find("Name")?.GetComponent<TMP_Text>();
             if (name != null)

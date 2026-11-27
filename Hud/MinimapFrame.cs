@@ -24,7 +24,7 @@ namespace Jatify.UI
 
         internal MinimapFrame(Transform parent, ThemeData t)
         {
-            _t = t; bool min = MinimalBuilt = Cfg.Minimal;
+            _t = t; bool min = MinimalBuilt = Cfg.Min(Cfg.MinimapStyle);
             if (min) { W = 168f; Map = 168f; Pad = 0f; }
             var (line, fill) = Kit.Box(parent, "Minimap", Theme.C(t.glass), Theme.C(t.glassLine), 12);
             _root = line.rectTransform; _panelLine = line; _panelFill = fill;
