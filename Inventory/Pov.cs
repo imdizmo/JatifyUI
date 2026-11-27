@@ -397,7 +397,13 @@ namespace Jatify.UI
                     for (int i = 0; i < info.childCount; i++)
                     {   // PoV draws Valheim's page buttons at 0.7: our tiles are those buttons, so three of seven came out small (user)
                         var c = info.GetChild(i) as UnityEngine.RectTransform; if (c == null) continue;
-                        if (c.name == "PT_LootFilter") { if (c.localScale.x != 0.45f) c.localScale = UnityEngine.Vector3.one * 0.45f; c.anchoredPosition = new UnityEngine.Vector2(175f, 38f); }   // its loot filter button: small, on the header's top line, off the tiles
+                        if (c.name == "PT_LootFilter")
+                        {
+                            if (c.localScale.x != 0.45f) c.localScale = UnityEngine.Vector3.one * 0.45f;
+                            // Minimal: right beside our settings button at the tab row's end (user); it sat half off the top of the screen
+                            var gear = Cfg.Minimal ? info.Find("jatify-gear") as UnityEngine.RectTransform : null;
+                            c.anchoredPosition = gear != null ? gear.anchoredPosition + new UnityEngine.Vector2(36f, 0f) : new UnityEngine.Vector2(175f, 38f);
+                        }   // its loot filter button: small, on the header's top line, off the tiles
                         else if ((c.name == "Texts" || c.name == "Trophies" || c.name == "Achievements" || c.name == "Skills" || c.name == "PVP") && c.localScale.x != 1f) c.localScale = UnityEngine.Vector3.one;
                     }
                 int small = 0;
