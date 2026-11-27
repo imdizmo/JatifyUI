@@ -76,7 +76,7 @@ namespace Jatify.UI
             var f = e.ConfigFile; bool save = f.SaveOnConfigSet;
             f.SaveOnConfigSet = false; e.Value = value; f.SaveOnConfigSet = save;
         }
-        internal static void Restore() { foreach (var e in _wasOn) Quiet(e, true); _wasOn.Clear(); if (_levelCg != null) _levelCg.alpha = 1f; if (_stripCg != null) _stripCg.alpha = 1f; if (_hudOwn != null) { _hudOwn.alpha = 1f; _hudOwn.blocksRaycasts = true; } if (_pageBack != null) UnityEngine.Object.Destroy(_pageBack.gameObject); }
+        internal static void Restore() { Look.RemoveStatusBar("pov-shield"); _shieldAsked = false; foreach (var e in _wasOn) Quiet(e, true); _wasOn.Clear(); if (_levelCg != null) _levelCg.alpha = 1f; if (_stripCg != null) _stripCg.alpha = 1f; if (_hudOwn != null) { _hudOwn.alpha = 1f; _hudOwn.blocksRaycasts = true; } if (_pageBack != null) UnityEngine.Object.Destroy(_pageBack.gameObject); }
         internal static void Hook(Harmony h)
         {
             if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(Guid, out var info) || info.Instance == null) return;
@@ -210,10 +210,23 @@ namespace Jatify.UI
             if (cg == null) cg = piece.GetComponent<UnityEngine.CanvasGroup>() ?? piece.gameObject.AddComponent<UnityEngine.CanvasGroup>();
             float a = InventoryGui.IsVisible() ? 0f : 1f; if (cg.alpha != a) { cg.alpha = a; cg.blocksRaycasts = a > 0f; }
         }
+        // its rune shield (a second health pool): PoV draws it on Valheim's health bar, which our HUD replaces, so it was not on
+        // screen at all. A bar of ours in the health column, from its public Valheiman.Api.Shield.
+        private static bool _shieldAsked; private static System.Reflection.PropertyInfo _shOn, _shNow, _shMax;
+        private static void ShieldBar()
+        {
+            if (_shieldAsked) return; _shieldAsked = true;
+            var t = BepInEx.Bootstrap.Chainloader.PluginInfos[Guid].Instance.GetType().Assembly.GetType("Valheiman.Api.Shield"); if (t == null) return;
+            _shOn = AccessTools.Property(t, "Enabled"); _shNow = AccessTools.Property(t, "Current"); _shMax = AccessTools.Property(t, "Max"); if (_shOn == null || _shNow == null || _shMax == null) return;
+            Look.AddStatusBar("pov-shield", "Shield", new UnityEngine.Color(0.42f, 0.74f, 1f), () => { try { return (float)_shNow.GetValue(null); } catch { return 0f; } },
+                () => { try { return (bool)_shOn.GetValue(null) ? (float)_shMax.GetValue(null) : 0f; } catch { return 0f; } }, -10);
+        }
         internal static void LevelUnder(UnityEngine.RectTransform map)
         {
             Quiet(_level, ref _levelCg); if (_strip == null && Hud.instance != null && Hud.instance.m_rootObject != null) _strip = Hud.instance.m_rootObject.transform.Find("PT_BuffStrip") as UnityEngine.RectTransform;
-            Quiet(_strip, ref _stripCg);
+            // its effects strip repeats what our effects row already shows (they are ordinary status effects): never drawn
+            if (_strip != null) { if (_stripCg == null) _stripCg = _strip.GetComponent<UnityEngine.CanvasGroup>() ?? _strip.gameObject.AddComponent<UnityEngine.CanvasGroup>(); if (_stripCg.alpha != 0f) { _stripCg.alpha = 0f; _stripCg.blocksRaycasts = false; } }
+            ShieldBar();
             if (map == null || !map.gameObject.activeInHierarchy) return;
             if (_level == null)
             {
