@@ -100,6 +100,7 @@ namespace Jatify.UI
             if (_enchant.GetSiblingIndex() != _enchant.parent.childCount - 1) _enchant.SetAsLastSibling();
             var bg = _enchant.Find("Bg")?.GetComponent<Image>();
             if (bg != null) { var glass = Theme.C(th.glass); glass.a = 1f; glass = Color.Lerp(glass, Color.black, 0.15f); if (bg.color != glass) bg.color = glass; if (!bg.raycastTarget) bg.raycastTarget = true; }
+            if (Cfg.Minimal) EnchantLayout(th);
             _enchant.GetComponentsInChildren(false, _g);
             foreach (var gr in _g)
             {
@@ -109,18 +110,74 @@ namespace Jatify.UI
                 {   // our face on one of its buttons
                     var btn = owner.parent != null ? owner.parent.GetComponent<Button>() : null; if (btn == null) continue;
                     TMP_Text own = null; foreach (Transform c in btn.transform) if (c.name == "Text") { own = c.GetComponent<TMP_Text>(); break; }
-                    bool main = ((RectTransform)btn.transform).rect.height > 34f, on = main ? btn.interactable : !btn.interactable;
+                    bool main = btn.transform.parent == _enchant, on = main ? btn.interactable : !btn.interactable;
                     if (own != null && tx.text != own.text) tx.text = own.text;
-                    var fc = on ? Theme.C(main ? th.accent : th.accentSoft) : Theme.C(th.raised2); var face = owner.GetComponent<Image>(); if (face != null && face.color != fc) face.color = fc;
+                    var fc = on ? Theme.C(main ? th.accent : th.accentSoft) : main || !Cfg.Minimal ? Theme.C(th.raised2) : new Color(0f, 0f, 0f, 0f);   // Minimal: the kinds are a list, lit only where picked
+                    var face = owner.GetComponent<Image>(); if (face != null && face.color != fc) face.color = fc;
                     // a copy keeps pointing at the sprite and font of the load it was copied in: ours of now, if those are gone
                     if (face != null && face.sprite == null) { face.sprite = Kit.Rounded(8); face.type = Image.Type.Sliced; }
                     var ff = main ? Fonts.Bold : Fonts.Medium; if (ff != null && tx.font != ff) tx.font = ff;
                     var tc = on ? (main ? new Color(0.02f, 0.08f, 0.05f) : Color.white) : Theme.C(th.dim); if (tx.color != tc) tx.color = tc;
                     if (!main && tx.fontSize > 12f) tx.fontSize = 12f;
+                    if (Cfg.Minimal)
+                    {   // the list's rows read from the left, as our recipe rows do; the action in our Craft button's size
+                        if (main) { if (tx.enableAutoSizing) tx.enableAutoSizing = false; if (tx.fontSize != 15f) tx.fontSize = 15f; }
+                        else { if (tx.fontSize != 13f) tx.fontSize = 13f; if (tx.alignment != TextAlignmentOptions.MidlineLeft) { tx.alignment = TextAlignmentOptions.MidlineLeft; tx.rectTransform.Fill(); tx.rectTransform.offsetMin = new Vector2(10f, 0f); } }
+                    }
                     continue;
                 }
                 var font = tx.fontSize >= 15f ? Fonts.Bold : Fonts.Medium; if (font != null && tx.font != font && tx.font != Fonts.Mono) tx.font = font;
             }
+        }
+
+        // Minimal, a test (user): PoV's enchant parts laid out as our crafting panel is. Left column: the item kinds as a list
+        // (they were three rows of chips). Right: the item cell with its two costs and PoV's note beside it, the properties list
+        // under them, and the Enchant button at the bottom where Craft sits. The parts and what they do stay PoV's; only where
+        // they are and how big is ours, written when it differs.
+        private static void Put(RectTransform r, float x, float y, float w, float h, float scale = 1f)
+        {
+            if (r == null) return;
+            var a = new Vector2(0f, 1f); if (r.anchorMin != a || r.anchorMax != a || r.pivot != a) { r.anchorMin = r.anchorMax = r.pivot = a; }
+            var at = new Vector2(x, -y); if ((r.anchoredPosition - at).sqrMagnitude > 0.01f) r.anchoredPosition = at;
+            var sz = new Vector2(w, h); if ((r.sizeDelta - sz).sqrMagnitude > 0.01f) r.sizeDelta = sz;
+            if (Mathf.Abs(r.localScale.x - scale) > 0.001f) r.localScale = new Vector3(scale, scale, 1f);
+        }
+        private static void EnchantLayout(ThemeData th)
+        {
+            float W = _enchant.rect.width, H = _enchant.rect.height, L = 196f, X = L + 22f;
+            var frame = _enchant.Find("Frame") as RectTransform; if (frame == null) return;
+            var fi = frame.GetComponent<Image>(); if (fi != null && fi.enabled) fi.enabled = false;
+            Put(frame, 0f, 0f, W, H);
+            if (_enchant.Find("jatify-ench-kinds") == null)
+            {
+                var k = Kit.Text(_enchant, "jatify-ench-kinds", "ITEM KIND", Fonts.Mono, 10f, Theme.C(th.mute)); k.characterSpacing = 8f; k.rectTransform.At(14, 12, 180, 14);
+                var line = Kit.Img(_enchant, "jatify-ench-line", null, Theme.C(th.glassLine)); line.rectTransform.anchorMin = new Vector2(0f, 0f); line.rectTransform.anchorMax = new Vector2(0f, 1f);
+                line.rectTransform.pivot = new Vector2(0f, 0.5f); line.rectTransform.anchoredPosition = new Vector2(L + 10f, 0f); line.rectTransform.sizeDelta = new Vector2(1f, -16f);
+            }
+            var types = frame.Find("Types") as RectTransform;
+            if (types != null)
+            {
+                int n = 0; float row = Mathf.Min(25f, (H - 40f) / Mathf.Max(1, types.childCount));
+                for (int i = 0; i < types.childCount; i++) { var c = types.GetChild(i) as RectTransform; if (c == null || !c.gameObject.activeSelf) continue; Put(c, 0f, n++ * row, L - 6f, row - 1f); }
+                Put(types, 8f, 32f, L - 6f, n * row);
+            }
+            Put(_enchant.Find("PT_EnchantCell") as RectTransform, X, 12f, 64f, 64f, 0.9f);
+            Put(_enchant.Find("PT_EnchantCost0") as RectTransform, X + 70f, 12f, 64f, 64f, 0.72f);
+            Put(_enchant.Find("PT_EnchantCost1") as RectTransform, X + 70f + 52f, 12f, 64f, 64f, 0.72f);
+            var why = _enchant.Find("Why") as RectTransform;
+            if (why != null)
+            {
+                Put(why, X, 76f, W - X - 12f, 30f);
+                var wt = why.GetComponent<TMP_Text>(); if (wt != null) { if (wt.alignment != TextAlignmentOptions.TopLeft) wt.alignment = TextAlignmentOptions.TopLeft; if (wt.textWrappingMode != TextWrappingModes.Normal) wt.textWrappingMode = TextWrappingModes.Normal; }
+            }
+            var list = frame.Find("List") as RectTransform; Put(list, X - 6f, 110f, W - X - 2f, H - 110f - 58f);
+            if (list != null)
+            {
+                var sr = list.GetComponent<ScrollRect>(); if (sr != null && sr.scrollSensitivity != Kit.ScrollSpeed) sr.scrollSensitivity = Kit.ScrollSpeed;
+                foreach (var t in list.GetComponentsInChildren<TMP_Text>(false)) if (t.name == "name" && t.fontSize > 13.5f) { t.fontSize = 13f; if (Fonts.Medium != null) t.font = Fonts.Medium; }
+            }
+            // the action: the one copy of the craft button that is the window's own child
+            foreach (Transform c in _enchant) if (c.name == "PT_AnvilButton") { Put((RectTransform)c, X, H - 48f, 200f, 34f); break; }
         }
 
         internal static void Tick()
