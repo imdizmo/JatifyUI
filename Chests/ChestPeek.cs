@@ -56,7 +56,7 @@ namespace Jatify.UI
             int slots = inv.GetWidth() * inv.GetHeight(), cols = ChestPanel.Wide(inv.GetWidth(), inv.GetHeight()), rows = (slots + cols - 1) / cols;   // the panel's shape
             float gridW = cols * (Cell + Gap) - Gap, w = Mathf.Max(240f, gridW + 24f);
             HoverCard.Parse(Hud.instance != null && Hud.instance.m_hoverName != null ? Hud.instance.m_hoverName.text : "");
-            int lines = Mathf.Max(1, HoverCard.Actions.Count) + (open ? 1 : 0);   // Valheim's actions for this chest, and the crafting state
+            int lines = Mathf.Max(1, HoverCard.Actions.Count) + (open && !Stock.Other ? 1 : 0);   // Valheim's actions for this chest, and the crafting state
             float h = (open ? 12 + 24 + 8 + rows * (Cell + Gap) - Gap + 10 : 12 + 24 + 8) + lines * 24 + 8;
             _root.sizeDelta = new Vector2(w, h);   // the card fills it; it grows up and right from the crosshair
             float half = ((RectTransform)Root.Canvas.transform).rect.height / 2f;
