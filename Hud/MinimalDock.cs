@@ -45,6 +45,13 @@ namespace Jatify.UI
         private readonly Cell[] _hot = new Cell[8], _tool = new Cell[4];
         private readonly Mini[] _foods = new Mini[3], _meadSlots = new Mini[8];   // meads: 3, or AzuEPI's quick slots (up to 8)
         private int _hotMask = -1, _shownHp = -1, _shownMax = -1, _meadCount = -1;
+        // the hotbar is centred on the screen whatever it holds (user); what sits beside it follows its two ends
+        private float _hx = HotX, _hw;
+        // Path of Valheiman: its quick cells as the bars beside the hotbar, in this look's small slots (user). Left: its arrows,
+        // then its tools. Right: its food, then its potions. As with the hotbar, empty ones only while the inventory is open.
+        private readonly RectTransform _povL, _povR;
+        private readonly Mini[] _povArrows = new Mini[3], _povTools = new Mini[8], _povFood = new Mini[3], _povPots = new Mini[3];
+        private string _povKey;
         private bool _up;
         internal static Vector2 MountAt => new Vector2(HotX - 12f - MountFrame.W, VitDown + VitH - MountFrame.H);   // left of the vitals, feet level
         internal static bool AltHeld;   // dev: forces the held state for one test tick
@@ -93,8 +100,12 @@ namespace Jatify.UI
             _powerCd.type = Image.Type.Filled; _powerCd.fillMethod = Image.FillMethod.Radial360; _powerCd.fillOrigin = (int)Image.Origin360.Top; _powerCd.fillClockwise = false;
             var pk = Kit.Text(_power, "Key", "F", Fonts.Mono, 10f, new Color(1f, 1f, 1f, 0.72f)); pk.alignment = TextAlignmentOptions.Center; pk.rectTransform.At(19f, 38f, 34f, 12f);
             Abilities = Kit.Node(Root, "Abilities");
+            _povL = Kit.Node(Root, "PovLeft"); _povR = Kit.Node(Root, "PovRight");
+            for (int i = 0; i < 3; i++) { _povArrows[i] = new Mini(_povL); _povFood[i] = new Mini(_povR); _povPots[i] = new Mini(_povR); }
+            for (int i = 0; i < 8; i++) _povTools[i] = new Mini(_povL);
+            _povL.gameObject.SetActive(false); _povR.gameObject.SetActive(false);
             Layout.SampleFor("food-pips", on => _sampleFood = on);
-            Layout.Apply("vitals", _vitals); Layout.Apply("hotbar", _hotbar); Layout.Apply("tools", _tools); Layout.Apply("food", _food);   // meads, power, abilities: after the hotbar's end (Tick)
+            Layout.Apply("vitals", _vitals); Layout.Apply("hotbar", _hotbar); if (!Pov.Drives) { Layout.Apply("tools", _tools); Layout.Apply("food", _food); }   // PoV: its bars are those two pieces (PovBars)   // meads, power, abilities: after the hotbar's end (Tick)
         }
 
         // a slim bar: a dark track and its fill, no label
@@ -147,6 +158,9 @@ namespace Jatify.UI
             {
                 _hotMask = mask;
                 for (int i = 0; i < 8; i++) { bool on = (mask & (1 << i)) != 0; _hot[i].Rt.gameObject.SetActive(on); if (on) _hot[i].Rt.At(shown++ * (Hot + HotGap), 0f, Hot, Hot); }
+                _hw = shown > 0 ? shown * (Hot + HotGap) - HotGap : 0f; _hx = 960f - _hw / 2f;
+                _hotbar.At(_hx, HotY, Mathf.Max(_hw, Hot), Hot); Layout.Apply("hotbar", _hotbar);
+                _food.At(_hx - 16f - (3 * MiniW + 2 * MiniGap), MiniY, 3 * MiniW + 2 * MiniGap, 50f); if (!Pov.Drives) Layout.Apply("food", _food);
                 _meadCount = -1;   // re-place the meads after the hotbar's new end
             }
 
@@ -165,13 +179,15 @@ namespace Jatify.UI
             if (meads != _meadCount)
             {
                 _meadCount = meads; int n = 0; for (int i = 0; i < 8; i++) if ((_hotMask & (1 << i)) != 0) n++;
-                float x = HotX + n * (Hot + HotGap) - HotGap + 16f;
+                float x = _hx + _hw + 16f;
                 _meads.At(x, MiniY, meads * MiniW + Mathf.Max(0, meads - 1) * MiniGap, 50f);
                 for (int i = 0; i < _meadSlots.Length; i++) { _meadSlots[i].Rt.gameObject.SetActive(i < meads); _meadSlots[i].Rt.At(i * (MiniW + MiniGap), 0f, MiniW, 50f); }
                 _power.At(x + meads * (MiniW + MiniGap) + 6f, MiniY, 60f, 50f);
                 Abilities.At(x + meads * (MiniW + MiniGap) + 6f + 66f, MiniY, 3 * 46f, 50f);
                 Layout.Apply("meads", _meads); Layout.Apply("power", _power); if (Epic.On) Layout.Apply("abilities", Abilities);
             }
+
+            if (Pov.Drives) PovBars(p, invOpen);
 
             bool alt = AltHeld || ZInput.GetKey(KeyCode.LeftAlt, false) || ZInput.GetKey(KeyCode.RightAlt, false);
             bool tools = (alt || invOpen) && rows;   // inventory open: shown, to drop onto
@@ -183,6 +199,47 @@ namespace Jatify.UI
             p.GetGuardianPowerHUD(out var se, out var cd);
             if (_power.gameObject.activeSelf != (se != null)) _power.gameObject.SetActive(se != null);
             if (se != null) { if (_powerIcon.sprite != se.m_icon) _powerIcon.sprite = se.m_icon; _powerCd.fillAmount = cd > 0f ? Mathf.Clamp01(cd / Mathf.Max(1f, se.m_cooldown)) : 0f; }
+        }
+
+        private readonly List<Mini> _pl = new List<Mini>(), _pr = new List<Mini>(); private readonly System.Text.StringBuilder _pk = new System.Text.StringBuilder();
+        private void PovBars(Player p, bool invOpen)
+        {
+            Pov.HideOwnHud();   // its own floating cells: ours show them now
+            _pl.Clear(); _pr.Clear(); _pk.Clear(); int arrows = 0, foods = 0;
+            foreach (var m in _povArrows) m.Rt.gameObject.SetActive(false); foreach (var m in _povTools) m.Rt.gameObject.SetActive(false);
+            foreach (var m in _povFood) m.Rt.gameObject.SetActive(false); foreach (var m in _povPots) m.Rt.gameObject.SetActive(false);
+            foreach (var c in Pov.HudCells(p))
+            {
+                if (!c.Open || c.Item == null && !invOpen) continue;
+                Mini m = c.Kind == "Arrow" && c.Index < 3 ? _povArrows[c.Index] : c.Kind == "Tool" && c.Index < 8 ? _povTools[c.Index]
+                    : c.Kind == "Food" && c.Index < 3 ? _povFood[c.Index] : c.Kind == "Potion" && c.Index < 3 ? _povPots[c.Index] : null;
+                if (m == null) continue;
+                m.Set(c.Item, c.Key, invOpen); m.Proxy.X = c.Pos.x; m.Proxy.Y = c.Pos.y; m.Rt.gameObject.SetActive(true);
+                if (c.Kind == "Arrow") arrows++; else if (c.Kind == "Food") foods++;
+                (c.Kind == "Arrow" || c.Kind == "Tool" ? _pl : _pr).Add(m); _pk.Append(c.Kind[0]).Append(c.Index);
+            }
+            // API order is not ours: arrows before tools, food before potions, each by its number
+            _pl.Sort((a, b) => Order(a).CompareTo(Order(b))); _pr.Sort((a, b) => Order(a).CompareTo(Order(b)));
+            string key = _pk.Append('|').Append(_hx).Append('|').Append(_hw).ToString();
+            if (key == _povKey) return;
+            _povKey = key;
+            float step = MiniW + MiniGap, lw = 0f, rw = 0f;
+            for (int i = 0; i < _pl.Count; i++) { if (i == arrows && arrows > 0) lw += 10f; _pl[i].Rt.At(lw, 0f, MiniW, 50f); lw += step; }
+            for (int i = 0; i < _pr.Count; i++) { if (i == foods && foods > 0) rw += 10f; _pr[i].Rt.At(rw, 0f, MiniW, 50f); rw += step; }
+            lw = Mathf.Max(0f, lw - MiniGap); rw = Mathf.Max(0f, rw - MiniGap);
+            _povL.gameObject.SetActive(_pl.Count > 0); _povR.gameObject.SetActive(_pr.Count > 0);
+            _povL.At(_hx - 16f - lw, MiniY, lw, 50f); _povR.At(_hx + _hw + 16f, MiniY, rw, 50f);
+            Layout.Apply("tools", _povL); Layout.Apply("food", _povR);
+            float after = _hx + _hw + 16f + (rw > 0f ? rw + 6f : 0f);
+            _power.At(after, MiniY, 60f, 50f); Abilities.At(after + 66f, MiniY, 3 * 46f, 50f);
+            Layout.Apply("power", _power); if (Epic.On) Layout.Apply("abilities", Abilities);
+        }
+        private int Order(Mini m)
+        {
+            int i = System.Array.IndexOf(_povArrows, m); if (i >= 0) return i;
+            i = System.Array.IndexOf(_povTools, m); if (i >= 0) return 10 + i;
+            i = System.Array.IndexOf(_povFood, m); if (i >= 0) return i;
+            return 10 + System.Array.IndexOf(_povPots, m);
         }
 
         private static string Key(int row, int i) => SpecialRows.Keys != null ? HudView.Short(SpecialRows.Keys[row, i].Value) : "";

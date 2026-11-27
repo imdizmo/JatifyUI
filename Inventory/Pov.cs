@@ -167,7 +167,7 @@ namespace Jatify.UI
 
         // PoV's quick cells for our HUD bars (its public Equipment API): kind "Food" / "Potion" / "Tool" / "Arrow", the cell's
         // place in its kind, what is in it, its key as PoV writes it, and whether the cell is unlocked
-        internal struct HudCell { internal string Kind; internal int Index; internal ItemDrop.ItemData Item; internal string Key; internal bool Open; }
+        internal struct HudCell { internal string Kind; internal int Index; internal ItemDrop.ItemData Item; internal string Key; internal bool Open; internal Vector2i Pos; }   // Pos: its cell in the player inventory (-1, -1 unknown)
         private static MethodInfo _itemIn, _isOpen, _keyLabel; private static PropertyInfo _cellKind, _cellIndex; private static bool _hudBound;
         private static readonly System.Collections.Generic.List<HudCell> _hud = new System.Collections.Generic.List<HudCell>();
         internal static System.Collections.Generic.List<HudCell> HudCells(Player p)
@@ -186,8 +186,10 @@ namespace Jatify.UI
                     if (_cellKind == null) { _cellKind = AccessTools.Property(c.GetType(), "Kind"); _cellIndex = AccessTools.Property(c.GetType(), "Index"); }
                     string kind = _cellKind.GetValue(c).ToString(); if (kind != "Food" && kind != "Potion" && kind != "Tool" && kind != "Arrow") continue;
                     string id = (string)_cellId.GetValue(c);
+                    var at = new Vector2i(-1, -1); try { if (_gridPos != null) at = (Vector2i)_gridPos.Invoke(null, new object[] { p, id }); } catch { }
                     _hud.Add(new HudCell
                     {
+                        Pos = at,
                         Kind = kind, Index = (int)_cellIndex.GetValue(c), Item = _itemIn?.Invoke(null, new object[] { p, id }) as ItemDrop.ItemData,
                         Key = (_keyLabel?.Invoke(null, new object[] { id }) as string ?? "").Replace("L-", "").Replace(" + ", " "), Open = _isOpen == null || (bool)_isOpen.Invoke(null, new object[] { p, id }),
                     });
