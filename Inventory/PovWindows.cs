@@ -162,7 +162,7 @@ namespace Jatify.UI
             var frame = _enchant.Find("Frame") as RectTransform; if (frame == null) return;
             var fi = frame.GetComponent<Image>(); if (fi != null && fi.enabled) fi.enabled = false;
             Put(frame, 0f, 0f, W, H);
-            var old = _enchant.Find("jatify-ench-kinds"); if (old != null) UnityEngine.Object.Destroy(old.gameObject);   // the first try's column heading
+            foreach (var gone in new[] { "jatify-ench-kinds", "jatify-ench-line" }) { var old = _enchant.Find(gone); if (old != null) UnityEngine.Object.Destroy(old.gameObject); }   // the first try's column heading and divider
             // the top line
             Put(_enchant.Find("PT_EnchantCell") as RectTransform, 12f, 10f, 64f, 64f, 0.9f);
             Put(_enchant.Find("PT_EnchantCost0") as RectTransform, 80f, 16f, 64f, 64f, 0.72f);
