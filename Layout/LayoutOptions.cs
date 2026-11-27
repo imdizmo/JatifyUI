@@ -31,6 +31,13 @@ namespace Jatify.UI
         private static readonly string[] ClassicOnly = { "HUD.PowerPanel", "HUD.CompassMinimal", "HUD.KeyHints", "Inventory.GearCollapsed", "Inventory.BarsCollapsed" };
         private static readonly (string token, string label)[] General = { ("accent", "Accent"), ("glass", "Panels"), ("text", "Text") },
             Vitals = { ("health", "Health"), ("stamina", "Stamina"), ("eitr", "Eitr") };
+        // the pieces of a kind; the action bars also those that exist only with another mod, and the bars other mods added
+        internal static List<string> IdsOf(string kind)
+        {
+            var l = new List<string>(); foreach (var k in Kinds) if (k.name == kind) l.AddRange(k.ids);
+            if (kind == "Action bars") { l.Insert(4, "quiver"); l.Insert(5, "pov-arrows"); foreach (var m in Look.ActionBars) l.Add(m.Id); }
+            return l;
+        }
         private const float W = 840f, H = 560f, Left = 190f;
         private readonly RectTransform _root, _content; private ThemeData _t;
         private readonly List<(Image fill, TextMeshProUGUI text)> _kindBtns = new List<(Image, TextMeshProUGUI)>();
@@ -94,7 +101,7 @@ namespace Jatify.UI
             else
             {
                 int shown = 0;
-                foreach (var id in Kinds[_kind].ids)
+                foreach (var id in IdsOf(Kinds[_kind].name))
                 {
                     LayoutPiece p = null; foreach (var q in Layout.Pieces) if (q.Id == id) { p = q; break; }
                     if (p == null || p.Rt == null) continue;

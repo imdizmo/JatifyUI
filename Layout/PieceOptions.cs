@@ -70,6 +70,8 @@ namespace Jatify.UI
 
         // a changed option or setting shows at once: the UI is built again a moment after the last change (a slider drag is many)
         private static float _rebuildAt = -1f;
+        // dev: was a rebuild waiting? (and it no longer is)
+        internal static bool TakeRebuild() { bool was = _rebuildAt > 0f; _rebuildAt = -1f; return was; }
         internal static void Changed() => _rebuildAt = Time.unscaledTime + 0.25f;
         internal static void TickRebuild() { if (_rebuildAt > 0f && Time.unscaledTime >= _rebuildAt && !Input.GetMouseButton(0)) { _rebuildAt = -1f; Plugin.Instance.Rebuild(); } }
     }

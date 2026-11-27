@@ -284,21 +284,30 @@ namespace Jatify.UI
 
         // bars other mods added (Look.AddBar): stacked above the hotbar until placed. A callback that throws is an empty slot.
         private readonly List<string> _modIds = new List<string>();
+        private readonly Dictionary<string, Look.ModActionBar> _modBuilt = new Dictionary<string, Look.ModActionBar>();
+        internal bool HasModBar(string id) => _bars.ContainsKey(id);
         private void ModBars(bool invOpen)
         {
-            for (int i = _modIds.Count - 1; i >= 0; i--) if (!Look.ActionBars.Exists(m => m.Id == _modIds[i])) { Ensure(_modIds[i], "", 0, false, true, 46f, false, false, null); _modIds.RemoveAt(i); }
-            float y = HotY - 16f;
+            for (int i = _modIds.Count - 1; i >= 0; i--) if (!Look.ActionBars.Exists(m => m.Id == _modIds[i])) { Ensure(_modIds[i], "", 0, false, true, 46f, false, false, null); _modBuilt.Remove(_modIds[i]); _modIds.RemoveAt(i); }
+            float y = VitUp - 16f;   // over the health bars at their higher place, so a new bar never starts on top of them
             foreach (var m in Look.ActionBars)
             {
                 var mod = m; float top = y;
+                // taken back and added again under the same id: not the old bar with the old callbacks
+                if (_modBuilt.TryGetValue(m.Id, out var was) && was != m) Ensure(m.Id, "", 0, false, true, 46f, false, false, null);
+                _modBuilt[m.Id] = m;
                 var b = Ensure(m.Id, m.Label, m.Slots, false, true, 46f, false, false, bb => new Vector2(960f - bb.Size.x / 2f, top - bb.Size.y));
                 if (!_modIds.Contains(m.Id)) _modIds.Add(m.Id);
                 for (int i = 0; i < b.Count; i++)
                 {
                     ItemDrop.ItemData it = null; string key = "";
-                    try { it = m.Item?.Invoke(i); key = m.Key?.Invoke(i) ?? ""; }
-                    catch (System.Exception e) { if (!m.Warned) { m.Warned = true; Log.Warn($"bar \"{m.Id}\": its callback failed ({e.GetType().Name}: {e.Message}); its slots show empty"); } }
-                    b.Fill(i, it, key, invOpen);
+                    // the mod's item goes through our drawing inside the try: one that cannot be drawn must not stop the HUD
+                    try { it = m.Item?.Invoke(i); key = m.Key?.Invoke(i) ?? ""; b.Fill(i, it, key, invOpen); }
+                    catch (System.Exception e)
+                    {
+                        Log.Warn($"bar \"{m.Id}\": its callback failed ({e.GetType().Name}: {e.Message}); it is switched off and its slots show empty");
+                        m.Item = null; m.Key = null; b.Fill(i, null, "", invOpen);
+                    }
                     var px = b.Proxy(i); px.Y = -1;
                     if (px.Use == null && m.Use != null) { int slot = i; px.Use = () => { try { mod.Use(slot); } catch (System.Exception e) { Log.Warn($"bar \"{mod.Id}\": use failed ({e.Message})"); } }; }
                 }

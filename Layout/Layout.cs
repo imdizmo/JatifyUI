@@ -41,6 +41,7 @@ namespace Jatify.UI
             ["pov-level"] = "Level (Path of Valheiman)", ["debuffs"] = "Debuffs", ["food-pips"] = "Food buffs", ["nameplates"] = "Nameplates",
             ["save"] = "Saving notice", ["hover"] = "Hover text", ["flags"] = "Cheat flags", ["stagger"] = "Stagger bar", ["piece-health"] = "Piece health",
             ["action"] = "Action progress", ["ship"] = "Ship controls", ["chat"] = "Chat",
+            ["quiver"] = "Quiver", ["pov-arrows"] = "Arrows (Path of Valheiman)",
         };
 
         internal static Vector2 Canvas => Root.Canvas != null ? ((RectTransform)Root.Canvas.transform).rect.size : new Vector2(1920f, 1080f);

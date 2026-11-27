@@ -78,10 +78,13 @@ namespace Jatify.UI
         // An action bar of `slots` slots (1 to 16; more are cut to 16) that the player can place and shape like Jatify's own
         // in Layout mode: columns, slot size, spacing, back panel. item: what slot i holds, read every frame (null: empty).
         // key: the key text shown on slot i. use: called when slot i is clicked. Each may be null; a mod that draws its own
-        // content passes null and puts it on BarSlot. False for an empty id, an id Jatify uses or one already added, or slots < 1.
+        // content passes null and puts it on BarSlot. A callback that throws is switched off. False for an id that is not 1 to 32
+        // letters, digits, '.', '_' or '-', an id Jatify uses or one already added, or slots < 1.
         public static bool AddBar(string id, string label, int slots, Func<int, ItemDrop.ItemData> item, Func<int, string> key, Action<int> use, int order)
         {
-            if (string.IsNullOrEmpty(id) || slots < 1 || ActionBars.Exists(b => b.Id == id) || Layout.Known(id)) { Log.Warn($"Look.AddBar(\"{id}\", {slots} slots) refused: an id that is empty or taken, or no slots"); return false; }
+            // the id is saved in the player's layout: only what that format can hold (letters, digits, . _ -, at most 32)
+            if (string.IsNullOrEmpty(id) || !System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9._-]{1,32}$") || slots < 1 || ActionBars.Exists(b => b.Id == id) || Layout.Known(id))
+            { Log.Warn($"Look.AddBar(\"{id}\", {slots} slots) refused: the id must be 1 to 32 letters, digits, '.', '_' or '-' and not taken, and slots at least 1"); return false; }
             ActionBars.Add(new ModActionBar { Id = id, Label = string.IsNullOrEmpty(label) ? id : label, Slots = Mathf.Min(slots, 16), Item = item, Key = key, Use = use, Order = order });
             ActionBars.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             return true;

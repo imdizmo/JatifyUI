@@ -41,6 +41,7 @@ namespace Jatify.UI
         {
             if (_undo.Count == 0) return false;
             Data = LayoutData.Read(_undo.Last.Value) ?? new LayoutData(); _undo.RemoveLast();
+            Layout.Changed();   // an undone option: what was built from it is built again
             return true;
         }
     }
