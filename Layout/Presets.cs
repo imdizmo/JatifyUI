@@ -15,10 +15,9 @@ namespace Jatify.UI
 
         // Classic: the Roomy single panel, framed and panelled HUD parts, every slot shown.
         private const string Classic = "v2|1|16|1|style:1"
-            + "|hotbar,-1,0,0,1,1,0,0,panel=1,hideempty=0|tools,-1,0,0,1,1,0,0,panel=1,heldonly=0,hideempty=0,tile=1|food,-1,0,0,1,1,0,0,panel=1,tile=1,hideempty=0|meads,-1,0,0,1,1,0,0,panel=1,tile=1,hideempty=0"
-            + "|quiver,-1,0,0,1,1,0,0,panel=1,tile=1,hideempty=0|pov-arrows,-1,0,0,1,1,0,0,panel=1,tile=1,hideempty=0"
-            + "|buffs,-1,0,0,1,1,0,0,frame=1|debuffs,-1,0,0,1,1,0,0,frame=1|minimap,-1,0,0,1,1,0,0,size=174,full=1,card=1|compass,-1,0,0,1,1,0,0,width=580,band=1"
-            + "|nameplates,-1,0,0,1,1,0,0,framed=1";
+            + "|hotbar,-1,0,0,1,1,0,0,hideempty=0|tools,-1,0,0,1,1,0,0,heldonly=0,hideempty=0,tile=1|food,-1,0,0,1,1,0,0,tile=1,hideempty=0|meads,-1,0,0,1,1,0,0,tile=1,hideempty=0"
+            + "|quiver,-1,0,0,1,1,0,0,tile=1,hideempty=0|pov-arrows,-1,0,0,1,1,0,0,tile=1,hideempty=0"
+            + "|minimap,-1,0,0,1,1,0,0,size=174,full=1|nameplates,-1,0,0,1,1,0,0,framed=1";
         private const string Minimal = "v2|1|16|1|style:0";
 
         // Once per character, when the update that made Classic a preset first loads it (data: its save's custom data, already
@@ -31,12 +30,28 @@ namespace Jatify.UI
             if (classic)
             {
                 if (data.TryGetValue(LayoutStore.Key, out var old) && !string.IsNullOrEmpty(old)) data[OldKey] = old;
-                LayoutStore.Data = LayoutData.Read(Classic) ?? new LayoutData(); LayoutStore.Save();
+                LayoutStore.Data = LayoutData.Read(Classic) ?? new LayoutData();
             }
+            Seed(classic); LayoutStore.Save();
             data[Mark] = "1";
             return true;
         }
 
+        // What the player had set in the old settings carries into the first layout, so nothing they chose is lost: those
+        // settings are now options of the pieces. Panels, the minimap card and the compass band were Classic-only.
+        private static void Opt(string id, string key, float v) { var s = LayoutStore.Get(id); if (s == null) { s = new PieceState { id = id, anchor = -1 }; LayoutStore.Set(s); } s.opts[key] = v; }
+        private static void Seed(bool classic)
+        {
+            bool On(BepInEx.Configuration.ConfigEntry<bool> e) => e != null && e.Value;
+            if (On(Cfg.BuffFrames)) { Opt("buffs", "frame", 1f); Opt("debuffs", "frame", 1f); }
+            if (classic && On(Cfg.MinimapPanel)) Opt("minimap", "card", 1f);
+            if (classic && Cfg.CompassMinimal != null && !Cfg.CompassMinimal.Value) { Opt("compass", "band", 1f); Opt("compass", "width", 580f); }
+            if (classic && On(Cfg.SlotBackdrops)) foreach (var id in new[] { "hotbar", "tools", "food", "meads", "quiver", "pov-arrows" }) Opt(id, "panel", 1f);
+            EnemyBars.Seed(Opt);
+        }
+
+        // the layout a preset or a pasted one replaces: kept in the save, should the player quit before undoing
+        internal const string BeforeKey = "jatify.layout.before";
         internal static void Load(string name)
         {
             var d = LayoutData.Read(name == "Classic" ? Classic : name == "Minimal" ? Minimal : null); if (d == null) return;
@@ -46,7 +61,7 @@ namespace Jatify.UI
 
         private static void Apply(LayoutData d)
         {
-            LayoutStore.Push(); LayoutStore.Data = d; LayoutStore.Save();
+            LayoutStore.Push(); LayoutStore.Backup(BeforeKey); LayoutStore.Data = d; LayoutStore.Save();
             Layout.ReapplyAll(); Layout.Changed();
         }
 

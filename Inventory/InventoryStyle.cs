@@ -371,7 +371,7 @@ namespace Jatify.UI
                     var cb = ColorBlock.defaultColorBlock; cb.normalColor = Color.white; cb.highlightedColor = cb.selectedColor = new Color(1.6f, 1.6f, 1.6f, 1f); cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f); cb.colorMultiplier = 1f;
                     _l.Do(() => { bt.targetGraphic = lbl; bt.transition = Selectable.Transition.ColorTint; bt.colors = cb; }, () => { if (bt != null) { bt.targetGraphic = tg0; bt.transition = tr0; bt.colors = tc0; } });
                 }
-                var sh = Fonts.Shadowed(Fonts.Medium); if (sh != null) lt.fontSharedMaterial = sh;   // readable on the bare scene
+                var sh = Fonts.Shadowed(lt.font); if (sh != null) lt.fontSharedMaterial = sh;   // readable on the bare scene
                 var tile = b.Find("jatify-tile") as RectTransform;
                 if (tile != null)
                 {   // the tile becomes the underline: 2 px, 10 px above the row's bottom; its fill unseen

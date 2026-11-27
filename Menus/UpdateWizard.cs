@@ -14,6 +14,7 @@ namespace Jatify.UI
         internal enum Path { Keep, Minimal, Own }
         internal const string Key = "jatify.look";
         private static RectTransform _root;
+        private static string _builtFor;   // the character and layout the UI was last rebuilt for
         private static Player _for; private static bool _pending;   // the loaded character, and whether it has no look yet
         internal static bool Visible => _root != null;
 
@@ -23,13 +24,18 @@ namespace Jatify.UI
             var p = Player.m_localPlayer;
             if (p == _for) return;
             _for = p; _pending = false; Close();
-            if (p == null) return;
+            if (p == null) { LayoutStore.Load((System.Collections.Generic.Dictionary<string, string>)null); return; }   // back at the menus: nobody's layout
             LayoutStore.Load(p);   // the character's own layout (Layout mode)
             if (p.m_customData.TryGetValue(Key, out var v) && System.Enum.TryParse(v, out Cfg.LookKind k))
             {
                 if (Cfg.Look.Value != k) Cfg.Look.Value = k;
                 // the update that made Classic a preset: this character's first load with it
-                if (Presets.Migrate(p.m_customData, k == Cfg.LookKind.Classic)) { Log.Info($"layout: {p.GetPlayerName()} moved to the {k} preset"); Plugin.Instance.Rebuild(); }
+                if (Presets.Migrate(p.m_customData, k == Cfg.LookKind.Classic)) Log.Info($"layout: {p.GetPlayerName()} moved to the {k} preset");
+                // the HUD was built before this character's layout was read: its pieces take their options and places now
+                // (only when it is another character or another layout: a game that respawns the player every frame, as a broken
+                // mod can make it, must not have us rebuild every frame)
+                string sig = p.GetPlayerName() + "\n" + (p.m_customData.TryGetValue(LayoutStore.Key, out var saved) ? saved : "");
+                if (sig != _builtFor) { _builtFor = sig; Plugin.Instance.Rebuild(); }
                 return;
             }
             _pending = true;
@@ -39,7 +45,7 @@ namespace Jatify.UI
         }
 
         // dev and tests: treat the loaded character as just loaded
-        internal static void Reload() { _for = null; Tick(); }
+        internal static void Reload() { _for = null; _builtFor = null; Tick(); }
 
         // Look changed (settings page, a choice here): the loaded character keeps it; not while its first choice is pending
         internal static void Remember() { var p = Player.m_localPlayer; if (p != null && p == _for && !_pending) p.m_customData[Key] = Cfg.Look.Value.ToString(); }

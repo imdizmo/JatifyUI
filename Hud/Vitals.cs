@@ -156,11 +156,11 @@ namespace Jatify.UI
                 _fill = Kit.Panel(_track, "Value", color, Mathf.Min(r.width, r.height) / 2f); var f = _fill.rectTransform; f.anchorMin = Vector2.zero; f.anchorMax = Vector2.one; f.offsetMin = f.offsetMax = Vector2.zero;
                 if (!number || !s.Numbers) return;
                 _num = Kit.Text(parent, name + "Number", "", Fonts.Mono, s.Text, Color.white); _num.richText = true; _num.textWrappingMode = TextWrappingModes.NoWrap;
-                if (s.Vertical) { _num.alignment = TextAlignmentOptions.Center; _num.rectTransform.At(r.x + r.width / 2f - 60f, 0f, 120f, 18f); }
+                if (s.Vertical) { float pw = Mathf.Max(parent.sizeDelta.x, r.xMax); _num.alignment = TextAlignmentOptions.Center; _num.rectTransform.At(0f, 0f, pw, 18f); _num.enableAutoSizing = true; _num.fontSizeMin = 6f; _num.fontSizeMax = s.Text; }   // inside the piece, shrinking to fit
                 else { _num.alignment = TextAlignmentOptions.MidlineRight; _num.rectTransform.At(r.xMax - 160f, r.y - 26f, 160f, 18f); }
             }
             internal void Place(Rect r) => _track.At(r.x, r.y, r.width, r.height);
-            internal void Show(bool on) { if (_track.gameObject.activeSelf != on) _track.gameObject.SetActive(on); }
+            internal void Show(bool on) { if (_track.gameObject.activeSelf != on) _track.gameObject.SetActive(on); if (_num != null && _num.gameObject.activeSelf != on) _num.gameObject.SetActive(on); }
             internal void Number(string text) { if (_num != null) _num.text = text; }
             internal void Set(float k)
             {

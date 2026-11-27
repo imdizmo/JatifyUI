@@ -143,6 +143,13 @@ namespace Jatify.UI
             }
         }
 
+        // a piece that is gone for good: its mover with it
+        internal static void Forget(string id)
+        {
+            if (!_movers.TryGetValue(id, out var mv)) return;
+            if (mv.line != null) UnityEngine.Object.Destroy(mv.line.gameObject); if (mv.label != null) UnityEngine.Object.Destroy(mv.label.gameObject);
+            _movers.Remove(id); if (Selected == id) Selected = null;
+        }
         private static (Image, TextMeshProUGUI) Mover(LayoutPiece p, ThemeData t)
         {
             // a named, darkened box over every piece, there or not (user: as ElvUI's movers): the name is always in its middle

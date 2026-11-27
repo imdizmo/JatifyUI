@@ -166,7 +166,7 @@ namespace Jatify.UI
             if (desc.Length > 0)
             {   // wraps beside the editor (sliders start at 470), the row grows with it
                 var d = Kit.Text(_content, "Desc", desc, Fonts.Medium, 12.5f, Theme.C(_t.dim)); d.textWrappingMode = TextWrappingModes.Normal;
-                var em = Fonts.Edged(Fonts.Medium); if (em != null) d.fontSharedMaterial = em;   // a dark edge: the page has no panel, and mute grey vanished over snow (user)
+                var em = Fonts.Edged(d.font); if (em != null) d.fontSharedMaterial = em;   // a dark edge: the page has no panel, and mute grey vanished over snow (user)
                 float dh = Mathf.Ceil(d.GetPreferredValues(desc, 440f, 0f).y);
                 d.rectTransform.At(0, y + 28, 440, dh); h = 28f + dh + 12f;
             }

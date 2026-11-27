@@ -23,6 +23,13 @@ namespace Jatify.UI
         // The plates' choices. With the piece HUD they are the Nameplates piece's options; the old Classic HUD reads the settings.
         internal static void DeclareOptions() => Layout.Options("nameplates", PieceOption.Switch("framed", "Framed plates", false), PieceOption.Switch("numbers", "Health as numbers", false),
             PieceOption.Switch("ornaments", "Knots beside the name", true), PieceOption.Slide("names", "Name size", 1f, 0.6f, 2f));
+        // the old nameplate settings into a character's first layout (Presets.Seed)
+        internal static void Seed(System.Action<string, string, float> opt)
+        {
+            if (Numbers != null && Numbers.Value) opt("nameplates", "numbers", 1f);
+            if (Knots != null && !Knots.Value) opt("nameplates", "ornaments", 0f);
+            if (NameScale != null && !Mathf.Approximately(NameScale.Value, 1f)) opt("nameplates", "names", NameScale.Value);
+        }
         private static bool PlainNow => Cfg.Minimal && !Layout.On("nameplates", "framed");
         private static bool NumbersNow => Cfg.Minimal ? Layout.On("nameplates", "numbers") : Numbers.Value;
         private static bool KnotsNow => Cfg.Minimal ? Layout.On("nameplates", "ornaments") : Knots.Value;

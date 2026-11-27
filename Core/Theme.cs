@@ -89,7 +89,9 @@ namespace Jatify.UI
         // the typeface and the text scale (Layout options, General): saved like a colour
         internal void SetText(string font, float scale)
         {
-            D.font = font == "Norse" || font == "Serif" ? font : "Jatify"; D.textScale = Mathf.Clamp(Mathf.Round(scale * 20f) / 20f, 0.8f, 1.4f);
+            font = font == "Norse" || font == "Serif" ? font : "Jatify"; scale = Mathf.Clamp(Mathf.Round(scale * 20f) / 20f, 0.8f, 1.4f);
+            if (D.font == font && Mathf.Approximately(D.textScale, scale)) return;   // a slider drag: only a new step saves and restyles
+            D.font = font; D.textScale = scale;
             try { File.WriteAllText(_file, JsonUtility.ToJson(D, true)); }
             catch (Exception e) { Log.Warn("theme.json not saved: " + e.Message); }
             Changed?.Invoke(D);

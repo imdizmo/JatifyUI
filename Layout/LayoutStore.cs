@@ -23,6 +23,8 @@ namespace Jatify.UI
             if (d != null) Data = d; else Log.Info("layout: unreadable, using defaults");
         }
 
+        internal static bool Into(Dictionary<string, string> data) => ReferenceEquals(_into, data);   // dev: is this the dictionary Save writes to?
+        internal static void Backup(string key) { if (_into != null) _into[key] = Data.Write(); }
         internal static void Save() { if (_into != null) _into[Key] = Data.Write(); }
 
         internal static bool Placed(string id) { var s = Get(id); return s != null && s.Placed; }

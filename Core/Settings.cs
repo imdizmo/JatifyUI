@@ -25,7 +25,7 @@ namespace Jatify.UI
         // the window style (user: one choice for all windows, part of a preset): Compact is the Minimal look's separate Bag,
         // Character and Crafting windows; Roomy the Classic look's single panel with its larger insides. The character's
         // layout says which; one that never chose follows its look.
-        internal static bool Compact => LayoutStore.Data.style != 1;
+        internal static bool Compact => Player.m_localPlayer != null ? LayoutStore.Data.style != 1 : MinimalSlots;   // at the menus: as the last character played
         internal const string Hidden = "jatify.hidden";   // a ConfigDescription tag: kept in the file, not shown on the settings page
 
         // a player coming from 0.2.0 or older: jatify.ui.cfg already has entries but no Look. Read before anything is bound

@@ -117,7 +117,8 @@ namespace Jatify.UI
                 p.Default = Design(rt);
                 if (s == null) { Fade(p, h, null); return; }
                 h.localScale = new Vector3(s.scale, s.scale, 1f);
-                if (s.Placed) Move(h, rt, Target(s, Design(rt).size));
+                // scaled but never placed: its top-left stays where its owner put it (the holder scales about its centre)
+                if (s.Placed) Move(h, rt, Target(s, Design(rt).size)); else Move(h, rt, p.Default.position);
                 Fade(p, h, s);
                 return;
             }
