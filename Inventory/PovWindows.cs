@@ -87,7 +87,7 @@ namespace Jatify.UI
         // carry our orange face and the word "Craft": each face follows its own button instead (its word; lit only when it is
         // the main action and can be pressed, or the picked kind); its texts in our fonts.
         private static RectTransform _enchant; private static float _enchantAsked; private static bool _enchantUp;
-        private static readonly string[] EnchantHides = { "jatify-search", "jatify-chipbg", "jatify-chip", "jatify-subchips", "jatify-recipes", "jatify-viewseg" };
+        private static readonly string[] EnchantHides = { "jatify-search", "jatify-chipbg", "jatify-chip", "jatify-subchips", "jatify-recipes", "jatify-viewseg", "jatify-listline" };
         private static void Enchant()
         {
             var g = InventoryGui.instance; if (g == null || g.m_crafting == null || !InventoryGui.IsVisible()) return;
@@ -95,14 +95,14 @@ namespace Jatify.UI
             bool up = _enchant.gameObject.activeInHierarchy;
             // our own list, search and filters make way while its window is up (PoV switches Valheim's list and card off itself),
             // so the window sits on the panel's glass like every other tab (user: no dark page behind it)
-            if (up != _enchantUp)
-            {
-                _enchantUp = up;
+            if (up || _enchantUp)
+            {   // every pass while it is up (our parts can be rebuilt under it), and once more when it goes
+                _enchantUp = up; float want = up ? 0f : 1f;
                 foreach (Transform c in g.m_crafting)
                 {
                     if (System.Array.IndexOf(EnchantHides, c.name) < 0) continue;
-                    var cg = c.GetComponent<CanvasGroup>() ?? c.gameObject.AddComponent<CanvasGroup>();
-                    cg.alpha = up ? 0f : 1f; cg.blocksRaycasts = !up;
+                    var cg = c.GetComponent<CanvasGroup>(); if (cg == null) { if (!up) continue; cg = c.gameObject.AddComponent<CanvasGroup>(); }
+                    if (cg.alpha != want) { cg.alpha = want; cg.blocksRaycasts = !up; }
                 }
             }
             if (!up) return;
@@ -126,7 +126,7 @@ namespace Jatify.UI
                     TMP_Text own = null; foreach (Transform c in btn.transform) if (c.name == "Text") { own = c.GetComponent<TMP_Text>(); break; }
                     bool main = btn.transform.parent == _enchant, on = main ? btn.interactable : !btn.interactable;
                     if (own != null && tx.text != own.text) tx.text = own.text;
-                    var fc = on ? Theme.C(main ? th.accent : th.accentSoft) : main || !Cfg.Minimal ? Theme.C(th.raised2) : new Color(0f, 0f, 0f, 0f);   // Minimal: the kinds are a list, lit only where picked
+                    var fc = on ? Theme.C(main ? th.accent : th.accentSoft) : Theme.C(th.raised2);
                     var face = owner.GetComponent<Image>(); if (face != null && face.color != fc) face.color = fc;
                     // a copy keeps pointing at the sprite and font of the load it was copied in: ours of now, if those are gone
                     if (face != null && face.sprite == null) { face.sprite = Kit.Rounded(8); face.type = Image.Type.Sliced; }
@@ -136,7 +136,7 @@ namespace Jatify.UI
                     if (Cfg.Minimal)
                     {   // the list's rows read from the left, as our recipe rows do; the action in our Craft button's size
                         if (main) { if (tx.enableAutoSizing) tx.enableAutoSizing = false; if (tx.fontSize != 15f) tx.fontSize = 15f; }
-                        else { if (tx.fontSize != 13f) tx.fontSize = 13f; if (tx.alignment != TextAlignmentOptions.MidlineLeft) { tx.alignment = TextAlignmentOptions.MidlineLeft; tx.rectTransform.Fill(); tx.rectTransform.offsetMin = new Vector2(10f, 0f); } }
+                        else { if (tx.fontSize != 12f) tx.fontSize = 12f; if (tx.alignment != TextAlignmentOptions.Center) { tx.alignment = TextAlignmentOptions.Center; tx.rectTransform.Fill(); } if (tx.textWrappingMode != TextWrappingModes.NoWrap) tx.textWrappingMode = TextWrappingModes.NoWrap; }
                     }
                     continue;
                 }
@@ -144,10 +144,10 @@ namespace Jatify.UI
             }
         }
 
-        // Minimal, a test (user): PoV's enchant parts laid out as our crafting panel is. Left column: the item kinds as a list
-        // (they were three rows of chips). Right: the item cell with its two costs and PoV's note beside it, the properties list
-        // under them, and the Enchant button at the bottom where Craft sits. The parts and what they do stay PoV's; only where
-        // they are and how big is ours, written when it differs.
+        // Minimal (user, second try): PoV's own arrangement, in our look and on the panel's glass. One line on top: the item
+        // cell, its costs, PoV's note and the Enchant button. Under it the item kinds as chips that flow over two rows, each as
+        // wide as its word. Then the properties list across the whole panel, which is the width PoV wrote its lines for. The
+        // parts and what they do stay PoV's; only where they are and how big is ours, written when it differs.
         private static void Put(RectTransform r, float x, float y, float w, float h, float scale = 1f)
         {
             if (r == null) return;
@@ -158,31 +158,39 @@ namespace Jatify.UI
         }
         private static void EnchantLayout(ThemeData th)
         {
-            float W = _enchant.rect.width, H = _enchant.rect.height, L = 196f, X = L + 22f;
+            float W = _enchant.rect.width, H = _enchant.rect.height;
             var frame = _enchant.Find("Frame") as RectTransform; if (frame == null) return;
             var fi = frame.GetComponent<Image>(); if (fi != null && fi.enabled) fi.enabled = false;
             Put(frame, 0f, 0f, W, H);
-            if (_enchant.Find("jatify-ench-kinds") == null)
-            {
-                var k = Kit.Text(_enchant, "jatify-ench-kinds", "ITEM KIND", Fonts.Mono, 10f, Theme.C(th.mute)); k.characterSpacing = 8f; k.rectTransform.At(14, 12, 180, 14);
-            }
-            var types = frame.Find("Types") as RectTransform;
-            if (types != null)
-            {
-                int n = 0; float row = Mathf.Min(25f, (H - 40f) / Mathf.Max(1, types.childCount));
-                for (int i = 0; i < types.childCount; i++) { var c = types.GetChild(i) as RectTransform; if (c == null || !c.gameObject.activeSelf) continue; Put(c, 0f, n++ * row, L - 6f, row - 1f); }
-                Put(types, 8f, 32f, L - 6f, n * row);
-            }
-            Put(_enchant.Find("PT_EnchantCell") as RectTransform, X, 12f, 64f, 64f, 0.9f);
-            Put(_enchant.Find("PT_EnchantCost0") as RectTransform, X + 70f, 12f, 64f, 64f, 0.72f);
-            Put(_enchant.Find("PT_EnchantCost1") as RectTransform, X + 70f + 52f, 12f, 64f, 64f, 0.72f);
+            var old = _enchant.Find("jatify-ench-kinds"); if (old != null) UnityEngine.Object.Destroy(old.gameObject);   // the first try's column heading
+            // the top line
+            Put(_enchant.Find("PT_EnchantCell") as RectTransform, 12f, 10f, 64f, 64f, 0.9f);
+            Put(_enchant.Find("PT_EnchantCost0") as RectTransform, 80f, 16f, 64f, 64f, 0.72f);
+            Put(_enchant.Find("PT_EnchantCost1") as RectTransform, 132f, 16f, 64f, 64f, 0.72f);
+            const float BtnW = 150f;
+            foreach (Transform c in _enchant) if (c.name == "PT_AnvilButton") { Put((RectTransform)c, W - 12f - BtnW, 22f, BtnW, 34f); break; }
             var why = _enchant.Find("Why") as RectTransform;
             if (why != null)
             {
-                Put(why, X, 76f, W - X - 12f, 30f);
-                var wt = why.GetComponent<TMP_Text>(); if (wt != null) { if (wt.alignment != TextAlignmentOptions.TopLeft) wt.alignment = TextAlignmentOptions.TopLeft; if (wt.textWrappingMode != TextWrappingModes.Normal) wt.textWrappingMode = TextWrappingModes.Normal; }
+                Put(why, 188f, 18f, W - 188f - BtnW - 24f, 44f);
+                var wt = why.GetComponent<TMP_Text>(); if (wt != null) { if (wt.alignment != TextAlignmentOptions.MidlineLeft) wt.alignment = TextAlignmentOptions.MidlineLeft; if (wt.textWrappingMode != TextWrappingModes.Normal) wt.textWrappingMode = TextWrappingModes.Normal; }
             }
-            var list = frame.Find("List") as RectTransform; Put(list, X - 6f, 110f, W - X - 2f, H - 110f - 58f);
+            // the kinds: chips flowing left to right, wrapping at the panel's edge
+            float y = 78f;
+            var types = frame.Find("Types") as RectTransform;
+            if (types != null)
+            {
+                float x = 0f, row = 0f, room = W - 24f;
+                for (int i = 0; i < types.childCount; i++)
+                {
+                    var c = types.GetChild(i) as RectTransform; if (c == null || !c.gameObject.activeSelf) continue;
+                    var t = c.Find("jatify-face/T")?.GetComponent<TMP_Text>(); float w = Mathf.Max(40f, (t != null ? Kit.W(t) : 50f) + 16f);
+                    if (x > 0f && x + w > room) { x = 0f; row += 26f; }
+                    Put(c, x, row, w, 22f); x += w + 4f;
+                }
+                Put(types, 12f, y, room, row + 22f); y += row + 22f + 10f;
+            }
+            var list = frame.Find("List") as RectTransform; Put(list, 8f, y, W - 16f, H - y - 6f);
             if (list != null)
             {
                 var sr = list.GetComponent<ScrollRect>(); if (sr != null && sr.scrollSensitivity != Kit.ScrollSpeed) sr.scrollSensitivity = Kit.ScrollSpeed;
@@ -195,13 +203,11 @@ namespace Jatify.UI
                 }
                 // rows end left of the thumb
                 var vp = list.Find("Viewport") as RectTransform; if (vp != null && vp.offsetMax.x != -10f) vp.offsetMax = new Vector2(-10f, vp.offsetMax.y);
-                // a property's words on two lines when they don't fit one: the rows are narrower here than PoV drew them for
+                // a property's words on one line again, in our font (the first try had wrapped them for a narrow column)
                 foreach (var t in list.GetComponentsInChildren<TMP_Text>(false))
-                    if (t.name == "name" && (t.fontSize > 12.5f || t.textWrappingMode != TextWrappingModes.Normal))
-                    { t.fontSize = 12.5f; if (Fonts.Medium != null) t.font = Fonts.Medium; t.textWrappingMode = TextWrappingModes.Normal; t.overflowMode = TextOverflowModes.Ellipsis; t.lineSpacing = -12f; t.alignment = TextAlignmentOptions.MidlineLeft; }
+                    if (t.name == "name" && (t.fontSize != 13.5f || t.textWrappingMode != TextWrappingModes.NoWrap))
+                    { t.fontSize = 13.5f; if (Fonts.Medium != null) t.font = Fonts.Medium; t.textWrappingMode = TextWrappingModes.NoWrap; t.overflowMode = TextOverflowModes.Ellipsis; t.lineSpacing = 0f; t.alignment = TextAlignmentOptions.MidlineLeft; }
             }
-            // the action: the one copy of the craft button that is the window's own child
-            foreach (Transform c in _enchant) if (c.name == "PT_AnvilButton") { Put((RectTransform)c, X, H - 48f, 200f, 34f); break; }
         }
 
         internal static void Tick()
