@@ -308,12 +308,20 @@ namespace Jatify.UI
             var gi = Kit.IconImg(gb.rectTransform, "repair32", Theme.C(t.dim), 18f); gi.rectTransform.At(7, 7, 18, 18);
             gb.raycastTarget = true; var gbtn = gb.gameObject.AddComponent<Button>(); gbtn.targetGraphic = gf;
             gbtn.onClick.AddListener(() => { InventoryGui.instance?.Hide(); ConfigPage.Show(Root.Canvas.transform, t, false); });
-            if (Cfg.Minimal) gb.rectTransform.anchoredPosition = new Vector2(335f - 12f - 16f, 2f);   // the tab row's right end
+            if (Cfg.Minimal)
+            {   // Minimal: the word "Settings" as the last of the text tabs (user), not a wrench button
+                gb.enabled = false; gf.enabled = false; gi.enabled = false;
+                var st = Kit.Text(gb.rectTransform, "T", "Settings", Fonts.Medium, 13f, Color.white); st.alignment = TextAlignmentOptions.Center;
+                float sw = Kit.W(st) + 2f; gb.rectTransform.anchoredPosition = new Vector2(_minTabsEnd + sw / 2f, 2f); gb.rectTransform.sizeDelta = new Vector2(sw, 56f); st.rectTransform.Fill();
+                var hit = Kit.Img(gb.rectTransform, "jatify-hit", null, Color.clear); hit.rectTransform.Fill(); hit.raycastTarget = true;
+                gbtn.targetGraphic = st; var dim = Theme.C(t.dim); var cb = gbtn.colors; cb.normalColor = dim; cb.highlightedColor = Color.white; cb.pressedColor = dim; cb.selectedColor = dim; cb.colorMultiplier = 1f; gbtn.colors = cb;
+            }
             else if (_eq != null) _l.Own(_eq.MovePvp(info, new Vector2(303f - 16f - 8f - 27f, 37f)));   // PvP left of the settings button (user)
         }
 
         // Minimal: one slim row of text tabs (no tiles or icons), 670 x 56; the open one in the accent with a 2 px underline (PaintTabs);
         // the character name hidden, the settings gear at the row's right end
+        private static float _minTabsEnd;   // where the next text tab would start: "Settings" goes there
         private static void MinimalTabs(RectTransform info, RectTransform panel, List<(RectTransform b, TextMeshProUGUI lt, float w)> laid, ThemeData t)
         {
             panel.sizeDelta = new Vector2(670f, 56f);
@@ -329,7 +337,7 @@ namespace Jatify.UI
             foreach (var (b, lt, _) in laid)
             {
                 foreach (var icn in new[] { "Icon", "Checked", "Image" }) _l.Off(b.Find(icn)?.GetComponent<Graphic>());
-                lt.fontSize = 13f; float w = Kit.W(lt) + 2f, cx = x + w / 2f; x += w + 14f;   // 14 apart: seven tabs and the gear fit in 670
+                lt.fontSize = 13f; float w = Kit.W(lt) + 2f, cx = x + w / 2f; x += w + 14f; _minTabsEnd = x;   // 14 apart: seven tabs and the gear fit in 670
                 _l.Rect(b, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f); r.anchoredPosition = new Vector2(cx, 2f); r.sizeDelta = new Vector2(w, 56f); });
                 lt.rectTransform.At(0, 0, w, 56); lt.alignment = TextAlignmentOptions.Center;
                 var hit = Kit.Img(b, "jatify-hit", null, Color.clear); _l.Own(hit); hit.rectTransform.Fill(); hit.raycastTarget = true;   // the icons are off and the tile is a 2 px line: without this nothing took the click

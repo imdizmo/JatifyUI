@@ -402,7 +402,7 @@ namespace Jatify.UI
                             if (c.localScale.x != 0.45f) c.localScale = UnityEngine.Vector3.one * 0.45f;
                             // Minimal: right beside our settings button at the tab row's end (user); it sat half off the top of the screen
                             var gear = Cfg.Minimal ? info.Find("jatify-gear") as UnityEngine.RectTransform : null;
-                            c.anchoredPosition = gear != null ? gear.anchoredPosition + new UnityEngine.Vector2(36f, 0f) : new UnityEngine.Vector2(175f, 38f);
+                            c.anchoredPosition = gear != null ? gear.anchoredPosition + new UnityEngine.Vector2(gear.sizeDelta.x / 2f + 22f, 0f) : new UnityEngine.Vector2(175f, 38f);
                         }   // its loot filter button: small, on the header's top line, off the tiles
                         else if ((c.name == "Texts" || c.name == "Trophies" || c.name == "Achievements" || c.name == "Skills" || c.name == "PVP") && c.localScale.x != 1f) c.localScale = UnityEngine.Vector3.one;
                     }
