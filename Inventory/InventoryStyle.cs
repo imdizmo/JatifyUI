@@ -1223,7 +1223,8 @@ namespace Jatify.UI
             if (Cfg.Minimal) foreach (var m in new[] { _for.m_player, _for.m_crafting, _for.m_info, Pages.Host }) if (m != null && m.localScale.x != 1f) m.localScale = Vector3.one;
             if (Cfg.Minimal)
             {
-                if (_charShown != Cfg.CharacterWindow.Value && open) _charShown = Cfg.CharacterWindow.Value;   // switched in the settings page too
+                bool wantChar = Cfg.CharacterWindow.Value || LayoutMode.On;   // Layout mode: every window is up, to be placed (user)
+                if (_charShown != wantChar && open) _charShown = wantChar;   // switched in the settings page too
                 ShowCharacter(_charShown); ShowBag(_bagShown);
                 if (_charBtn != null) { var lc = Theme.C(_charShown ? Plugin.Instance.ThemeData.accent : Plugin.Instance.ThemeData.glassLine); if (_charBtn.color != lc) _charBtn.color = lc; }   // the toggle's outline says which
             }

@@ -154,7 +154,7 @@ namespace Jatify.UI
 
             // hotbar: filled slots only, packed from the left; the meads and the power follow its end
             int mask = 0;
-            for (int i = 0; i < 8; i++) { var it = inv.GetItemAt(i, 0); _hot[i].Set(it); _hot[i].Proxy.X = i; _hot[i].Proxy.Y = 0; if (it != null || invOpen) mask |= 1 << i; }   // inventory open: every slot, to drop onto
+            for (int i = 0; i < 8; i++) { var it = inv.GetItemAt(i, 0) ?? Sample(HotSamples, i); _hot[i].Set(it); _hot[i].Proxy.X = i; _hot[i].Proxy.Y = 0; if (it != null || invOpen) mask |= 1 << i; }   // inventory open: every slot, to drop onto
             int shown = 0;
             if (mask != _hotMask)
             {
@@ -170,12 +170,12 @@ namespace Jatify.UI
             bool rows = SpecialRows.On && inv.GetHeight() >= SpecialRows.Start + SpecialRows.Count;
             int s0 = SpecialRows.Start;
             if (_food.gameObject.activeSelf != rows) _food.gameObject.SetActive(rows);
-            for (int i = 0; i < 3; i++) { _foods[i].Set(rows ? inv.GetItemAt(i, s0) : null, Key(0, i), invOpen); _foods[i].Proxy.X = i; _foods[i].Proxy.Y = rows ? s0 : -1; }
+            for (int i = 0; i < 3; i++) { _foods[i].Set(rows ? inv.GetItemAt(i, s0) ?? Sample(FoodSamples, i) : null, Key(0, i), invOpen); _foods[i].Proxy.X = i; _foods[i].Proxy.Y = rows ? s0 : -1; }
             int meads = rows ? 3 : Azu.Drives ? AzuQuickCount(inv) : 0;
             for (int i = 0; i < _meadSlots.Length; i++)
                 if (i < meads)
                 {
-                    _meadSlots[i].Set(rows ? inv.GetItemAt(i, s0 + 2) : inv.GetItemAt(_azu[i].x, _azu[i].y), rows ? Key(2, i) : _azuKeys[i], invOpen);
+                    _meadSlots[i].Set((rows ? inv.GetItemAt(i, s0 + 2) : inv.GetItemAt(_azu[i].x, _azu[i].y)) ?? Sample(MeadSamples, i), rows ? Key(2, i) : _azuKeys[i], invOpen);
                     _meadSlots[i].Proxy.X = rows ? i : _azu[i].x; _meadSlots[i].Proxy.Y = rows ? s0 + 2 : _azu[i].y;
                 }
             if (meads != _meadCount)
@@ -194,7 +194,7 @@ namespace Jatify.UI
             bool alt = AltHeld || ZInput.GetKey(KeyCode.LeftAlt, false) || ZInput.GetKey(KeyCode.RightAlt, false);
             bool tools = (alt || invOpen) && rows;   // inventory open: shown, to drop onto
             if (_tools.gameObject.activeSelf != tools) _tools.gameObject.SetActive(tools);
-            if (tools) for (int i = 0; i < 4; i++) { var it = inv.GetItemAt(i, s0 + 1); _tool[i].Set(it); _tool[i].Key(Key(1, i)); _tool[i].Proxy.X = i; _tool[i].Proxy.Y = s0 + 1; }
+            if (tools) for (int i = 0; i < 4; i++) { var it = inv.GetItemAt(i, s0 + 1) ?? Sample(ToolSamples, i); _tool[i].Set(it); _tool[i].Key(Key(1, i)); _tool[i].Proxy.X = i; _tool[i].Proxy.Y = s0 + 1; }
             if (tools != _up) { _up = tools; _vitals.At(HotX, tools ? VitUp : VitDown, VitW, VitH); Layout.Apply("vitals", _vitals); _pipsRoot.At(HotX, tools ? VitUp : VitDown, 96f, 30f); Layout.Apply("food-pips", _pipsRoot); }
             bool vitOff = invOpen && !LayoutMode.On;   // Layout mode: shown whatever is open, to be placed
             if (_pipsRoot.gameObject.activeSelf == vitOff) _pipsRoot.gameObject.SetActive(!vitOff);
@@ -205,6 +205,20 @@ namespace Jatify.UI
             if (se != null) { if (_powerIcon.sprite != se.m_icon) _powerIcon.sprite = se.m_icon; _powerCd.fillAmount = cd > 0f ? Mathf.Clamp01(cd / Mathf.Max(1f, se.m_cooldown)) : 0f; }
         }
 
+        // Layout mode (user: everything shown as filled): a stand-in item in every empty slot of the bars, so each bar is seen
+        // at its full size while it is placed. Icons only: nothing is added to the bag, and nothing shows outside Layout mode.
+        private static readonly string[] HotSamples = { "SwordIron", "ShieldBanded", "Bow", "AxeIron", "PickaxeIron", "Torch", "KnifeFlint", "SpearBronze" },
+            ToolSamples = { "Hammer", "Hoe", "Cultivator", "AxeStone", "PickaxeAntler", "FishingRod", "Torch", "PickaxeBronze" },
+            FoodSamples = { "CookedMeat", "QueensJam", "CarrotSoup" }, MeadSamples = { "MeadHealthMinor", "MeadStaminaMinor", "MeadPoisonResist" },
+            ArrowSamples = { "ArrowWood", "ArrowFlint", "ArrowFire" };
+        private static readonly Dictionary<string, ItemDrop.ItemData> _samples = new Dictionary<string, ItemDrop.ItemData>();
+        private static ItemDrop.ItemData Sample(string[] set, int i)
+        {
+            if (!LayoutMode.On || ObjectDB.instance == null) return null;
+            string name = set[((i % set.Length) + set.Length) % set.Length];
+            if (!_samples.TryGetValue(name, out var it)) _samples[name] = it = ObjectDB.instance.GetItemPrefab(name)?.GetComponent<ItemDrop>()?.m_itemData;
+            return it;
+        }
         private readonly List<Mini> _pl = new List<Mini>(), _pr = new List<Mini>(); private readonly System.Text.StringBuilder _pk = new System.Text.StringBuilder();
         private void PovBars(Player p, bool invOpen)
         {
@@ -214,11 +228,11 @@ namespace Jatify.UI
             foreach (var m in _povFood) m.Rt.gameObject.SetActive(false); foreach (var m in _povPots) m.Rt.gameObject.SetActive(false);
             foreach (var c in Pov.HudCells(p))
             {
-                if (!c.Open || c.Item == null && !invOpen) continue;
+                if (!c.Open && !LayoutMode.On || c.Item == null && !invOpen && !LayoutMode.On) continue;   // Layout mode: every cell, locked ones too
                 Mini m = c.Kind == "Arrow" && c.Index < 3 ? _povArrows[c.Index] : c.Kind == "Tool" && c.Index < 8 ? _povTools[c.Index]
                     : c.Kind == "Food" && c.Index < 3 ? _povFood[c.Index] : c.Kind == "Potion" && c.Index < 3 ? _povPots[c.Index] : null;
                 if (m == null) continue;
-                m.Set(c.Item, c.Key, invOpen); m.Proxy.X = c.Pos.x; m.Proxy.Y = c.Pos.y; m.Rt.gameObject.SetActive(true);
+                m.Set(c.Item ?? Sample(c.Kind == "Arrow" ? ArrowSamples : c.Kind == "Tool" ? ToolSamples : c.Kind == "Food" ? FoodSamples : MeadSamples, c.Index), c.Key, invOpen); m.Proxy.X = c.Pos.x; m.Proxy.Y = c.Pos.y; m.Rt.gameObject.SetActive(true);
                 if (c.Kind == "Arrow") arrows++; else if (c.Kind == "Food") foods++;
                 (c.Kind == "Arrow" || c.Kind == "Tool" ? _pl : _pr).Add(m); _pk.Append(c.Kind[0]).Append(c.Index);
             }

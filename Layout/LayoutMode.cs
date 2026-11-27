@@ -46,13 +46,17 @@ namespace Jatify.UI
         internal static int ExitFrame = -1;   // the Esc that closed Layout mode doesn't also reach Valheim that frame
         private static RectTransform _overlay;
         private static readonly Dictionary<string, (Image line, TextMeshProUGUI label)> _movers = new Dictionary<string, (Image, TextMeshProUGUI)>();
-        private static Vector2 _grab; private static bool _moved;
+        private static Vector2 _grab; private static bool _moved, _openedInv;
 
         internal static void Enter()
         {
             if (On || !Cfg.Minimal || Root.Canvas == null) return;
             ConfigPage.Open?.Close();
             On = true; Selected = null;   // undo steps come from what is done in it (drags, the card, resets), not from opening it
+            // every window is shown while it is on, whatever was open (user): the inventory with its Character, Bag and Crafting
+            // windows and the tab row; closed again on the way out if it was closed before
+            _openedInv = !InventoryGui.IsVisible() && InventoryGui.instance != null && Player.m_localPlayer != null;
+            if (_openedInv) InventoryGui.instance.Show(null);
             _overlay = Kit.Node(Root.Canvas.transform, "jatify-layout"); _overlay.Fill();
             var cv = _overlay.gameObject.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = 30600;   // over the banners and the build menu (30500)
             _overlay.gameObject.AddComponent<GraphicRaycaster>();
@@ -71,6 +75,7 @@ namespace Jatify.UI
         {
             if (!On) return;
             On = false; Selected = null; ExitFrame = Time.frameCount; PieceCard.Current?.Close(); LayoutPanel.Current?.Close();
+            if (_openedInv && InventoryGui.instance != null && InventoryGui.IsVisible()) InventoryGui.instance.Hide(); _openedInv = false;
             Layout.Samples(false); NameplatePreview.Show(false);
             LayoutStore.Save(); Layout.ReapplyAll();   // ghosts back to their real opacity
             if (_overlay != null) Object.Destroy(_overlay.gameObject);
