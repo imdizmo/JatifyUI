@@ -28,8 +28,10 @@ namespace Jatify.UI
             ("Messages", new[] { "notices", "banners", "tracker", "raid", "save", "hover" }, new[] { "HUD.Messages", "HUD.SkillBanner", "HUD.AchievementBanners", "HUD.AchievementTracker", "HUD.TrackerCollapsed", "HUD.PickupFloat", "HUD.UnlockNotices", "HUD.Timers" }),
             ("Other", new[] { "flags", "piece-health", "action", "ship" }, new[] { "Automation.Smelters", "Automation.AreaPickup", "Automation.AreaRadius", "Automation.AreaSameOnly", "Grave.ReequipGear", "Grave.ReequipWhat", "Grave.CompassMarker", "Grave.PickupOnTouch" }),
         };
+        private static readonly (string token, string label)[] General = { ("accent", "Accent"), ("glass", "Panels"), ("text", "Text") },
+            Vitals = { ("health", "Health"), ("stamina", "Stamina"), ("eitr", "Eitr") };
         private const float W = 840f, H = 560f, Left = 190f;
-        private readonly RectTransform _root, _content; private readonly ThemeData _t;
+        private readonly RectTransform _root, _content; private ThemeData _t;
         private readonly List<(Image fill, TextMeshProUGUI text)> _kindBtns = new List<(Image, TextMeshProUGUI)>();
         private int _kind = 1;
         private static Vector2? _at;
@@ -130,6 +132,24 @@ namespace Jatify.UI
                 else continue;
                 string about = e.Description?.Description;
                 if (!string.IsNullOrEmpty(about)) { var n = Kit.Text(_content, "About", about, Fonts.Medium, 11.5f, Theme.C(_t.mute)); n.textWrappingMode = TextWrappingModes.Normal; float h = n.GetPreferredValues(about, w - 60f, 0f).y; n.rectTransform.At(42, y - 4f, w - 60f, h); y += h + 6f; }
+            }
+            // the colours that belong with this kind (user), as the settings page's Colours has them: a swatch that opens the picker
+            var cols = _kind == 0 ? General : Kinds[_kind].name == "Health and food" ? Vitals : null;
+            if (cols != null)
+            {
+                y = Head("Colours", y + (y > 10f ? 8f : 0f));
+                foreach (var (token, label) in cols)
+                {
+                    var f = typeof(ThemeData).GetField(token); string hex = f != null ? f.GetValue(_t) as string : null; if (hex == null) continue;
+                    var l = Kit.Text(_content, "Label", label, Fonts.Medium, 13f, Theme.C(_t.dim)); l.rectTransform.At(14, y, 200, 30); l.alignment = TextAlignmentOptions.MidlineLeft;
+                    var (sw, swf) = Kit.Box(_content, "Swatch", Theme.C(hex), Theme.C(_t.line2), 7); sw.rectTransform.At(220, y + 2, 70, 26); sw.raycastTarget = true;
+                    var hx = Kit.Text(_content, "Hex", hex, Fonts.Mono, 12f, Theme.C(_t.mute)); hx.rectTransform.At(300, y, 120, 30); hx.alignment = TextAlignmentOptions.MidlineLeft;
+                    string tk = token, lb = label;
+                    var btn = sw.gameObject.AddComponent<Button>(); btn.targetGraphic = swf;
+                    btn.onClick.AddListener(() => ColourPicker.Show(_root, _t, tk, lb, tk == "glass", v => { Plugin.Instance.SetColour(tk, v); _t = Plugin.Instance.ThemeData; Fill(); }));
+                    y += 34f;
+                }
+                y = Note("The whole UI uses these: there is one accent, one panel fill and one text colour, not one per kind of piece.", y, w);
             }
             if (_content.childCount == 0) y = Note("Nothing to set here yet: none of these pieces has been on screen in this session.", y, w);
             _content.sizeDelta = new Vector2(0f, y + 8f);
