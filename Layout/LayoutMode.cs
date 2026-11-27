@@ -75,7 +75,7 @@ namespace Jatify.UI
         internal static void Exit()
         {
             if (!On) return;
-            On = false; Selected = null; Hidden.Clear(); ExitFrame = Time.frameCount; PieceCard.Current?.Close(); LayoutPanel.Current?.Close();
+            On = false; Selected = null; Hidden.Clear(); ExitFrame = Time.frameCount; PieceCard.Current?.Close(); LayoutOptions.Current?.Close(); LayoutPanel.Current?.Close();
             if (_openedInv && InventoryGui.instance != null && InventoryGui.IsVisible()) InventoryGui.instance.Hide(); _openedInv = false;
             Layout.Samples(false); NameplatePreview.Show(false);
             LayoutStore.Save(); Layout.ReapplyAll();   // ghosts back to their real opacity

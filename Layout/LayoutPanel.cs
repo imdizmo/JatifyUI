@@ -29,6 +29,7 @@ namespace Jatify.UI
             _snap = Btn("Snap to pieces", ref x, 130, () => { LayoutStore.Data.snapPieces = !LayoutStore.Data.snapPieces; Paint(); });
             Btn("Undo", ref x, 64, () => { if (LayoutStore.Undo()) { Layout.ReapplyAll(); if (LayoutMode.Selected != null) LayoutMode.Select(LayoutMode.Selected); } });
             _reset = Btn("Reset all", ref x, 132, () => { if (Time.unscaledTime - _resetAsk < 3f) { ResetAll(); _resetAsk = -10f; } else _resetAsk = Time.unscaledTime; });
+            Btn("Options", ref x, 84, () => LayoutOptions.Toggle(overlay));
             Btn("Done", ref x, 64, LayoutMode.Exit, true);
             var cv = Layout.Canvas; _bar.At((cv.x - x - 4f) / 2f, 80f, x + 4f, 64f);   // under the compass
             var hint = Kit.Text(_bar, "Hint", "Drag to move · click for size and opacity · Shift + right-click hides for now · Ctrl + right-click resets", Fonts.Medium, 10.5f, Theme.C(t.mute));
@@ -36,6 +37,8 @@ namespace Jatify.UI
             // both panels can be dragged out of the way by their background (user); where they were left holds for the session
             if (_barAt.HasValue) _bar.anchoredPosition = _barAt.Value;
             bar.gameObject.AddComponent<PanelDrag>().Moved = at => _barAt = at;
+            // both panels over the movers, which are made later in the same overlay and covered them
+            var bc = bar.gameObject.AddComponent<Canvas>(); bc.overrideSorting = true; bc.sortingOrder = 30610; bar.gameObject.AddComponent<GraphicRaycaster>();
 
             var (list, _) = Kit.Box(overlay, "jatify-layout-list", Theme.C(t.glass), Theme.C(t.glassLine), 12); list.raycastTarget = true; _list = list.rectTransform;
             var title = Kit.Text(_list, "Title", "Show while arranging", Fonts.Bold, 14f, Color.white); title.rectTransform.At(14, 10, 200, 22);
@@ -46,11 +49,12 @@ namespace Jatify.UI
             _list.At(cv.x - 280f, 280f, 260f, h); view.At(6, 38, 248, h - 46f);   // under the minimap
             if (_listAt.HasValue) _list.anchoredPosition = _listAt.Value;
             list.gameObject.AddComponent<PanelDrag>().Moved = at => _listAt = at;
+            var lc = list.gameObject.AddComponent<Canvas>(); lc.overrideSorting = true; lc.sortingOrder = 30610; list.gameObject.AddComponent<GraphicRaycaster>();
             Rows();
             SetGrid(LayoutStore.Data.grid, LayoutStore.Data.gridSize);
         }
         private static Vector2? _barAt, _listAt;
-        private sealed class PanelDrag : MonoBehaviour, UnityEngine.EventSystems.IDragHandler, UnityEngine.EventSystems.IBeginDragHandler
+        internal sealed class PanelDrag : MonoBehaviour, UnityEngine.EventSystems.IDragHandler, UnityEngine.EventSystems.IBeginDragHandler
         {
             internal System.Action<Vector2> Moved;
             public void OnBeginDrag(UnityEngine.EventSystems.PointerEventData e) { }
