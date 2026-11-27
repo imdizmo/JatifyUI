@@ -20,7 +20,7 @@ namespace Jatify.UI
         {
             ("General", new string[0], new[] { "Panels.Knotwork", "HUD.JatifyCursor", "HUD.CursorSize", "HUD.KeyHints", "HUD.TitleScreen", "Start Screen.TitleMenu", "Start Screen.CharacterScreen", "Start Screen.TitleParty", "Start Screen.LoadingScreen" }),
             ("Action bars", new[] { "hotbar", "tools", "food", "meads", "power", "abilities" }, new[] { "HUD.ActionBarPanels", "HUD.PowerPanel", "Inventory.BarsCollapsed" }),
-            ("Health and food", new[] { "vitals", "food-pips", "stagger" }, new[] { "HUD.AlertFlash" }),
+            ("Health and food", new[] { "vitals", "stamina", "eitr", "gauges", "food-pips", "stagger" }, new[] { "HUD.AlertFlash" }),
             ("Buffs and debuffs", new[] { "buffs", "debuffs" }, new[] { "HUD.FoodTimersAsBuffs", "HUD.BuffFrames" }),
             ("Maps", new[] { "minimap", "compass", "pov-level" }, new[] { "Look.Minimap", "Look.Compass", "HUD.MinimapPanel", "HUD.CompassMinimal", "HUD.RealClock", "Compass.ShowPins", "Compass.ShowNames", "Compass.PinRange", "Map.PinScale", "Map.NameScale", "Map.ZoomIn", "Map.HideOverlapNames", "Map.OreDetect", "Map.DungeonDetect", "Map.OreRadius" }),
             ("Nameplates", new[] { "nameplates", "boss", "mount" }, new[] { "Look.Nameplates", "HUD.Nameplates", "HUD.NameplateScale", "HUD.NameplateOrnaments", "HUD.NameplateNumbers", "HUD.BossIcon", "HUD.TargetHealth", "HUD.DamageNumbers" }),

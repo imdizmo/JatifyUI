@@ -38,11 +38,9 @@ namespace Jatify.UI
 
         internal readonly RectTransform Root;
         private readonly ThemeData _t;
-        private readonly RectTransform _vitals, _power, _pipsRoot;
+        private readonly RectTransform _power, _pipsRoot; private readonly Vitals _vit;
         internal readonly RectTransform Abilities;   // EpicLoot's ability circles, after the power (EpicAbilities builds into it)
-        private readonly Image _hp, _st, _ei, _powerIcon, _powerCd;
-        private readonly Image[] _gauge = new Image[3];   // adrenaline (trinkets) and mod gauges: the row under stamina, shared with Eitr
-        private readonly TextMeshProUGUI _hpNum;
+        private readonly Image _powerIcon, _powerCd;
         private readonly Pip[] _pips = new Pip[3];
         // the action bars (hotbar, tools, food, meads, another mod's): each a Bar laid out from its own Layout options
         private readonly Dictionary<string, Bar> _bars = new Dictionary<string, Bar>();
@@ -72,17 +70,10 @@ namespace Jatify.UI
             Root = Kit.Node(root, "Bottom");
             Root.anchorMin = Root.anchorMax = Root.pivot = new Vector2(0.5f, 0f); Root.anchoredPosition = Vector2.zero; Root.sizeDelta = new Vector2(1920f, 260f);
 
-            _vitals = Kit.Node(Root, "Vitals").At(HotX, VitDown, VitW, VitH);
+            _vit = new Vitals(Root, t, HotX, VitDown);
             // the food you have eaten: its own block over the bars, so Layout mode can move it and switch it off by itself (user)
             _pipsRoot = Kit.Node(Root, "FoodPips").At(HotX, VitDown, 96f, 30f);
             for (int i = 0; i < 3; i++) _pips[i] = new Pip(_pipsRoot, i * 32f);
-            _hpNum = Kit.Text(_vitals, "HpNumber", "", Fonts.Mono, 11.5f, Color.white); _hpNum.alignment = TextAlignmentOptions.MidlineRight; _hpNum.richText = true;
-            _hpNum.rectTransform.At(VitW - 160f, 8f, 160f, 18f);
-            _hp = Bar(_vitals, "Health", 34f, 6f, new Color(0.898f, 0.282f, 0.302f));
-            _st = Bar(_vitals, "Stamina", 46f, 4f, new Color(0.961f, 0.725f, 0.259f));
-            _ei = Bar(_vitals, "Eitr", 56f, 4f, Theme.C(t.eitr));
-            for (int i = 0; i < _gauge.Length; i++) { _gauge[i] = Bar(_vitals, "Gauge", 56f, 4f, Theme.C(t.ember)); _gauge[i].transform.parent.gameObject.SetActive(false); }
-
             _power = Kit.Node(Root, "Power");
             var div = Kit.Img(_power, "Divider", null, new Color(1f, 1f, 1f, 0.18f)); div.rectTransform.At(0f, 8f, 1f, 30f);
             _powerIcon = Kit.Img(_power, "Icon", null, Color.white, false); _powerIcon.rectTransform.At(19f, 0f, 34f, 34f); _powerIcon.preserveAspect = true;
@@ -91,47 +82,15 @@ namespace Jatify.UI
             var pk = Kit.Text(_power, "Key", "F", Fonts.Mono, 10f, new Color(1f, 1f, 1f, 0.72f)); pk.alignment = TextAlignmentOptions.Center; pk.rectTransform.At(19f, 38f, 34f, 12f);
             Abilities = Kit.Node(Root, "Abilities");
             Layout.SampleFor("food-pips", on => _sampleFood = on);
-            Layout.Apply("vitals", _vitals); Layout.Apply("food-pips", _pipsRoot); Current = this;   // the bars: built on the first Tick, when their slot counts are known
-        }
-
-        // a slim bar: a dark track and its fill, no label
-        private static Image Bar(RectTransform parent, string name, float y, float h, Color color)
-        {
-            var track = Kit.Panel(parent, name, new Color(0f, 0f, 0f, 0.42f), h / 2f); track.rectTransform.At(0f, y, VitW, h);
-            var fill = Kit.Panel(track.rectTransform, "Value", color, h / 2f); var r = fill.rectTransform;
-            r.anchorMin = Vector2.zero; r.anchorMax = new Vector2(1f, 1f); r.offsetMin = r.offsetMax = Vector2.zero;
-            return fill;
-        }
-        private static void Fill(Image f, float k)
-        {
-            k = Mathf.Clamp01(k); var r = f.rectTransform;
-            if (!Mathf.Approximately(r.anchorMax.x, k)) r.anchorMax = new Vector2(k, 1f);
-            if (f.enabled != k > 0f) f.enabled = k > 0f;
+            Layout.Apply("food-pips", _pipsRoot); Current = this;   // the bars: built on the first Tick, when their slot counts are known
         }
 
         // HudView.Gauges: the fill of each gauge that's up, in order
-        internal void Gauges(List<float> ks)
-        {
-            bool eitr = _ei.transform.parent.gameObject.activeSelf; int cells = ks.Count + (eitr ? 1 : 0);
-            float gap = 6f, w = cells > 0 ? (VitW - gap * (cells - 1)) / cells : VitW; int c = 0;
-            ((RectTransform)_ei.transform.parent).At(0f, 56f, eitr ? w : VitW, 4f); if (eitr) c = 1;
-            for (int i = 0; i < _gauge.Length; i++)
-            {
-                var track = _gauge[i].transform.parent.gameObject; bool on = i < ks.Count;
-                if (track.activeSelf != on) track.SetActive(on);
-                if (on) { ((RectTransform)track.transform).At(c++ * (w + gap), 56f, w, 4f); Fill(_gauge[i], ks[i]); }
-            }
-        }
+        internal void Gauges(List<float> ks) => _vit.Gauges(ks);
 
         internal void Tick(Player p, Inventory inv, bool invOpen)
         {
-            // vitals
-            float maxE = p.GetMaxEitr();
-            Fill(_hp, p.GetHealth() / Mathf.Max(1f, p.GetMaxHealth())); Fill(_st, p.GetStamina() / Mathf.Max(1f, p.GetMaxStamina()));
-            if (_ei.transform.parent.gameObject.activeSelf != maxE > 0f) _ei.transform.parent.gameObject.SetActive(maxE > 0f);
-            if (maxE > 0f) Fill(_ei, p.GetEitr() / maxE);
-            int hp = Mathf.CeilToInt(p.GetHealth()), hpMax = Mathf.CeilToInt(p.GetMaxHealth());
-            if (hp != _shownHp || hpMax != _shownMax) { _shownHp = hp; _shownMax = hpMax; _hpNum.text = $"{hp} <color=#FFFFFFB3>/ {hpMax}</color>"; }
+            _vit.Tick(p, invOpen);
             var foods = p.GetFoods();
             if (_sampleFood && foods.Count == 0) foods = SampleFoods();   // Layout mode: three stand-ins above the health bar
             for (int i = 0; i < 3; i++) _pips[i].Set(i < foods.Count ? foods[i] : null);
@@ -139,7 +98,7 @@ namespace Jatify.UI
             Bars(p, inv, invOpen);
             bool vitOff = invOpen && !LayoutMode.On;   // Layout mode: shown whatever is open, to be placed
             if (_pipsRoot.gameObject.activeSelf == vitOff) _pipsRoot.gameObject.SetActive(!vitOff);
-            if (_vitals.gameObject.activeSelf == vitOff) _vitals.gameObject.SetActive(!vitOff);   // inventory open: the bars are for dropping onto; the vitals would sit under the crafting window
+
 
             p.GetGuardianPowerHUD(out var se, out var cd);
             if (_power.gameObject.activeSelf != (se != null)) _power.gameObject.SetActive(se != null);
@@ -265,7 +224,7 @@ namespace Jatify.UI
             }
             // the health bars make room for a tools bar shown above the hotbar, while neither has been placed by the player
             bool up = !Pov.Drives && tools != null && tools.Visible && (alt || invOpen || !Layout.On("tools", "heldonly")) && LayoutStore.Get("tools") == null && LayoutStore.Get("vitals") == null;
-            if (up != _up) { _up = up; _vitals.At(HotX, up ? VitUp : VitDown, VitW, VitH); Layout.Apply("vitals", _vitals); _pipsRoot.At(HotX, up ? VitUp : VitDown, 96f, 30f); Layout.Apply("food-pips", _pipsRoot); }
+            if (up != _up) { _up = up; _vit.Home(HotX, up ? VitUp : VitDown); _pipsRoot.At(HotX, up ? VitUp : VitDown, 96f, 30f); Layout.Apply("food-pips", _pipsRoot); }
         }
 
         private readonly Es.Slot?[][] _es = { new Es.Slot?[8], new Es.Slot?[8], new Es.Slot?[8] };   // ExtraSlots: quick, food, ammo
