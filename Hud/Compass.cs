@@ -17,7 +17,8 @@ namespace Jatify.UI
         private readonly float W;   // 580, or 480 in the Minimal look
         internal readonly bool MinimalBuilt;
         // the Minimal look always has its compass; any other look by the setting
-        internal static bool WantMinimal => Cfg.Min(Cfg.CompassStyle) || Cfg.CompassMinimal != null && Cfg.CompassMinimal.Value;
+        // the piece HUD: the band is the piece's option; the old Classic HUD: the CompassMinimal setting
+        internal static bool WantMinimal => Cfg.Minimal ? !Layout.On("compass", "band") : Cfg.CompassMinimal != null && Cfg.CompassMinimal.Value;
         private readonly RectTransform _root;
         internal RectTransform Root => _root;
         private readonly RectTransform[] _ticks = new RectTransform[72];
@@ -36,8 +37,9 @@ namespace Jatify.UI
 
         internal Compass(Transform parent, ThemeData t)
         {
+            if (Cfg.Minimal) Layout.Options("compass", PieceOption.Slide("width", "Width", 480f, 240f, 1200f), PieceOption.Switch("band", "Band and ticks", false));
             bool min = MinimalBuilt = WantMinimal;   // Minimal (the look, or the setting): one faint line, letters only, no band or ticks, 480 wide
-            W = min ? 480f : 580f;
+            W = Cfg.Minimal ? Layout.Opt("compass", "width") : min ? 480f : 580f;
             _root = Kit.Node(parent, "Compass");
             _root.anchorMin = _root.anchorMax = _root.pivot = new Vector2(0.5f, 1f);
             _root.anchoredPosition = new Vector2(0f, min ? -6f : -12f); _root.sizeDelta = new Vector2(W, 62f);

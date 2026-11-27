@@ -22,13 +22,14 @@ namespace Jatify.UI
             ("Action bars", new[] { "hotbar", "tools", "food", "meads", "power", "abilities" }, new[] { "HUD.ActionBarPanels", "HUD.PowerPanel", "Inventory.BarsCollapsed" }),
             ("Health and food", new[] { "vitals", "stamina", "eitr", "gauges", "food-pips", "stagger" }, new[] { "HUD.AlertFlash" }),
             ("Buffs and debuffs", new[] { "buffs", "debuffs" }, new[] { "HUD.FoodTimersAsBuffs", "HUD.BuffFrames" }),
-            ("Maps", new[] { "minimap", "compass", "pov-level" }, new[] { "Look.Minimap", "Look.Compass", "HUD.MinimapPanel", "HUD.CompassMinimal", "HUD.RealClock", "Compass.ShowPins", "Compass.ShowNames", "Compass.PinRange", "Map.PinScale", "Map.NameScale", "Map.ZoomIn", "Map.HideOverlapNames", "Map.OreDetect", "Map.DungeonDetect", "Map.OreRadius" }),
-            ("Nameplates", new[] { "nameplates", "boss", "mount" }, new[] { "Look.Nameplates", "HUD.Nameplates", "HUD.NameplateScale", "HUD.NameplateOrnaments", "HUD.NameplateNumbers", "HUD.BossIcon", "HUD.TargetHealth", "HUD.DamageNumbers" }),
+            ("Maps", new[] { "minimap", "compass", "pov-level" }, new[] { "HUD.MinimapPanel", "HUD.CompassMinimal", "HUD.RealClock", "Compass.ShowPins", "Compass.ShowNames", "Compass.PinRange", "Map.PinScale", "Map.NameScale", "Map.ZoomIn", "Map.HideOverlapNames", "Map.OreDetect", "Map.DungeonDetect", "Map.OreRadius" }),
+            ("Nameplates", new[] { "nameplates", "boss", "mount" }, new[] { "HUD.Nameplates", "HUD.NameplateScale", "HUD.NameplateOrnaments", "HUD.NameplateNumbers", "HUD.BossIcon", "HUD.TargetHealth", "HUD.DamageNumbers" }),
             ("Bags and windows", new[] { "inventory", "character", "crafting", "tabs", "pages", "chest", "build" }, new[] { "Inventory.CharacterWindow", "Inventory.CharacterView", "Inventory.CharacterIdle", "Inventory.ExtraRows", "Inventory.GearCollapsed", "Inventory.PickupOrder", "Inventory.InstantEquip", "Inventory.UtilityTogether", "Inventory.ConfirmDelete", "Inventory.TooltipKeys", "Inventory.ChestRange", "Inventory.CraftFromChests", "Inventory.BuildFromChests", "Inventory.LighterCoins", "Inventory.CoinWeight", "Crafting.CraftQueue", "Compendium.ShowUndiscovered" }),
             ("Messages", new[] { "notices", "banners", "tracker", "raid", "save", "hover" }, new[] { "HUD.Messages", "HUD.SkillBanner", "HUD.AchievementBanners", "HUD.AchievementTracker", "HUD.TrackerCollapsed", "HUD.PickupFloat", "HUD.UnlockNotices", "HUD.Timers" }),
             ("Other", new[] { "flags", "piece-health", "action", "ship" }, new[] { "Automation.Smelters", "Automation.AreaPickup", "Automation.AreaRadius", "Automation.AreaSameOnly", "Grave.ReequipGear", "Grave.ReequipWhat", "Grave.CompassMarker", "Grave.PickupOnTouch" }),
         };
-        private static readonly string[] ClassicOnly = { "HUD.PowerPanel", "HUD.CompassMinimal", "HUD.KeyHints", "Inventory.GearCollapsed", "Inventory.BarsCollapsed" };
+        // settings the piece HUD replaced with a piece's own options (or that only the old Classic HUD reads): not listed with it
+        private static readonly string[] ClassicOnly = { "HUD.PowerPanel", "HUD.CompassMinimal", "HUD.KeyHints", "Inventory.GearCollapsed", "Inventory.BarsCollapsed", "HUD.BuffFrames", "HUD.ActionBarPanels", "HUD.MinimapPanel", "HUD.NameplateScale", "HUD.NameplateOrnaments", "HUD.NameplateNumbers" };
         private static readonly (string token, string label)[] General = { ("accent", "Accent"), ("glass", "Panels"), ("text", "Text") },
             Vitals = { ("health", "Health"), ("stamina", "Stamina"), ("eitr", "Eitr") };
         // the pieces of a kind; the action bars also those that exist only with another mod, and the bars other mods added
@@ -136,7 +137,7 @@ namespace Jatify.UI
             {
                 var e = Entry(path); if (e == null) continue;
                 // a setting that only does something in the Classic look is left out while its part is Minimal (user: ticking it changed nothing)
-                if (Array.IndexOf(ClassicOnly, path) >= 0 && (path == "HUD.MinimapPanel" ? Cfg.Min(Cfg.MinimapStyle) : path == "HUD.CompassMinimal" ? Cfg.Min(Cfg.CompassStyle) : Cfg.Minimal)) { classicOnly++; continue; }
+                if (Array.IndexOf(ClassicOnly, path) >= 0 && Cfg.Minimal) { classicOnly++; continue; }
                 var type = e.SettingType; string label = Words(e.Definition.Key); float y0 = y;
                 if (type == typeof(bool)) { if (!any) { y = Head("Settings", y + (y > 10f ? 8f : 0f)); any = true; } y = Check(label, y, (bool)e.BoxedValue, v => { e.BoxedValue = v; Layout.Changed(); }); }
                 else if (type.IsEnum)
@@ -159,7 +160,7 @@ namespace Jatify.UI
                 string about = e.Description?.Description;
                 if (!string.IsNullOrEmpty(about)) { var n = Kit.Text(_content, "About", about, Fonts.Medium, 11.5f, Theme.C(_t.mute)); n.textWrappingMode = TextWrappingModes.Normal; float h = n.GetPreferredValues(about, w - 60f, 0f).y; n.rectTransform.At(42, y - 4f, w - 60f, h); y += h + 6f; }
             }
-            if (classicOnly > 0) y = Note(classicOnly == 1 ? "One more setting here is for the Classic look only, so it is not shown." : classicOnly + " more settings here are for the Classic look only, so they are not shown.", y + 4f, w);
+            if (classicOnly > 0) y = Note(classicOnly == 1 ? "One more setting here became an option of the pieces above." : classicOnly + " more settings here became options of the pieces above.", y + 4f, w);
             // the colours that belong with this kind (user), as the settings page's Colours has them: a swatch that opens the picker
             var cols = _kind == 0 ? General : Kinds[_kind].name == "Health and food" ? Vitals : null;
             if (cols != null)

@@ -24,8 +24,10 @@ namespace Jatify.UI
 
         internal MinimapFrame(Transform parent, ThemeData t)
         {
-            _t = t; bool min = MinimalBuilt = Cfg.Min(Cfg.MinimapStyle);
-            if (min) { W = 168f; Map = 168f; Pad = 0f; }
+            // the piece HUD: the map's size, the lines under it and the card are the piece's options; the old Classic HUD keeps its fixed frame
+            if (Cfg.Minimal) Layout.Options("minimap", PieceOption.Slide("size", "Map size", 168f, 120f, 360f), PieceOption.Switch("full", "Coordinates, clock and wind", false), PieceOption.Switch("card", "Card behind it", false));
+            _t = t; bool min = MinimalBuilt = Cfg.Minimal && !Layout.On("minimap", "full");
+            if (Cfg.Minimal) { Map = Layout.Opt("minimap", "size"); Pad = min ? 0f : 8f; W = Map + 2f * Pad; }
             var (line, fill) = Kit.Box(parent, "Minimap", Theme.C(t.glass), Theme.C(t.glassLine), 12);
             _root = line.rectTransform; _panelLine = line; _panelFill = fill;
             _root.anchorMin = _root.anchorMax = _root.pivot = new Vector2(1f, 1f);
@@ -67,7 +69,7 @@ namespace Jatify.UI
         }
         private void TickPanel()
         {
-            int on = Cfg.MinimapPanel != null && Cfg.MinimapPanel.Value ? 1 : 0; if (on == _panel) return; _panel = on;   // the Minimal look: never a card
+            int on = (Cfg.Minimal ? Layout.On("minimap", "card") : Cfg.MinimapPanel != null && Cfg.MinimapPanel.Value) ? 1 : 0; if (on == _panel) return; _panel = on;   // the Minimal look: never a card
             _panelLine.color = on == 1 ? Theme.C(_t.glassLine) : Color.clear; _panelFill.color = on == 1 ? Theme.C(_t.glass) : Color.clear;
             // with no card behind them the lines read against the world (user: unreadable; a strip behind them, no): white with a
             // solid dark outline and shadow

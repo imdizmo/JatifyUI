@@ -125,6 +125,7 @@ namespace Jatify.UI
                 _buffs.anchoredPosition = new Vector2(-216f, -27f);   // right 222, top 28: the icons end left of the 168 px minimap
                 _buffs.sizeDelta = new Vector2(420f, 260f - 24f - Size - 6f);   // the buffs' own rows: the debuffs' row under them is its own piece
                 _debuffs.anchoredPosition = _buffs.anchoredPosition + new Vector2(0f, -(260f - 24f - Size));
+                Layout.Options("buffs", StripOptions(7)); Layout.Options("debuffs", StripOptions(24));
                 Layout.Apply("buffs", _buffs); Layout.Apply("debuffs", _debuffs); Layout.SampleFor("buffs", on => _sampleOn = on);
                 Layout.Apply("flags", _flags.Strip, always: true);
                 // Valheim's own HUD parts that Jatify leaves where they are: pieces too, each a named box in Layout mode whether it
@@ -284,17 +285,13 @@ namespace Jatify.UI
             for (int i = 0; i < _buffPool.Count; i++) { bool on = i < n; if (_buffPool[i].Root.gameObject.activeSelf != on) _buffPool[i].Root.gameObject.SetActive(on); }
             // WoW style (user): buffs from the top, right to left, 46 px apart, a new row 64 px lower once 420 px is used;
             // debuffs on their own row, frames level with the bottom edge of the minimap (y 260 on screen, this block starts at 24)
-            float x = 0f; int row = 0;
-            for (int i = 0; i < n; i++)
-            {
-                if (x + Size > 420f) { x = 0f; row++; }
-                _buffPool[i].Root.At(420 - Size - x, row * (Size + 24f), Size, Size + 19f);
-                x += Pitch;
-            }
+            int row = 0;
+            for (int i = 0; i < n; i++) row = Mathf.Max(row, StripPlace(_buffPool[i].Root, "buffs", i));
             // debuffs on their own row level with the minimap's foot, or under the last buff row when the buffs run that far (user: they overlapped)
-            float dy = Mathf.Max(260 - 24 - Size, n > 0 ? (row + 1) * (Size + 24f) : 0f);
+            float bs = _min != null ? Layout.Opt("buffs", "size") : Size;
+            float dy = Mathf.Max(260 - 24 - Size, n > 0 ? (row + 1) * (bs + 24f * bs / Size) : 0f);
             var dat = _buffs.anchoredPosition + new Vector2(0f, -dy); if ((_debuffs.anchoredPosition - dat).sqrMagnitude > 0.01f) _debuffs.anchoredPosition = dat;
-            for (int i = 0; i < _debuffPool.Count; i++) { bool on = i < bad; if (_debuffPool[i].Root.gameObject.activeSelf != on) _debuffPool[i].Root.gameObject.SetActive(on); if (on) _debuffPool[i].Root.At(420 - Size - i * Pitch, 0, Size, Size + 19f); }
+            for (int i = 0; i < _debuffPool.Count; i++) { bool on = i < bad; if (_debuffPool[i].Root.gameObject.activeSelf != on) _debuffPool[i].Root.gameObject.SetActive(on); if (on) StripPlace(_debuffPool[i].Root, "debuffs", i); }
             BuffSample(_sampleOn && n == 0); DebuffSample(_sampleOn && bad == 0);
         }
 
@@ -309,7 +306,7 @@ namespace Jatify.UI
                 foreach (var (name, time) in new[] { ("Wet", 75f), ("Cold", -1f) })
                 {
                     var se = ObjectDB.instance != null ? ObjectDB.instance.GetStatusEffect(name.GetStableHashCode()) : null; if (se == null || se.m_icon == null) continue;
-                    var b = new Buff(_sampleDebuffs, _t); b.Set(se.m_icon, time, false, true); b.Root.At(420 - Size - i++ * Pitch, 0, Size, Size + 19f);
+                    var b = new Buff(_sampleDebuffs, _t, false, "debuffs"); b.Set(se.m_icon, time, false, true); StripPlace(b.Root, "debuffs", i++);
                 }
             }
             if (!_sampleDebuffs.gameObject.activeSelf) _sampleDebuffs.gameObject.SetActive(true);
@@ -325,7 +322,7 @@ namespace Jatify.UI
                 foreach (var (name, time) in new[] { ("Rested", 420f), ("Shelter", -1f) })
                 {
                     var se = ObjectDB.instance != null ? ObjectDB.instance.GetStatusEffect(name.GetStableHashCode()) : null; if (se == null || se.m_icon == null) continue;
-                    var b = new Buff(_sampleBuffs, _t); b.Set(se.m_icon, time, false, false); b.Root.At(420 - Size - i++ * Pitch, 0, Size, Size + 19f);
+                    var b = new Buff(_sampleBuffs, _t); b.Set(se.m_icon, time, false, false); StripPlace(b.Root, "buffs", i++);
                 }
             }
             if (!_sampleBuffs.gameObject.activeSelf) _sampleBuffs.gameObject.SetActive(true);
@@ -675,6 +672,23 @@ namespace Jatify.UI
             tx.text = text; cap.sizeDelta = new Vector2(Kit.W(tx) + 10f, 16f); cap.anchoredPosition = new Vector2(0f, 8f);   // straddles the top edge
         }
 
+        // the i-th icon of the buffs or debuffs strip, from the piece's options: icon size, icons per row, spacing and the side
+        // it grows from. Without the new HUD (Classic) the old fixed strip: 48 px icons, 54 apart, from the right, 7 a row.
+        internal static PieceOption[] StripOptions(int cols) => new[]
+        {
+            PieceOption.Slide("size", "Icon size", Size, 24f, 80f), PieceOption.Whole("cols", "Icons per row", cols, 1, 24), PieceOption.Slide("gap", "Spacing", Pitch - Size, 0f, 24f),
+            PieceOption.Choice("grow", "Grows", 0, "To the left", "To the right"), PieceOption.Switch("frame", "Frames", false), PieceOption.Slide("text", "Timer text size", 10.5f, 8f, 20f),
+        };
+        private int StripPlace(RectTransform icon, string id, int i)
+        {
+            bool own = _min != null; float size = own ? Layout.Opt(id, "size") : Size, gap = own ? Layout.Opt(id, "gap") : Pitch - Size, k = size / Size;
+            int cols = own ? Mathf.Max(1, Mathf.RoundToInt(Layout.Opt(id, "cols"))) : id == "buffs" ? 7 : 24, c = i % cols, r = i / cols;
+            bool right = own && Layout.Opt(id, "grow") >= 1f;
+            icon.At(right ? c * (size + gap) : 420f - size - c * (size + gap), r * (size + 24f * k), Size, Size + 19f);
+            var sc = new Vector3(k, k, 1f); if (icon.localScale != sc) icon.localScale = sc;
+            return r;
+        }
+
         private Buff FoodPool(int i)
         {
             while (_foodPool.Count <= i) _foodPool.Add(new Buff(_foodRow, _t, true));
@@ -683,7 +697,7 @@ namespace Jatify.UI
 
         private Buff DebuffPool(int i)
         {
-            while (_debuffPool.Count <= i) _debuffPool.Add(new Buff(_debuffs, _t));
+            while (_debuffPool.Count <= i) _debuffPool.Add(new Buff(_debuffs, _t, false, "debuffs"));
             return _debuffPool[i];
         }
 
@@ -868,9 +882,9 @@ namespace Jatify.UI
             // top: the timer over the icon instead of under it (the food row over the health bar, user)
             private readonly float _py;
             private readonly bool _bare;   // Minimal: the icon and its time only, never a frame or pill
-            internal Buff(Transform parent, ThemeData t, bool top = false)
+            internal Buff(Transform parent, ThemeData t, bool top = false, string piece = "buffs")
             {
-                _t = t; _py = top ? 0f : Size + 3f; _bare = Cfg.Minimal && !(Cfg.BuffFrames != null && Cfg.BuffFrames.Value);   // Minimal: bare unless the player switches the frames on (user: options are not tied to a look)
+                _t = t; _py = top ? 0f : Size + 3f; _bare = Cfg.Minimal && !Layout.On(piece, "frame");   // Minimal: bare unless the player switches the frames on (user: options are not tied to a look)
                 Root = Kit.Node(parent, "Buff");
                 // Valheim's look (user): the icon alone and a bit bigger, no frame or panel behind it
                 Image fill; (_line, fill) = Kit.Box(Root, "Frame", Color.clear, Color.clear, 8); _fill = fill;
@@ -880,7 +894,7 @@ namespace Jatify.UI
                 _left.anchorMin = Vector2.zero; _left.anchorMax = new Vector2(1f, 0f); _left.offsetMin = _left.offsetMax = Vector2.zero; _left.gameObject.SetActive(false);
                 _icon = Kit.Img(_line.rectTransform, "Icon", null, Color.white, false); _icon.rectTransform.At(0, 0, Size, Size); _icon.preserveAspect = true;
                 _pill = Kit.Panel(Root, "Pill", new Color(0.078f, 0.078f, 0.086f, 0.86f), 8f); _pill.rectTransform.At(0, _py, Size, 16); _pill.enabled = false;   // design .timer: 16 tall, rgba(20,20,22,.86)
-                _time = Kit.Text(_pill.rectTransform, "Time", "", Fonts.Mono, 10.5f, Color.white); _time.alignment = TextAlignmentOptions.Center; _time.rectTransform.Fill();
+                _time = Kit.Text(_pill.rectTransform, "Time", "", Fonts.Mono, Cfg.Minimal ? Layout.Opt(piece, "text") : 10.5f, Color.white); _time.alignment = TextAlignmentOptions.Center; _time.rectTransform.Fill();
                 if (_bare) { _pill.color = Color.clear; Mat(_time); }   // the time on the bare scene, edged
             }
             private static void Mat(TextMeshProUGUI x) { var m = Fonts.Edged(Fonts.Mono); if (m != null) x.fontSharedMaterial = m; }   // readable over the sky without a pill
@@ -912,7 +926,7 @@ namespace Jatify.UI
                     if (pct > 0) _left.anchorMax = new Vector2(1f, pct / 100f);
                     if (pct > 0) _left.anchorMax = new Vector2(1f, pct / 100f);
                 }
-                int framed = !_bare && Cfg.BuffFrames != null && Cfg.BuffFrames.Value ? 1 : 0;
+                int framed = !_bare && (Cfg.Minimal || Cfg.BuffFrames != null && Cfg.BuffFrames.Value) ? 1 : 0;
                 if (framed != _framed)
                 {   // BuffFrames: the framed panel (as before) or Valheim's bare icon, switched live
                     _framed = framed; _frame = -1; _leftPct = -2; bool f = framed == 1;

@@ -20,10 +20,21 @@ namespace Jatify.UI
         private static readonly Ledger _l = new Ledger();
         private static EnemyHud _for;
 
+        // The plates' choices. With the piece HUD they are the Nameplates piece's options; the old Classic HUD reads the settings.
+        internal static void DeclareOptions() => Layout.Options("nameplates", PieceOption.Switch("framed", "Framed plates", false), PieceOption.Switch("numbers", "Health as numbers", false),
+            PieceOption.Switch("ornaments", "Knots beside the name", true), PieceOption.Slide("names", "Name size", 1f, 0.6f, 2f));
+        private static bool PlainNow => Cfg.Minimal && !Layout.On("nameplates", "framed");
+        private static bool NumbersNow => Cfg.Minimal ? Layout.On("nameplates", "numbers") : Numbers.Value;
+        private static bool KnotsNow => Cfg.Minimal ? Layout.On("nameplates", "ornaments") : Knots.Value;
+        private static float ScaleNow => Cfg.Minimal ? Layout.Opt("nameplates", "names") : NameScale.Value;
+        private static int Sig => (PlainNow ? 1 : 0) | (NumbersNow ? 2 : 0) | (KnotsNow ? 4 : 0) | Mathf.RoundToInt(ScaleNow * 100f) << 3;
+        private static int _sig = -1;
+
         internal static void Bind(ConfigFile c)
         {
             On = c.Bind("HUD", "Nameplates", true, "Creature, boss and player nameplates in Jatify's style.");
             PvpColors = c.Bind("HUD", "PlayerPvpColors", true, "Other players' names: red with PvP on, blue with it off.");
+            DeclareOptions();
             NameScale = c.Bind("HUD", "NameplateScale", 1f, new ConfigDescription("Size of the names above creatures.", new AcceptableValueRange<float>(0.6f, 2f)));
             Knots = c.Bind("HUD", "NameplateOrnaments", true, "The small knots either side of creature and boss names.");
             Numbers = c.Bind("HUD", "NameplateNumbers", false, "Health as numbers (now / most) under creature and boss bars; off (the default): the bar alone.");
@@ -35,8 +46,8 @@ namespace Jatify.UI
         {
             var e = EnemyHud.instance;
             if (e == null || !On.Value) { if (_for != null) Restore(); return; }
-            if (e == _for && _lookMin == Cfg.Min(Cfg.NameplateStyle)) { Cover(); return; }   // a new look restyles the templates too
-            Restore(); _for = e; _lookMin = Cfg.Min(Cfg.NameplateStyle);
+            if (e == _for && _lookMin == PlainNow && _sig == Sig) { Cover(); return; }   // a new look restyles the templates too
+            Restore(); _for = e; _lookMin = PlainNow; _sig = Sig;
             if (e.m_hudRoot != null)
             {
                 var root = e.m_hudRoot; var had = root.GetComponent<CanvasGroup>();
@@ -124,15 +135,15 @@ namespace Jatify.UI
         private static void Creature(GameObject tpl, ThemeData t)
         {
             if (tpl == null) return;
-            if (Cfg.Min(Cfg.NameplateStyle)) { CreatureMinimal(tpl); return; }
-            var tr = tpl.transform; float s = NameScale.Value;
+            if (PlainNow) { CreatureMinimal(tpl); return; }
+            var tr = tpl.transform; float s = ScaleNow;
             var name = tr.Find("Name")?.GetComponent<TMP_Text>();
             if (name != null)
             {
                 _l.Txt(name, Fonts.Norse, 18f * s, Color.white); Spacing(name, 4f); Mat(name, Fonts.Shadowed(Fonts.Norse));
                 _l.Rect(name.rectTransform, r => r.anchoredPosition = new Vector2(r.anchoredPosition.x, 21f));
                 Color c = new Color32(0xFF, 0x8A, 0x6B, 0xFF);   // the boss knots' light red (user: both red)
-                if (Knots.Value) _l.Own(Kit.Ornament(name.transform, KnotL, c, 9f * s, 11f * s, false, false, false)); if (Knots.Value) _l.Own(Kit.Ornament(name.transform, KnotR, c, 9f * s, 11f * s, true, false, false));   // the knot alone (user)   // tiny and fine (user)
+                if (KnotsNow) _l.Own(Kit.Ornament(name.transform, KnotL, c, 9f * s, 11f * s, false, false, false)); if (KnotsNow) _l.Own(Kit.Ornament(name.transform, KnotR, c, 9f * s, 11f * s, true, false, false));   // the knot alone (user)   // tiny and fine (user)
             }
             Bars(tr, 110f, 5f);
             Rim(tr, Theme.C(t.glassLine));   // like our HUD bars (user): a thin light outline round a dark pill
@@ -140,7 +151,7 @@ namespace Jatify.UI
             _l.Rect(tr.Find("Aware") as RectTransform, r => { r.sizeDelta = new Vector2(28f, 28f * 138f / 191f); r.anchoredPosition = new Vector2(r.anchoredPosition.x, 44f); });   // the sprite is 191 x 138; Valheim squeezes it into 60 x 60
             var alert = tr.Find("Alerted")?.GetComponent<TMP_Text>();
             if (alert != null) { var f0 = alert.fontSize; _l.Do(() => alert.fontSize = 32f, () => { if (alert != null) alert.fontSize = f0; }); _l.Rect(alert.rectTransform, r => r.anchoredPosition = new Vector2(r.anchoredPosition.x, 46f)); }
-            if (Numbers.Value)
+            if (NumbersNow)
             {
                 HpBackdrop(tr);
                 var hp = _l.Own(Kit.Text(tr, HpName, "", Fonts.Mono, 10.5f, new Color(1f, 1f, 1f, 0.9f))); hp.alignment = TextAlignmentOptions.MidlineLeft; Mat(hp, Fonts.Edged(Fonts.Mono));
@@ -156,7 +167,7 @@ namespace Jatify.UI
         private static void Boss(GameObject tpl, ThemeData t)
         {
             if (tpl == null) return;
-            if (Cfg.Min(Cfg.NameplateStyle)) { BossMinimal(tpl); return; }
+            if (PlainNow) { BossMinimal(tpl); return; }
             var tr = tpl.transform; var red = Theme.C(t.health);
             var name = tr.Find("Name")?.GetComponent<TMP_Text>();
             if (name != null)
@@ -165,7 +176,7 @@ namespace Jatify.UI
                 Mat(name, Fonts.Shadowed(Fonts.Norse));   // no red glow (user): the creatures' plain shadow
                 _l.Rect(name.rectTransform, r => r.anchoredPosition = new Vector2(r.anchoredPosition.x, 22f));
                 var kc = new Color32(0xFF, 0x8A, 0x6B, 0xFF);   // a light red: the deep red vanished on a bright sky (user)
-                if (Knots.Value) { _l.Own(Kit.Ornament(name.transform, KnotL, kc, 15f, 18f, false, false, false)); _l.Own(Kit.Ornament(name.transform, KnotR, kc, 15f, 18f, true, false, false)); }   // the knot alone (user)   // small and fine (user), still seen
+                if (KnotsNow) { _l.Own(Kit.Ornament(name.transform, KnotL, kc, 15f, 18f, false, false, false)); _l.Own(Kit.Ornament(name.transform, KnotR, kc, 15f, 18f, true, false, false)); }   // the knot alone (user)   // small and fine (user), still seen
             }
             Bars(tr, 480f, 10f);
             var health = tr.Find("Health") as RectTransform; if (health == null) return;
@@ -183,7 +194,7 @@ namespace Jatify.UI
                 var letter = Kit.Text(icon, "Letter", "", Fonts.Norse, 22f, Color.white); letter.alignment = TextAlignmentOptions.Center; letter.rectTransform.Fill();
             }
             _l.Own(Kit.Node(health, BossMark));   // marks a boss plate for PlateFx (the "Forsaken" label is gone, user; the badge is a setting)
-            if (Numbers.Value)
+            if (NumbersNow)
             {
                 HpBackdrop(health);
                 var hp = _l.Own(Kit.Text(health, HpName, "", Fonts.Mono, 11f, new Color(1f, 1f, 1f, 0.9f))); hp.alignment = TextAlignmentOptions.MidlineRight; Mat(hp, Fonts.Edged(Fonts.Mono));
@@ -266,7 +277,7 @@ namespace Jatify.UI
         {
             if (tpl == null) return;
             var name = tpl.transform.Find("Name")?.GetComponent<TMP_Text>();
-            if (name != null) _l.Txt(name, Fonts.Bold, name.fontSize * NameScale.Value, boss ? Theme.C(t.ember) : Color.white);
+            if (name != null) _l.Txt(name, Fonts.Bold, name.fontSize * ScaleNow, boss ? Theme.C(t.ember) : Color.white);
             var health = tpl.transform.Find("Health");
             if (health != null)
                 foreach (var img in health.GetComponentsInChildren<Image>(true))
