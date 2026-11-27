@@ -36,7 +36,7 @@ namespace Jatify.UI
             ["vitals"] = "Health and stamina", ["hotbar"] = "Hotbar", ["food"] = "Food slots", ["meads"] = "Meads", ["power"] = "Forsaken power",
             ["abilities"] = "Abilities", ["tools"] = "Tools (Alt)", ["buffs"] = "Buffs", ["compass"] = "Compass", ["minimap"] = "Minimap",
             ["boss"] = "Boss bar", ["mount"] = "Mount", ["raid"] = "Raid banner", ["notices"] = "Messages", ["tracker"] = "Achievement tracker",
-            ["banners"] = "Achievement banners", ["inventory"] = "Character and bag", ["crafting"] = "Crafting",
+            ["banners"] = "Achievement banners", ["inventory"] = "Bag", ["character"] = "Character", ["crafting"] = "Crafting",
             ["pages"] = "Pages", ["tabs"] = "Tab row", ["chest"] = "Chest", ["build"] = "Build menu",
             ["pov-level"] = "Level (Path of Valheiman)", ["debuffs"] = "Debuffs", ["food-pips"] = "Food buffs", ["nameplates"] = "Nameplates",
             ["save"] = "Saving notice", ["hover"] = "Hover text", ["flags"] = "Cheat flags", ["stagger"] = "Stagger bar", ["piece-health"] = "Piece health",

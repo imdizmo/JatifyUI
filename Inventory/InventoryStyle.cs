@@ -76,6 +76,10 @@ namespace Jatify.UI
                 RectTransform Win(string n) { var (wl, wf) = Kit.Box(_frame, n, Theme.C(t.glass), Theme.C(t.line2), 14); wl.raycastTarget = true; Knots.Corners(wl, wf, 14, Theme.C(t.accent)); wl.rectTransform.SetAsFirstSibling(); return wl.rectTransform; }
                 _bagPanel = Win("jatify-bag"); _charPanel = Win("jatify-character-window");
                 _bounds = Kit.Node(_frame, "jatify-bounds");   // nothing drawn: what Layout mode measures (PlaceFrame)
+                // the Character window's parts in a node of their own, so Layout mode can move that window apart from the Bag
+                // (user: detached, but it still opens and closes with the inventory). It fills the frame, so the parts keep their places.
+                _charGroup = Kit.Node(_frame, "jatify-char-group").Fill(); _l.Own(_charGroup);
+                _charBounds = Kit.Node(_charGroup, "jatify-char-bounds");
                 var ct = _charTitle = Kit.Text(_frame, "CharTitle", "", Fonts.Norse, 22f, Theme.C(t.text)); ct.alignment = TextAlignmentOptions.Center; ct.rectTransform.At(70, 0, CharW - 140, 52); ct.overflowMode = TextOverflowModes.Ellipsis;   // the player's name, centred (user), clear of the PvP switch (PlaceFrame)
                 _charLine = Kit.Img(_frame, "CharHeadLine", null, Theme.C(t.glassLine)).gameObject; ((RectTransform)_charLine.transform).At(3, 52, CharW - 6, 1);   // inside the border (2 px sprite margin + the 1 px line)
             }
@@ -185,6 +189,13 @@ namespace Jatify.UI
                 }
             }
             _stats = new StatsCard(_frame, t);
+            if (_charGroup != null)
+            {
+                _charGroup.SetSiblingIndex(_charPanel.GetSiblingIndex());
+                foreach (var part in new Transform[] { _charPanel, _charTitle != null ? _charTitle.transform : null, _charLine != null ? _charLine.transform : null, _eq?.Root, _stats.Root })
+                    if (part != null) part.SetParent(_charGroup, false);
+                _charBounds.SetAsFirstSibling();
+            }
             LayBelts();
             var cg = ContainerGrid(g);
             if (cg != null) { _chestSpaceWas = cg.m_elementSpace; cg.m_elementSpace = Slot + Gap; GridW(cg) = 0; }
@@ -1237,6 +1248,11 @@ namespace Jatify.UI
             if (Cfg.Minimal)
             {   // Layout mode: Character and bag (the player panel moves, our frame is what shows), Crafting (its panel shows)
                 Jatify.UI.Layout.Apply("inventory", _bounds ?? _frame, 1f, holder: false, mover: _for.m_player);
+                if (_charGroup != null)
+                {   // back in the frame first (it has no owner placing it each frame), then where the player put the Character window
+                    if (_charGroup.anchoredPosition != Vector2.zero) _charGroup.anchoredPosition = Vector2.zero;
+                    Jatify.UI.Layout.Apply("character", _charBounds, 1f, holder: false, mover: _charGroup);
+                }
                 Jatify.UI.Layout.Apply("crafting", _for.m_crafting.Find("jatify-panel") as RectTransform, 1f, holder: false, ownFade: true, mover: _for.m_crafting);
                 Pov.Lay();   // again, now that Layout mode has put the windows where the player wants them: its cells sit on places in our windows, and stayed behind (user)
             }
@@ -1295,20 +1311,21 @@ namespace Jatify.UI
             if (_bounds != null && _bagPanel != null)
             {   // Layout mode measures this: the windows that show (Character with its tabs, and / or the Bag), not the whole frame
                 float bh = TrashTop + 60f - 32f, ch = CharH + 37f;
-                if (_charShown && !_bagShown) _bounds.At(0f, 0f, CharW, ch); else if (_charShown) _bounds.At(0f, 0f, BagX + BagW, Mathf.Max(ch, bh)); else _bounds.At(BagX, 0f, BagW, bh);
+                _bounds.At(BagX, 0f, BagW, bh);   // the Bag alone: the Character window is its own piece
+                if (_charBounds != null) { _charBounds.At(0f, 0f, CharW, ch); if (_charBounds.gameObject.activeSelf != _charShown) _charBounds.gameObject.SetActive(_charShown); }
             }
         }
         // Minimal: the inventory window at 144, 88 instead of 160, 32 (everything in it moves along); split in two windows,
         // Character (0..266) and Bag (282..850), the grid 16 px further right for the Bag window's padding
         private const float MinDx = -16f, MinDy = 56f, MinGridDx = 30f, CharW = 280f, BagX = 296f;
         private static float BagW => 2f * 19f + 8f * Pitch - Gap;   // the grid and 19 px each side   // 20 px around the equipment, 18 around the grid
-        private static RectTransform _charPanel, _bagPanel, _bounds; private static TextMeshProUGUI _charTitle; private static GameObject _charLine;
+        private static RectTransform _charPanel, _bagPanel, _bounds, _charGroup, _charBounds; private static TextMeshProUGUI _charTitle; private static GameObject _charLine;
         // the Bag set: everything in the player panel and our frame that isn't the Character window, faded out and click-through
         private static void ShowBag(bool on)
         {
             if (on == _bagApplied || _frame == null) return;
             _bagApplied = on;
-            var skip = new HashSet<Transform> { _frame, _charPanel, _charTitle?.transform, _charLine?.transform, _eq?.Root, _stats?.Root };
+            var skip = new HashSet<Transform> { _frame, _charGroup, _charPanel, _charTitle?.transform, _charLine?.transform, _eq?.Root, _stats?.Root };
             foreach (var parent in new[] { _frame.parent, _frame })
                 foreach (Transform c in parent)
                 {
@@ -1365,7 +1382,7 @@ namespace Jatify.UI
             ChestPanel.Restore();
             _eq?.Destroy(); _eq = null; _tabs.Clear(); _tabOn = null; _badge = null; _badgeShown = -1;
             _trash?.Destroy(); _trash = null; _stats?.Destroy(); _stats = null;
-            _charPanel = _bagPanel = _bounds = null; _charTitle = null; _charLine = null;
+            _charPanel = _bagPanel = _bounds = _charGroup = _charBounds = null; _charTitle = null; _charLine = null;
             foreach (var cg in _bagGroups) if (cg != null) Object.Destroy(cg); _bagGroups.Clear(); _bagApplied = true;
             _off.Clear(); _ours.Clear(); _frame = null; _beltLine = null; _fold = null; _keyTab = null; _gearTab = null; _modsTab = null; _fwTab = null; _fwLit = false; FateWoven.Unhide(); _colLit = -1; _bagTabs.Clear(); _bagFor.Clear(); _bagLit.Clear(); _link = _linkLine = _linkDot = null; _bagsAt = 0f; _foldText = null; _legibleCount = -1; _panel = _head = _headLine = null; _narrowLaid = -1; _acts.Clear(); _icons.Clear(); _modBtns.Clear(); _beltLabels.Clear(); _for = null; _armor = _weight = null; _weightFill = null;
         }
