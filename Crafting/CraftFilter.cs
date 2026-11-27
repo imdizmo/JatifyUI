@@ -44,7 +44,7 @@ namespace Jatify.UI
         {
             _t = t; Destroy();
             // search (left) + list/grid buttons (right), at y 96
-            bool min = Cfg.Minimal;   // Minimal: a small search box and "Can craft" under the header; no category chips, list / grid or "By availability"
+            bool min = Cfg.Compact;   // Minimal: a small search box and "Can craft" under the header; no category chips, list / grid or "By availability"
             var (box, _) = Kit.Box(c, "jatify-search", Theme.C(t.raised), Theme.C(t.line2), 8); box.rectTransform.At(min ? 0 : 5, min ? 44 : 101, min ? 112 : 540, min ? 26 : 36); _ui.Add(box.gameObject);
             var mag = Kit.IconImg(box.rectTransform, "search", Theme.C(t.mute), min ? 13f : 17f); mag.rectTransform.At(min ? 8 : 10, min ? 6.5f : 9, min ? 13 : 18, min ? 13 : 18);
             var area = Kit.Node(box.rectTransform, "Area").Fill(); area.offsetMin = new Vector2(min ? 26 : 34, 3); area.offsetMax = new Vector2(min ? -6 : -70, -3);

@@ -31,6 +31,7 @@ namespace Jatify.UI
         public bool snapPieces = true;
         // the top row's entries in the player's order, by name; one not listed goes last. Written as one "tabs:a;b;c" part.
         public List<string> tabOrder = new List<string>();
+        public int style = -1;   // the window style: -1 follows the look, 0 Compact, 1 Roomy. Written as a "style:0" part.
 
         private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
         private static string F(float f) => f.ToString("0.##", Inv);
@@ -44,6 +45,7 @@ namespace Jatify.UI
                   .Append(',').Append(F(s.alpha)).Append(',').Append(s.order).Append(',').Append(s.off ? 1 : 0);
                 foreach (var kv in s.opts) sb.Append(',').Append(kv.Key).Append('=').Append(F(kv.Value));
             }
+            if (style >= 0) sb.Append("|style:").Append(style);
             if (tabOrder.Count > 0) sb.Append("|tabs:").Append(string.Join(";", tabOrder));
             return sb.ToString();
         }
@@ -59,6 +61,7 @@ namespace Jatify.UI
             var d = new LayoutData { grid = parts[1] == "1", gridSize = int.TryParse(parts[2], out var g) ? Mathf.Clamp(g, 4, 128) : 16, snapPieces = parts[3] == "1" };
             for (int i = 4; i < parts.Length; i++)
             {
+                if (v2 && parts[i].StartsWith("style:")) { if (parts[i] != "style:0" && parts[i] != "style:1") return null; d.style = parts[i][6] - '0'; continue; }
                 if (v2 && parts[i].StartsWith("tabs:"))
                 {
                     var names = parts[i].Substring(5).Split(';'); if (names.Length > MaxOpts) return null;

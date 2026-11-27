@@ -31,7 +31,7 @@ namespace Jatify.UI
         private readonly RectTransform _reqs; private readonly TextMeshProUGUI _reqLabel;
         private string _reqKey;
         private RectTransform _step, _queue;   // hidden with "MATERIALS" while no recipe is picked
-        private static bool M => Cfg.Minimal;   // Minimal: the compact WoW-professions card, 304 wide (12 px padding)
+        private static bool M => Cfg.Compact;   // Minimal: the compact WoW-professions card, 304 wide (12 px padding)
         private static float P => M ? 12f : 14f;
 
         internal DetailCard(RectTransform desc, InventoryGui g, ThemeData t, Ledger l)

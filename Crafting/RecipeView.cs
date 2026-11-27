@@ -51,10 +51,10 @@ namespace Jatify.UI
             }
             // design: list column 210 wide + 18/10 padding, a line on its right; here 236 wide from x 4, y 178
             _root = Kit.Node(crafting, "jatify-recipes"); l.Own(_root);
-            if (Cfg.Minimal) _root.At(0, 76, 196, 416); else _root.At(4, 196, 236, 590);   // Minimal: the left column under the search, 196 wide
+            if (Cfg.Compact) _root.At(0, 76, 196, 416); else _root.At(4, 196, 236, 590);   // Minimal: the left column under the search, 196 wide
             var hit = _root.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0);
             _root.gameObject.AddComponent<RectMask2D>();
-            var sep = Kit.Img(crafting, "jatify-listline", null, Theme.C(t.glassLine)); l.Own(sep); if (Cfg.Minimal) sep.rectTransform.At(204, 44, 1, 448); else sep.rectTransform.At(244, 191, 1, 599);
+            var sep = Kit.Img(crafting, "jatify-listline", null, Theme.C(t.glassLine)); l.Own(sep); if (Cfg.Compact) sep.rectTransform.At(204, 44, 1, 448); else sep.rectTransform.At(244, 191, 1, 599);
             _sep = sep.rectTransform;
             _ctop = crafting.Find("jatify-ctopline") as RectTransform; _desc = crafting.Find("Decription") as RectTransform;
             _content = Kit.Node(_root, "Content");
@@ -89,7 +89,7 @@ namespace Jatify.UI
         internal void Tick(InventoryGui g)
         {
             if (g == null || !InventoryGui.IsVisible()) return;
-            float top = !Cfg.Minimal && CraftFilter.SubRow ? 32f : 0f;   // under Weapons / Armour the kinds' row takes the list's top (Minimal has no kinds row)
+            float top = !Cfg.Compact && CraftFilter.SubRow ? 32f : 0f;   // under Weapons / Armour the kinds' row takes the list's top (Minimal has no kinds row)
             if (top != _top)
             {
                 _top = top; _root.At(4, 196 + top, 236, 590 - top); _sep.At(244, 191 + top, 1, 599 - top); _bar.At(231, 2, 4, 586 - top);
@@ -108,7 +108,7 @@ namespace Jatify.UI
             if (key == _key) return;                       // rebuilt only when the list or selection changes
             _key = key;
             foreach (Transform c in _content) Object.Destroy(c.gameObject);
-            if (Cfg.Minimal)
+            if (Cfg.Compact)
             {
                 float h = Grouped(entries, sel, g);
                 if (entries.Count == 0) { var none = Kit.Text(_content, "None", CraftFilter.Query.Length > 0 ? "No recipes match." : CraftFilter.ReadyOnly ? "Nothing you can make here yet." : "No recipes here.", Fonts.Medium, 12f, Theme.C(_t.mute)); none.rectTransform.At(8, 8, 180, 40); none.textWrappingMode = TextWrappingModes.Normal; h = 48f; }

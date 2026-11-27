@@ -40,17 +40,17 @@ namespace Jatify.UI
             var face = _radius.Find("jatify-face") as RectTransform;
             // a face from before a reload (its parts are not ours any more), or built for the other look (a tab in Minimal, a pill
             // in Classic: after a switch it showed as half a tab on Classic's row; user): built again
-            if (face != null && (_radiusText == null || _radiusForMin != Cfg.Minimal))
+            if (face != null && (_radiusText == null || _radiusForMin != Cfg.Compact))
             {
                 UnityEngine.Object.DestroyImmediate(face.gameObject); face = null;
                 var mask = _radius.GetComponent<RectMask2D>(); if (mask != null) UnityEngine.Object.DestroyImmediate(mask);
             }
             if (face == null)
             {
-                var (line, fill) = Kit.Box(_radius, "jatify-face", Theme.C(th.raised), Theme.C(th.glassLine), Cfg.Minimal ? 10 : 8); face = line.rectTransform; face.Fill(); line.raycastTarget = true;
+                var (line, fill) = Kit.Box(_radius, "jatify-face", Theme.C(th.raised), Theme.C(th.glassLine), Cfg.Compact ? 10 : 8); face = line.rectTransform; face.Fill(); line.raycastTarget = true;
                 var t = Kit.Text(face, "T", "", Fonts.Medium, 13f, Theme.C(th.dim)); t.alignment = TextAlignmentOptions.Center; t.rectTransform.Fill(); t.raycastTarget = false;
-                _radiusLine = line; _radiusFill = fill; _radiusText = t; _radiusOwn = null; _radiusIcon = null; _radiusForMin = Cfg.Minimal;
-                if (Cfg.Minimal)
+                _radiusLine = line; _radiusFill = fill; _radiusText = t; _radiusOwn = null; _radiusIcon = null; _radiusForMin = Cfg.Compact;
+                if (Cfg.Compact)
                 {   // Minimal: a tab on the crafting panel's left edge, under Repair's (user): a chest icon, the name in its tooltip
                     face.offsetMax = new Vector2(12f, 0f); if (_radius.GetComponent<RectMask2D>() == null) _radius.gameObject.AddComponent<RectMask2D>();
                     t.gameObject.SetActive(false);
@@ -68,22 +68,22 @@ namespace Jatify.UI
             }
             string label = _radiusOwn != null ? _radiusOwn.text : "Box radius"; bool on = label.StartsWith("✓"); if (on) label = label.Substring(1).Trim();
             if (_radiusText.text != label) _radiusText.text = label;
-            var lc = Theme.C(on ? th.accent : Cfg.Minimal ? th.line2 : th.glassLine); if (_radiusLine.color != lc) _radiusLine.color = lc;
-            var fc = Theme.C(on ? th.accentSoft : Cfg.Minimal ? th.glass : th.raised); if (_radiusFill.color != fc) _radiusFill.color = fc;
+            var lc = Theme.C(on ? th.accent : Cfg.Compact ? th.line2 : th.glassLine); if (_radiusLine.color != lc) _radiusLine.color = lc;
+            var fc = Theme.C(on ? th.accentSoft : Cfg.Compact ? th.glass : th.raised); if (_radiusFill.color != fc) _radiusFill.color = fc;
             if (_radiusIcon != null) { var ic = on ? Color.white : Theme.C(th.dim); if (_radiusIcon.color != ic) _radiusIcon.color = ic; }
             var tc = on ? Color.white : Theme.C(th.dim); if (_radiusText.color != tc) _radiusText.color = tc;
             // level with our Repair pill and the same height, just left of it; without one (no station), at the row's right end
             var panel = g.m_crafting; panel.GetWorldCorners(_rc); float unit = (_rc[2].x - _rc[0].x) / Mathf.Max(1f, panel.rect.width);
-            float right = _rc[2].x - (Cfg.Minimal ? 12f : 4f) * unit, mid = _rc[1].y - (Cfg.Minimal ? 20f : 61f) * unit;   // Minimal: its tabs are in the header row; lower, it lay on the card's favourite star
+            float right = _rc[2].x - (Cfg.Compact ? 12f : 4f) * unit, mid = _rc[1].y - (Cfg.Compact ? 20f : 61f) * unit;   // Minimal: its tabs are in the header row; lower, it lay on the card's favourite star
             var rep = g.m_repairButton != null && g.m_repairButton.gameObject.activeInHierarchy ? (RectTransform)g.m_repairButton.transform : null;
-            float mine = Mathf.Max(0.0001f, _radius.lossyScale.x), w = Mathf.Max(Cfg.Minimal ? 90f : 96f, Kit.W(_radiusText) + 26f);
-            if (Cfg.Minimal)
+            float mine = Mathf.Max(0.0001f, _radius.lossyScale.x), w = Mathf.Max(Cfg.Compact ? 90f : 96f, Kit.W(_radiusText) + 26f);
+            if (Cfg.Compact)
             {   // Minimal: on the panel's left edge, under the Repair tab (or in its place)
                 w = 52f; panel.GetWorldCorners(_rc); right = _rc[1].x + (1f - 13f) * unit;
                 float top = _rc[1].y - (CraftingStyle.MinTabTop + (rep != null ? 66f : 0f)) * unit; mid = top - 30f * unit;
             }
             else if (rep != null && rep.localScale.x > 0.9f) { rep.GetWorldCorners(_rc); right = _rc[0].x - 6f * unit; mid = (_rc[0].y + _rc[1].y) * 0.5f; }
-            var size = new Vector2(w * unit / mine, (Cfg.Minimal ? 60f : 30f) * unit / mine); if ((_radius.sizeDelta - size).sqrMagnitude > 0.01f) _radius.sizeDelta = size;
+            var size = new Vector2(w * unit / mine, (Cfg.Compact ? 60f : 30f) * unit / mine); if ((_radius.sizeDelta - size).sqrMagnitude > 0.01f) _radius.sizeDelta = size;
             _radius.GetWorldCorners(_rc); var d = new Vector3(right - _rc[2].x, mid - (_rc[0].y + _rc[1].y) * 0.5f, 0f);
             if (d.sqrMagnitude > 0.01f) _radius.position += d;
         }
@@ -114,7 +114,7 @@ namespace Jatify.UI
             if (!up) return;
             var th = Plugin.Instance.ThemeData;
             // the panel's body: under the header (Minimal) or the tab row (Classic), to the panel's edges
-            float top = Cfg.Minimal ? 38f : 92f;
+            float top = Cfg.Compact ? 38f : 92f;
             if (_enchant.anchorMin != Vector2.zero || _enchant.anchorMax != Vector2.one || _enchant.offsetMax != new Vector2(-2f, -top) || _enchant.offsetMin != new Vector2(2f, 2f))
             { _enchant.anchorMin = Vector2.zero; _enchant.anchorMax = Vector2.one; _enchant.offsetMin = new Vector2(2f, 2f); _enchant.offsetMax = new Vector2(-2f, -top); }
             if (_enchant.GetSiblingIndex() != _enchant.parent.childCount - 1) _enchant.SetAsLastSibling();

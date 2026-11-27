@@ -18,6 +18,10 @@ namespace Jatify.UI
         internal enum LookKind { Classic, Minimal }
         internal static ConfigEntry<LookKind> Look;
         internal static bool Minimal => Look != null && Look.Value == LookKind.Minimal;
+        // the window style (user: one choice for all windows, part of a preset): Compact is the Minimal look's separate Bag,
+        // Character and Crafting windows; Roomy the Classic look's single panel with its larger insides. The character's
+        // layout says which; one that never chose follows its look.
+        internal static bool Compact => LayoutStore.Data.style >= 0 ? LayoutStore.Data.style == 0 : Minimal;
         // a part of the UI in the other look than the rest (user: mix the two). FollowLook: whatever Look says.
         internal enum PartStyle { FollowLook, Minimal, Classic }
         internal static ConfigEntry<PartStyle> NameplateStyle, MinimapStyle, CompassStyle;

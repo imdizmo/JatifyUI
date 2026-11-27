@@ -68,7 +68,7 @@ namespace Jatify.UI
             // right of our Upgrade tab, one after the other, same height: by world corners, since they live in Valheim's tab row, not
             // ours. Each as wide as its word and a pad; the pad shrinks when the row would run past the panel (Minimal, four tabs).
             var up = (RectTransform)g.m_tabUpgrade.transform; up.GetWorldCorners(_pc);
-            float unit = (_pc[2].x - _pc[0].x) / Mathf.Max(1f, up.rect.width), h = _pc[1].y - _pc[0].y, x = _pc[3].x + (Cfg.Minimal ? 0f : 4f) * unit, y0 = _pc[0].y;
+            float unit = (_pc[2].x - _pc[0].x) / Mathf.Max(1f, up.rect.width), h = _pc[1].y - _pc[0].y, x = _pc[3].x + (Cfg.Compact ? 0f : 4f) * unit, y0 = _pc[0].y;
             float words = 0f; int n = 0;
             for (int k = 0; k < 2; k++)
             {
@@ -76,7 +76,7 @@ namespace Jatify.UI
                 if (_povTabText[k] != null && _povTabOwn[k].text != _povTabText[k].text) _povTabOwn[k].text = _povTabText[k].text;
                 words += Kit.W(_povTabOwn[k]); n++;
             }
-            if (Cfg.Minimal && g.m_tabCraft != null)
+            if (Cfg.Compact && g.m_tabCraft != null)
             {   // Minimal, four tabs: Craft and Upgrade move up to the title and lose their air, or the fourth runs past the panel (user)
                 bool tight = n == 2; var cr = (RectTransform)g.m_tabCraft.transform;
                 var (cx, cw, ux, uw) = tight ? (244f, 46f, 290f, 64f) : (262f, 57f, 319f, 76f);
@@ -123,7 +123,7 @@ namespace Jatify.UI
 
             // design size: 670 x 818 panel = 642 x 790 content; vanilla's list and detail grow with it
             // Minimal (WoW professions, user): 540 x 520 panel = 512 x 492 content; station, name and level left, tabs and Repair right
-            bool m = Cfg.Minimal;
+            bool m = Cfg.Compact;
             _l.Rect(c, r => r.sizeDelta = m ? new Vector2(512f, 492f) : new Vector2(642f, 790f));
             var topic = Find<TMP_Text>(c, "topic");
             _l.Txt(topic, Fonts.Norse, m ? 20f : 24f, Theme.C(t.text));
@@ -139,7 +139,7 @@ namespace Jatify.UI
             _stationIcon = Kit.Img(_stationChip, "Icon", null, Color.white, false); _stationIcon.preserveAspect = true;
             _station = Kit.Text(_stationChip, "Level", "", Fonts.Mono, 11.5f, Theme.C(t.mute)); _station.alignment = TextAlignmentOptions.MidlineLeft;
             _knotL = Kit.Ornament(_stationChip, "jatify-knot-l", Theme.C(t.accent), 100f, 24f, false); _knotR = Kit.Ornament(_stationChip, "jatify-knot-r", Theme.C(t.accent), 100f, 24f, true);
-            if (Cfg.Minimal) { _knotL.gameObject.SetActive(false); _knotR.gameObject.SetActive(false); }   // Minimal: no accents (user)   // design .htitle, sized in Tick
+            if (Cfg.Compact) { _knotL.gameObject.SetActive(false); _knotR.gameObject.SetActive(false); }   // Minimal: no accents (user)   // design .htitle, sized in Tick
             _stationShown = null; _levelShown = -1; _stationInit = false;
             _l.Rect(Find<RectTransform>(c, "RecipeList"), r => { r.anchoredPosition = m ? new Vector2(0f, -76f) : new Vector2(4f, -196f); r.sizeDelta = m ? new Vector2(196f, 416f) : new Vector2(236f, 590f); });
             _l.Rect(Find<RectTransform>(c, "Decription"), r => { r.anchoredPosition = m ? new Vector2(0f, -44f) : new Vector2(-4f, -196f); r.sizeDelta = m ? new Vector2(304f, 448f) : new Vector2(386f, 590f); });
@@ -302,7 +302,7 @@ namespace Jatify.UI
                     _stationInit = true; _stationShown = st; _levelShown = lv; _titleShown = title;   // Valheim renames the title a frame later: follow its text
                     _station.text = st == null ? "" : $"level {lv}";
                     _stationIcon.sprite = st != null ? st.m_icon : null; _stationIcon.enabled = _stationIcon.sprite != null;
-                    if (Cfg.Minimal)
+                    if (Cfg.Compact)
                     {   // left-aligned: icon at 0, the name (topic, placed in Apply) from 34, "level N" after it
                         _stationIcon.rectTransform.anchorMin = _stationIcon.rectTransform.anchorMax = _stationIcon.rectTransform.pivot = new Vector2(0f, 0.5f);
                         _stationIcon.rectTransform.anchoredPosition = new Vector2(0f, 0f); _stationIcon.rectTransform.sizeDelta = new Vector2(26f, 26f);
@@ -344,7 +344,7 @@ namespace Jatify.UI
             if (_repair.line != null && _for.m_repairButton != null)
             {   // green while something you carry can be repaired here (Valheim makes the button interactable then)
                 bool can = _for.m_repairButton.interactable;
-                _repair.line.color = Theme.C(can ? _t.accent : Cfg.Minimal ? _t.line2 : _t.glassLine); _repair.fill.color = Theme.C(can ? _t.accentSoft : Cfg.Minimal ? _t.glass : _t.raised);   // Minimal: a tab, in the panel's glass
+                _repair.line.color = Theme.C(can ? _t.accent : Cfg.Compact ? _t.line2 : _t.glassLine); _repair.fill.color = Theme.C(can ? _t.accentSoft : Cfg.Compact ? _t.glass : _t.raised);   // Minimal: a tab, in the panel's glass
                 _repair.icon.color = new Color(1f, 1f, 1f, can ? 1f : 0.45f);   // Valheim's own colours, faded when there is nothing to repair
                 _repair.text.color = can ? Color.white : Theme.C(_t.mute);
             }

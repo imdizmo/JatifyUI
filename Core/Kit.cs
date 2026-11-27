@@ -295,7 +295,7 @@ namespace Jatify.UI
             float half = W(title) / 2f, w = Mathf.Max(60f, title.rectTransform.sizeDelta.x / 2f + edge - half - 12f);
             var l = Ornament(title.transform, "jatify-knot-l", c, w, 24f, false); var r = Ornament(title.transform, "jatify-knot-r", c, w, 24f, true);
             Flank(l, r, half, 12f, y);
-            if (Cfg.Minimal) { l.gameObject.SetActive(false); r.gameObject.SetActive(false); }   // Minimal: no accents (user)
+            if (Cfg.Compact) { l.gameObject.SetActive(false); r.gameObject.SetActive(false); }   // Minimal: no accents (user)
             return (l, r);
         }
 

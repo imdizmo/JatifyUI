@@ -51,14 +51,14 @@ namespace Jatify.UI
         private void Tabs(ThemeData t)
         {
             var line = Kit.Img(_root, "TabLine", null, Theme.C(t.glassLine)); line.rectTransform.At(0, 34, 240, 1);
-            if (Cfg.Minimal) line.enabled = false;   // Minimal: the tabs are lips under the window (PlaceLips)
-            (_tabChar, _tabCharT, _tabCharI) = Tab("Character", "host_helmet_icon", 0, Cfg.Minimal ? 106 : 96, () => _page = 0, t);   // Minimal: a lip of its own, the whole word
-            (_tabSkills, _tabSkillsT, _tabSkillsI) = Tab("Skills", "walknut_bw", 98, Cfg.Minimal ? 71 : 68, () => _page = 1, t);
-            (_tabStats, _tabStatsT, _tabStatsI) = Tab("Stats", "tab-book", 168, Cfg.Minimal ? 74 : 68, () => _page = 2, t);   // Minimal: room right of the word (user: the lip ended at the text)
+            if (Cfg.Compact) line.enabled = false;   // Minimal: the tabs are lips under the window (PlaceLips)
+            (_tabChar, _tabCharT, _tabCharI) = Tab("Character", "host_helmet_icon", 0, Cfg.Compact ? 106 : 96, () => _page = 0, t);   // Minimal: a lip of its own, the whole word
+            (_tabSkills, _tabSkillsT, _tabSkillsI) = Tab("Skills", "walknut_bw", 98, Cfg.Compact ? 71 : 68, () => _page = 1, t);
+            (_tabStats, _tabStatsT, _tabStatsI) = Tab("Stats", "tab-book", 168, Cfg.Compact ? 74 : 68, () => _page = 2, t);   // Minimal: room right of the word (user: the lip ended at the text)
             // Minimal: a Stats lip too (user: it was missing; with Path of Valheiman there was no way to see its stats)
             // PvP: Valheim's pvp icon and a mini switch; flips vanilla's toggle, which applies it. It sits in the top panel, left of the
             // settings button (user; MovePvp), once that panel is built. Minimal: in the header row, right of the name
-            var pvp = _pvp = Kit.Node(_root, "PvP").At(187, Cfg.Minimal ? -58f : 50f, 53, 34);
+            var pvp = _pvp = Kit.Node(_root, "PvP").At(187, Cfg.Compact ? -58f : 50f, 53, 34);
             _pvpIcon = Kit.Img(pvp, "Icon", Kit.Icon("pvp_off"), Color.white, false); _pvpIcon.rectTransform.At(2, 8, 18, 18); _pvpIcon.preserveAspect = true;
             var (sw, swf) = Kit.Box(pvp, "Switch", Theme.C(t.raised2), Theme.C(t.line2), 7); sw.rectTransform.At(25, 10, 26, 14); _pvpSw = swf; _pvpSwLine = sw;
             _pvpKnob = Kit.Img(sw.rectTransform, "Knob", Kit.Circle(), Theme.C(t.dim), false); _pvpKnob.rectTransform.At(3, 3, 8, 8);
@@ -96,7 +96,7 @@ namespace Jatify.UI
         private (Image, TextMeshProUGUI, Image) Tab(string label, string icon, float x, float w, System.Action on, ThemeData t)
         {
             var hit = Kit.Img(_root, label, null, new Color(0, 0, 0, 0)); hit.rectTransform.At(x, 0, w, 34); hit.raycastTarget = true;
-            if (Cfg.Minimal)
+            if (Cfg.Compact)
             {   // a lip built like the Bag's edge tabs (user: the flat shapes looked laid over the window): a glass box with the same
                 // outline, hanging from the window's bottom edge, its top 12 px clipped away so the rounded corners are only below
                 _lips.Add(hit);
@@ -135,7 +135,7 @@ namespace Jatify.UI
             internal KeyPouch(RectTransform doll, ThemeData t, GameObject tooltipPrefab)
             {
                 var (line, fill) = Kit.Box(doll, "Keys", Theme.C(t.raised), Theme.C(t.glassLine), 9);
-                var rt = _slot = line.rectTransform.At(ModSlots.RingsOn ? 126 : Azu.Drives || Pov.Drives ? 52 : Cfg.Minimal ? 124 : 192, 288 - Lift, 46, 46); line.raycastTarget = true;   // AzuEPI: after the ammo, other mods' slots after it; no rings: after the hands and ammo
+                var rt = _slot = line.rectTransform.At(ModSlots.RingsOn ? 126 : Azu.Drives || Pov.Drives ? 52 : Cfg.Compact ? 124 : 192, 288 - Lift, 46, 46); line.raycastTarget = true;   // AzuEPI: after the ammo, other mods' slots after it; no rings: after the hands and ammo
                 _hint = Kit.IconImg(rt, "key", new Color(1f, 1f, 1f, 0.3f), 24f); _hint.rectTransform.At(11, 11, 24, 24);   // our swamp-key drawing (assets/svg/key.svg)
                 _icon = Kit.Img(rt, "Icon", null, Color.white, false); _icon.rectTransform.Fill(8f); _icon.preserveAspect = true; _icon.enabled = false;
                 _count = Kit.Text(rt, "Count", "", Fonts.Mono, 10.5f, Color.white); _count.alignment = TextAlignmentOptions.BottomRight; _count.rectTransform.Fill(5f);
@@ -249,7 +249,7 @@ namespace Jatify.UI
                 {   // AzuEPI (it has the ring slots): no hands either (they show on the action bar and the figure); ammo, the key pouch, then other mods' slots
                     new EqSlot(_doll, "Ammo", Ammo, 0, 288 - L, t, tooltipPrefab, 46f),
                 }
-                : Cfg.Minimal ? new[]
+                : Cfg.Compact ? new[]
                 {   // Minimal: no hand slots (user); ammo and the key pouch centred under the figure
                     new EqSlot(_doll, "Ammo", Ammo, 97, 288 - L, t, tooltipPrefab, 46f),   // alone: the key pouch is in the Bag window
                 }
@@ -272,7 +272,7 @@ namespace Jatify.UI
             void Paint() => eye.color = Theme.C(Cfg.CharacterView.Value ? t.dim : t.mute) * (Cfg.CharacterView.Value ? 1f : 0.6f);
             Paint();
             Kit.Lit(eb.gameObject.AddComponent<Button>(), ef).onClick.AddListener(() => { Cfg.CharacterView.Value = !Cfg.CharacterView.Value; Paint(); });
-            if (Cfg.Minimal)
+            if (Cfg.Compact)
             {   // Minimal: the name is the window's title; the figure and the skills list start where the tab row was
                 _name.gameObject.SetActive(false);
                 _doll.At(0, 0, 240, 371); _root.Find("Skills")?.GetComponent<RectTransform>()?.At(0, 34, 240, 330); _root.Find("SkillSort")?.GetComponent<RectTransform>()?.At(150, 0, 90, 26);   // the sort chip on its own row above the list (it covered the second skill)
@@ -286,14 +286,14 @@ namespace Jatify.UI
         // other mods' slots (AzuEPI's list) in the ammo / key row and under it, 44 px: placeholders its cells are laid over
         internal const int ExtraPerRow = 5; internal const float ExtraPitch = 49f;
         // the figure off (Classic): a name row on top (so all is 30 px lower), and the first ten extra slots in the middle
-        internal static bool Compact => !Cfg.Minimal && Cfg.CharacterView != null && !Cfg.CharacterView.Value;
+        internal static bool Compact => !Cfg.Compact && Cfg.CharacterView != null && !Cfg.CharacterView.Value;
         // Path of Valheiman: the belt is a fifth slot under the legs, and its trinkets fill the right column as big slots (user),
         // so the rows under the columns start 90 px lower (the belt, and the second row of rings beside it)
         internal static float Top => Compact ? 30f : 0f;
         // Minimal: the equipment slots are the bag's size there (50, 6 apart; user), so the two columns are 48 px shorter and
         // everything under them moves up by that
-        internal static float Size => Cfg.Minimal ? 50f : 60f;
-        internal static float Pitch => Cfg.Minimal ? 56f : 68f;
+        internal static float Size => Cfg.Compact ? 50f : 60f;
+        internal static float Pitch => Cfg.Compact ? 56f : 68f;
         internal static float Short => 4f * (68f - Pitch);
         internal static float Lift => -Top - (Pov.Drives ? 90f : 0f) + Short;
         private readonly RectTransform[] _povBig = new RectTransform[3];

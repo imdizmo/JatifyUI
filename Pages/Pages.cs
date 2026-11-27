@@ -28,7 +28,7 @@ namespace Jatify.UI
             T = t;
             // no fill of its own: the crafting panel's glass shows through (live design), its contents hide while a page is open
             Image bg;
-            if (Cfg.Minimal)
+            if (Cfg.Compact)
             {   // Minimal (user): a window of its own beside Crafting's compact one, at the size the pages are laid out for
                 // (670 x 818 = 642 x 790 inside); InventoryStyle places it where Crafting sits and hides Crafting under it
                 bg = Kit.Box(crafting.parent, "jatify-page", Theme.C(t.glass), Theme.C(t.glassLine), 12).line; l.Own(bg);
@@ -75,7 +75,7 @@ namespace Jatify.UI
             if (page != "texts") _texts?.Unembed(true);   // a mod's page laid over the Texts panel goes with it
             Open = page;
             if (_root == null) return;
-            if (!Cfg.Minimal) HideCrafting(page != null);   // Minimal: its own window; InventoryStyle hides Crafting
+            if (!Cfg.Compact) HideCrafting(page != null);   // Minimal: its own window; InventoryStyle hides Crafting
             _root.parent.gameObject.SetActive(page != null);
             _root.parent.SetAsLastSibling();
             _unlocks.Root.gameObject.SetActive(page == "recipes");

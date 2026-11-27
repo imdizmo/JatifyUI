@@ -46,7 +46,7 @@ namespace Jatify.UI
         {
             var p = Player.m_localPlayer; if (p == null || !Free()) return;
             if (Down(Ping) && !InventoryGui.IsVisible()) PingAhead();
-            if (Down(CharacterWindow) && Cfg.Minimal) InventoryStyle.ToggleCharacter();
+            if (Down(CharacterWindow) && Cfg.Compact) InventoryStyle.ToggleCharacter();
             // a key Quick Stack Store binds too is its key: one press, one action
             if (Down(QuickStack) && !Qss.OwnsKey(QuickStack.Value) && !Pov.QuickStack(p)) { int n = InvActions.ToChests(p); ActionToast.Show(n > 0 ? $"Stacked {n} into nearby chests" : "Nothing to stack nearby", n > 0); }
             if (Down(Restock) && !Qss.OwnsKey(Restock.Value)) { int n = InvActions.Restock(p); ActionToast.Show(n > 0 ? $"Restocked {n} from nearby chests" : "Nothing to restock nearby", n > 0); }

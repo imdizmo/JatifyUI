@@ -91,7 +91,11 @@ namespace Jatify.UI
             if (_kind == 0)
             {
                 var d = LayoutStore.Data;
-                y = Head("Grid and snapping", y);
+                y = Head("Windows", y);
+                Kit.Text(_content, "Label", "Window style", Fonts.Medium, 13f, Theme.C(_t.dim)).rectTransform.At(14, y, 200, 30);
+                Button(_content, Cfg.Compact ? "Compact" : "Roomy", 220, y + 1, 200, 28, () => SetStyle(Cfg.Compact ? 1 : 0)); y += 34f;
+                y = Note("Compact: separate Bag, Character and Crafting windows that you place yourself, with the bars staying on screen. Roomy: one large panel with bigger slots, a wider crafting list and its filters; the bars are inside it.", y, w);
+                y = Head("Grid and snapping", y + 4f);
                 y = Check("Show the grid", y, d.grid, v => LayoutPanel.Current?.SetGrid(v, LayoutStore.Data.gridSize));
                 y = Slide("Grid size", y, 8f, 64f, d.gridSize, v => LayoutPanel.Current?.SetGrid(LayoutStore.Data.grid, Mathf.RoundToInt(v / 8f) * 8), v => (Mathf.RoundToInt(v / 8f) * 8).ToString());
                 y = Check("Snap to other pieces and the screen's centre", y, d.snapPieces, v => { LayoutStore.Data.snapPieces = v; LayoutPanel.Current?.Tick(); });
@@ -192,6 +196,10 @@ namespace Jatify.UI
             return b.ToString();
         }
         // the top row's entry at `at` one place up (-1) or down (1): the whole order is saved, then the row is built again
+        internal static void SetStyle(int style)
+        {
+            LayoutMode.Step(); LayoutStore.Data.style = style; LayoutStore.Save(); Layout.Changed(); Current?.Fill();
+        }
         internal static void MoveTab(int at, int by)
         {
             var names = new List<string>(); foreach (var e in InventoryStyle.TabNames) names.Add(e.name);
