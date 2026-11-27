@@ -24,7 +24,7 @@ namespace Jatify.UI
         internal static bool IsPlayer(Inventory inv) => inv != null && Player.m_localPlayer != null && inv == Player.m_localPlayer.GetInventory();
         // how many cells of each row (Food, Tools, Meads) the look shows; the rest stay empty (EvictClosed)
         private static readonly int[] MinimalShown = { 3, 4, 3 };
-        internal static int Shown(int row) => Cfg.Compact ? MinimalShown[row] : RowWidth(row);
+        internal static int Shown(int row) => Cfg.MinimalSlots ? MinimalShown[row] : RowWidth(row);
         internal static bool Open(int row, int x) => row >= 0 && row < Count && x >= 0 && x < Shown(row);
 
         // anything in a cell the look hides goes out through Stow (bag, hold, feet); before Rescue, every half second
@@ -68,7 +68,7 @@ namespace Jatify.UI
         // two sets, one per look ("Keys" for Classic, "Keys (Minimal)"): a character's look picks the set, nothing is ever rebound,
         // so a player's own bindings survive switching characters and looks
         private static BepInEx.Configuration.ConfigEntry<BepInEx.Configuration.KeyboardShortcut>[,] ClassicKeys, MinimalKeys;
-        internal static BepInEx.Configuration.ConfigEntry<BepInEx.Configuration.KeyboardShortcut>[,] Keys => Cfg.Minimal && MinimalKeys != null ? MinimalKeys : ClassicKeys;
+        internal static BepInEx.Configuration.ConfigEntry<BepInEx.Configuration.KeyboardShortcut>[,] Keys => Cfg.MinimalSlots && MinimalKeys != null ? MinimalKeys : ClassicKeys;
         internal static BepInEx.Configuration.ConfigEntry<BepInEx.Configuration.KeyboardShortcut>[,] KeysFor(Cfg.LookKind look) => look == Cfg.LookKind.Minimal ? MinimalKeys : ClassicKeys;
         internal static void BindKeys(BepInEx.Configuration.ConfigFile c)
         {

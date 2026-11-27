@@ -17,11 +17,15 @@ namespace Jatify.UI
         internal static ConfigEntry<Clock> RealClock;
         internal enum LookKind { Classic, Minimal }
         internal static ConfigEntry<LookKind> Look;
-        internal static bool Minimal => Look != null && Look.Value == LookKind.Minimal;
+        // One HUD now: the piece HUD (what was the Minimal look's). Classic is a preset of it (Presets), not a second HUD.
+        internal static bool Minimal => true;
+        // What is left of a character's old look: which slot rows and which key set it had. A character keeps both for good
+        // (user: loading a preset never changes slot counts or keys), so nothing is ever moved out of a slot.
+        internal static bool MinimalSlots => Look != null && Look.Value == LookKind.Minimal;
         // the window style (user: one choice for all windows, part of a preset): Compact is the Minimal look's separate Bag,
         // Character and Crafting windows; Roomy the Classic look's single panel with its larger insides. The character's
         // layout says which; one that never chose follows its look.
-        internal static bool Compact => LayoutStore.Data.style >= 0 ? LayoutStore.Data.style == 0 : Minimal;
+        internal static bool Compact => LayoutStore.Data.style != 1;
         internal const string Hidden = "jatify.hidden";   // a ConfigDescription tag: kept in the file, not shown on the settings page
 
         // a player coming from 0.2.0 or older: jatify.ui.cfg already has entries but no Look. Read before anything is bound
@@ -39,7 +43,7 @@ namespace Jatify.UI
         internal static void Bind(ConfigFile c)
         {
             Detect(c);
-            Look = c.Bind("General", "Look", Updated ? LookKind.Classic : LookKind.Minimal, "The current character's look (each character keeps its own). Minimal: the clean default. Classic: Jatify UI's look before 0.3.0.");
+            Look = c.Bind("General", "Look", Updated ? LookKind.Classic : LookKind.Minimal, new ConfigDescription("Bookkeeping: which slot rows and slot keys the current character started with (each character keeps its own). The look itself is now a preset in Layout mode's options.", null, Hidden));
             JatifyCursor = c.Bind("HUD", "JatifyCursor", true, "The Jatify mouse cursor instead of the system one.");
             CursorSize = c.Bind("HUD", "CursorSize", 96, new ConfigDescription("Cursor size in pixels.", new AcceptableValueList<int>(32, 48, 64, 96)));
             FoodAsBuffs = c.Bind("HUD", "FoodTimersAsBuffs", true, "Eaten food's time left with the buffs by the minimap; off: in a row of its own above the health bar.");

@@ -15,11 +15,27 @@ namespace Jatify.UI
 
         // Classic: the Roomy single panel, framed and panelled HUD parts, every slot shown.
         private const string Classic = "v2|1|16|1|style:1"
-            + "|hotbar,-1,0,0,1,1,0,0,panel=1,hideempty=0|tools,-1,0,0,1,1,0,0,panel=1,heldonly=0|food,-1,0,0,1,1,0,0,panel=1,tile=1|meads,-1,0,0,1,1,0,0,panel=1,tile=1"
-            + "|quiver,-1,0,0,1,1,0,0,panel=1,tile=1,hideempty=0|pov-arrows,-1,0,0,1,1,0,0,panel=1,tile=1"
+            + "|hotbar,-1,0,0,1,1,0,0,panel=1,hideempty=0|tools,-1,0,0,1,1,0,0,panel=1,heldonly=0,hideempty=0,tile=1|food,-1,0,0,1,1,0,0,panel=1,tile=1,hideempty=0|meads,-1,0,0,1,1,0,0,panel=1,tile=1,hideempty=0"
+            + "|quiver,-1,0,0,1,1,0,0,panel=1,tile=1,hideempty=0|pov-arrows,-1,0,0,1,1,0,0,panel=1,tile=1,hideempty=0"
             + "|buffs,-1,0,0,1,1,0,0,frame=1|debuffs,-1,0,0,1,1,0,0,frame=1|minimap,-1,0,0,1,1,0,0,size=174,full=1,card=1|compass,-1,0,0,1,1,0,0,width=580,band=1"
             + "|nameplates,-1,0,0,1,1,0,0,framed=1";
         private const string Minimal = "v2|1|16|1|style:0";
+
+        // Once per character, when the update that made Classic a preset first loads it (data: its save's custom data, already
+        // loaded into LayoutStore). A Classic character gets the Classic preset; a layout it saved while trying the Minimal
+        // look is kept under OldKey, not applied. A Minimal character keeps its layout as it is. False: already done.
+        internal const string Mark = "jatify.ui2", OldKey = "jatify.layout.old";
+        internal static bool Migrate(Dictionary<string, string> data, bool classic)
+        {
+            if (data == null || data.ContainsKey(Mark)) return false;
+            if (classic)
+            {
+                if (data.TryGetValue(LayoutStore.Key, out var old) && !string.IsNullOrEmpty(old)) data[OldKey] = old;
+                LayoutStore.Data = LayoutData.Read(Classic) ?? new LayoutData(); LayoutStore.Save();
+            }
+            data[Mark] = "1";
+            return true;
+        }
 
         internal static void Load(string name)
         {

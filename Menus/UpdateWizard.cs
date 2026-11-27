@@ -25,7 +25,13 @@ namespace Jatify.UI
             _for = p; _pending = false; Close();
             if (p == null) return;
             LayoutStore.Load(p);   // the character's own layout (Layout mode)
-            if (p.m_customData.TryGetValue(Key, out var v) && System.Enum.TryParse(v, out Cfg.LookKind k)) { if (Cfg.Look.Value != k) Cfg.Look.Value = k; return; }
+            if (p.m_customData.TryGetValue(Key, out var v) && System.Enum.TryParse(v, out Cfg.LookKind k))
+            {
+                if (Cfg.Look.Value != k) Cfg.Look.Value = k;
+                // the update that made Classic a preset: this character's first load with it
+                if (Presets.Migrate(p.m_customData, k == Cfg.LookKind.Classic)) { Log.Info($"layout: {p.GetPlayerName()} moved to the {k} preset"); Plugin.Instance.Rebuild(); }
+                return;
+            }
             _pending = true;
             var start = Cfg.Updated ? Cfg.LookKind.Classic : Cfg.LookKind.Minimal;
             if (Cfg.Look.Value != start) Cfg.Look.Value = start;
@@ -88,6 +94,7 @@ namespace Jatify.UI
             _pending = false;
             Cfg.Look.Value = p == Path.Keep ? Cfg.LookKind.Classic : Cfg.LookKind.Minimal;
             Remember();   // also when the look did not change (no SettingChanged then)
+            var pl = Player.m_localPlayer; if (pl != null && Presets.Migrate(pl.m_customData, p == Path.Keep)) Plugin.Instance.Rebuild();   // its preset: Classic for "keep", else Minimal
             Log.Info($"update wizard: {p}");
             if (p == Path.Own && _root != null) { Buttons(_root.Find("Card") as RectTransform, Plugin.Instance.ThemeData, true); return; }
             Close();

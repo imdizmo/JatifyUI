@@ -127,7 +127,7 @@ namespace Jatify.UI
             }
             if (!_modsMode)
             {   // Layout mode (arranges the Minimal look): closes this page and puts movers on every piece
-                var lm = Kit.Text(_nav, "LayoutMode", Cfg.Minimal ? "Layout mode" : "Layout mode needs the Minimal look", Fonts.Bold, Cfg.Minimal ? 20f : 13f, Cfg.Minimal ? Theme.C(_t.accent) : Theme.C(_t.mute));
+                var lm = Kit.Text(_nav, "LayoutMode", "Layout mode", Fonts.Bold, Cfg.Minimal ? 20f : 13f, Cfg.Minimal ? Theme.C(_t.accent) : Theme.C(_t.mute));
                 lm.rectTransform.At(0, y + 18, 260, 30); lm.alignment = TextAlignmentOptions.MidlineLeft; lm.textWrappingMode = TextWrappingModes.Normal;
                 if (Cfg.Minimal) { lm.raycastTarget = true; lm.gameObject.AddComponent<Button>().onClick.AddListener(LayoutMode.Enter); }
                 y += 44f;

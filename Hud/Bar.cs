@@ -17,7 +17,7 @@ namespace Jatify.UI
         private readonly SlotView[] _slots; private readonly Vector2[] _home; private readonly bool _held;
         private readonly float _slot, _gap; private readonly int _cols;
         private readonly Image _panelLine, _panelFill;
-        private readonly CanvasGroup _fade;
+        private readonly CanvasGroup _fade; private readonly bool _panelOn;
         private int _shownMask = -1; private bool _hidden; private readonly bool[] _avail;
         internal bool Visible => !_hidden;
 
@@ -59,7 +59,7 @@ namespace Jatify.UI
             var pr = _panelLine.rectTransform; pr.Fill(); pr.offsetMin = new Vector2(-pad, -pad); pr.offsetMax = new Vector2(pad, pad);
             _panelLine.raycastTarget = _panelFill.raycastTarget = false;
             var cg = _panelLine.gameObject.AddComponent<CanvasGroup>(); cg.alpha = Layout.Opt(id, "panelalpha"); cg.blocksRaycasts = false;
-            _panelLine.gameObject.SetActive(Layout.On(id, "panel"));
+            _panelOn = Layout.On(id, "panel"); _panelLine.gameObject.SetActive(_panelOn);
             bool tile = Layout.On(id, "tile"); float text = Layout.Opt(id, "text");
             _slots = new SlotView[slots]; _avail = new bool[slots]; for (int i = 0; i < slots; i++) _avail[i] = true;
             for (int i = 0; i < slots; i++) { _slots[i] = new SlotView(Root, i, _slot, text, tile, t); _slots[i].Rt.At(_home[i].x, _home[i].y, _slot, _slot); }
@@ -87,6 +87,8 @@ namespace Jatify.UI
             bool empties = all || !Layout.On(Id, "hideempty");
             for (int i = 0; i < _slots.Length; i++) if (LayoutMode.On || _avail[i] && (empties || _slots[i].Item != null)) mask |= 1 << i;
             if (mask == _shownMask) return; _shownMask = mask;
+            // a back panel with no slot on it is an empty box: it goes with its slots
+            if (_panelOn && _panelLine.gameObject.activeSelf != (mask != 0)) _panelLine.gameObject.SetActive(mask != 0);
             int shown = 0; for (int i = 0; i < _slots.Length; i++) if ((mask & 1 << i) != 0) shown++;
             if (shown == _slots.Length) { for (int i = 0; i < _slots.Length; i++) { _slots[i].Rt.gameObject.SetActive(true); _slots[i].Rt.At(_home[i].x, _home[i].y, _slot, _slot); } return; }
             // only the filled ones, laid out the same way and centred in the bar's rect
