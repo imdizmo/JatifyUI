@@ -92,7 +92,13 @@ namespace Jatify.UI
             if (_kind == 0)
             {
                 var d = LayoutStore.Data;
-                y = Head("Windows", y);
+                y = Head("Text", y);
+                Kit.Text(_content, "Label", "Typeface", Fonts.Medium, 13f, Theme.C(_t.dim)).rectTransform.At(14, y, 200, 30);
+                string face = _t.font == "Norse" || _t.font == "Serif" ? _t.font : "Jatify";
+                Button(_content, face, 220, y + 1, 200, 28, () => { Plugin.Instance.SetText(face == "Jatify" ? "Norse" : face == "Norse" ? "Serif" : "Jatify", _t.textScale); _t = Plugin.Instance.ThemeData; Layout.Changed(); Fill(); }); y += 34f;
+                y = Slide("Text size", y, 0.8f, 1.4f, Mathf.Clamp(_t.textScale, 0.8f, 1.4f), v => { Plugin.Instance.SetText(_t.font, v); _t = Plugin.Instance.ThemeData; Layout.Changed(); }, v => Mathf.RoundToInt(Mathf.Round(v * 20f) / 20f * 100f) + "%");
+                y = Note("For the whole UI, on this computer (not per character). Numbers keep their own even-width face and window titles their Norse one.", y, w);
+                y = Head("Windows", y + 4f);
                 Kit.Text(_content, "Label", "Window style", Fonts.Medium, 13f, Theme.C(_t.dim)).rectTransform.At(14, y, 200, 30);
                 Button(_content, Cfg.Compact ? "Compact" : "Roomy", 220, y + 1, 200, 28, () => SetStyle(Cfg.Compact ? 1 : 0)); y += 34f;
                 y = Note("Compact: separate Bag, Character and Crafting windows that you place yourself, with the bars staying on screen. Roomy: one large panel with bigger slots, a wider crafting list and its filters; the bars are inside it.", y, w);

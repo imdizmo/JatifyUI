@@ -154,6 +154,14 @@ namespace Jatify.UI
 
         internal static TextMeshProUGUI Text(Transform parent, string name, string text, TMP_FontAsset font, float size, Color color)
         {
+            // the player's typeface and text scale (theme.json): the UI's own two faces follow the choice; the mono face and
+            // the Norse titles stay what they are
+            var th = Plugin.Instance != null ? Plugin.Instance.ThemeData : null;
+            if (th != null)
+            {
+                if (th.textScale != 1f) size *= Mathf.Clamp(th.textScale, 0.8f, 1.4f);
+                if (font == null || font == Fonts.Medium || font == Fonts.Bold) font = th.font == "Norse" ? Fonts.Norse : th.font == "Serif" ? Fonts.Lore : font;
+            }
             var t = Quiet(Node(parent, name).gameObject, font ?? Fonts.Medium);
             t.fontSize = size; t.color = color; t.text = text;
             t.textWrappingMode = TextWrappingModes.NoWrap; t.raycastTarget = false;
