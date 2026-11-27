@@ -43,6 +43,9 @@ namespace Jatify.UI
             if (headless || Visible || Root.Canvas == null) return;
             var t = Plugin.Instance.ThemeData;
             _root = Kit.Node(Root.Canvas.transform, "jatify-update-wizard").Fill();
+            // over the inventory's panels, as What's new is: on a character with no look chosen yet it opened under an open
+            // inventory, where it could not be read or clicked (user)
+            var cv = _root.gameObject.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = 32004; _root.gameObject.AddComponent<UnityEngine.UI.GraphicRaycaster>();
             var dim = Kit.Img(_root, "Dim", null, new Color(0f, 0f, 0f, 0.55f)); dim.rectTransform.Fill(); dim.raycastTarget = true;   // nothing behind it takes clicks
             var (card, _) = Kit.Box(_root, "Card", new Color(0.059f, 0.063f, 0.067f, 0.94f), Theme.C(t.glassLine), 16);
             var c = card.rectTransform; c.anchorMin = c.anchorMax = c.pivot = new Vector2(0.5f, 0.5f); c.anchoredPosition = Vector2.zero; c.sizeDelta = new Vector2(720f, 250f);
