@@ -92,7 +92,7 @@ namespace Jatify.UI
             // actions (design: To chests / Restock / Merge / Sort from x 105, 4 apart)
             float bx = min ? 62f : 105f; string L(string s) => min ? "" : s;   // Minimal: icon-only (the Bag window is narrower)
             // Minimal: the Character window has its own key; a button for it too, first in the row (user)
-            if (min) bx = Action(head, bx, "", "host_helmet_icon", t, "Character\nShows or hides the Character window.", ToggleCharacter);
+            if (min) { bx = Action(head, bx, "", "host_helmet_icon", t, "Character\nShows the Character window with the inventory, or not. Your choice is kept.", ToggleCharacter); _charBtn = _acts[_acts.Count - 1].rt.GetComponent<Image>(); }
             bx = Action(head, bx, L("To chests"), "to-chest", t, "To chests\nPuts what nearby chests already hold into them.", () => { var p = Player.m_localPlayer; if (p && !Pov.QuickStack(p) && !Qss.QuickStack(p)) InvActions.Say($"Put {InvActions.ToChests(p)} stack(s) into nearby chests"); });
             bx = Action(head, bx, L("Restock"), "from-chest", t, "Restock\nTops up your stacks from nearby chests.", () => { var p = Player.m_localPlayer; if (p && !Qss.Restock(p)) InvActions.Say($"Took {InvActions.Restock(p)} stack(s) from nearby chests"); });
             bx = Action(head, bx, L("Merge"), "merge", t, "Merge\nJoins split stacks of the same item.", () => { var p = Player.m_localPlayer; if (p) InvActions.Say(InvActions.Merge(p) ? "Merged stacks" : "Nothing to merge"); });
@@ -1188,7 +1188,7 @@ namespace Jatify.UI
         internal static bool HideCrafting;   // dev (user: "hide the whole crafting panel for a moment"); off by default
         // Minimal (user): two independent sets. Tab shows / hides the Bag with Crafting, the Character key (K) the Character
         // window; neither touches the other, and the inventory closes when both are hidden (Esc, Use: everything, as before)
-        private static bool _charShown, _bagShown = true, _wasOpen, _viaKey;
+        private static bool _charShown, _bagShown = true, _wasOpen, _viaKey; private static Image _charBtn;
         internal static bool TabDown;   // Valheim clears the Tab press before it calls Hide: kept from the start of its Update
         private static readonly List<CanvasGroup> _bagGroups = new List<CanvasGroup>();
         private static bool _bagApplied = true;
@@ -1196,16 +1196,16 @@ namespace Jatify.UI
         // Hide from Tab with the Character window up: only the Bag set goes (or comes back, if it was hidden)
         internal static bool KeepOpen()
         {
-            if (!Cfg.Minimal || !TabDown || !_charShown || _for == null || _for.IsContainerOpen()) return false;
-            _bagShown = !_bagShown; return true;
+            return false;   // the inventory key opens and closes everything (user); the Character window is a remembered choice, not a set of its own
         }
         private static float BagSlide => Cfg.Minimal && !_charShown ? BagX : 0f;   // Character hidden: the Bag takes its place (user)
         internal static void ToggleCharacter()
         {
             var g = InventoryGui.instance; if (g == null) return;
-            if (!InventoryGui.IsVisible()) { _viaKey = true; g.Show(null); return; }
-            _charShown = !_charShown;
-            if (!_charShown && !_bagShown) g.Hide();
+            // a toggle, kept in the settings (user): the window comes and goes with the inventory from then on. With the
+            // inventory closed, the Character key opens it with the window shown.
+            if (!InventoryGui.IsVisible()) { Cfg.CharacterWindow.Value = true; g.Show(null); return; }
+            Cfg.CharacterWindow.Value = !Cfg.CharacterWindow.Value; _charShown = Cfg.CharacterWindow.Value;
         }
         // the right-hand column's left edge (top panel, crafting, chests: 670 wide in the design): as far from the screen's right edge
         // as the inventory is from its left
@@ -1214,14 +1214,19 @@ namespace Jatify.UI
         internal static void Layout()
         {
             bool open = InventoryGui.IsVisible();
-            if (open && !_wasOpen) { _charShown = _viaKey; _bagShown = !_viaKey || _for != null && _for.IsContainerOpen(); _viaKey = false; if (_fade != null) _fade.alpha = 0f; }
+            if (open && !_wasOpen) { _charShown = Cfg.CharacterWindow.Value; _bagShown = true; _viaKey = false; if (_fade != null) _fade.alpha = 0f; }
             _wasOpen = open;
             // closing: the windows stay where they are (Valheim's animation slid the inventory up and Crafting right) and fade
             if (_fade != null) _fade.alpha = Mathf.MoveTowards(_fade.alpha, open ? 1f : 0f, Time.unscaledDeltaTime / 0.12f);
             if (_for == null || !open && (_fade == null || _fade.alpha <= 0f) || Root.Canvas == null) return;
             // Layout mode moves and scales these after we place them: back to their own scale first, so we place them true
             if (Cfg.Minimal) foreach (var m in new[] { _for.m_player, _for.m_crafting, _for.m_info, Pages.Host }) if (m != null && m.localScale.x != 1f) m.localScale = Vector3.one;
-            if (Cfg.Minimal) { ShowCharacter(_charShown); ShowBag(_bagShown); }
+            if (Cfg.Minimal)
+            {
+                if (_charShown != Cfg.CharacterWindow.Value && open) _charShown = Cfg.CharacterWindow.Value;   // switched in the settings page too
+                ShowCharacter(_charShown); ShowBag(_bagShown);
+                if (_charBtn != null) { var lc = Theme.C(_charShown ? Plugin.Instance.ThemeData.accent : Plugin.Instance.ThemeData.glassLine); if (_charBtn.color != lc) _charBtn.color = lc; }   // the toggle's outline says which
+            }
             PlaceGrid();
             PlaceFrame();
             Pov.Lay();   // after our frame is in place for this frame (Valheim's animator moves the panel before us)
