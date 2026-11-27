@@ -90,7 +90,9 @@ namespace Jatify.UI
             _weightFill = Kit.Panel(bar.rectTransform, "Value", Theme.C(t.stamina), 2); var fr = _weightFill.rectTransform; fr.anchorMin = Vector2.zero; fr.anchorMax = new Vector2(0.5f, 1f); fr.offsetMin = fr.offsetMax = Vector2.zero;
             _wShown = _wMaxShown = -1;
             // actions (design: To chests / Restock / Merge / Sort from x 105, 4 apart)
-            float bx = min ? 70f : 105f; string L(string s) => min ? "" : s;   // Minimal: icon-only (the Bag window is narrower)
+            float bx = min ? 62f : 105f; string L(string s) => min ? "" : s;   // Minimal: icon-only (the Bag window is narrower)
+            // Minimal: the Character window has its own key; a button for it too, first in the row (user)
+            if (min) bx = Action(head, bx, "", "host_helmet_icon", t, "Character\nShows or hides the Character window.", ToggleCharacter);
             bx = Action(head, bx, L("To chests"), "to-chest", t, "To chests\nPuts what nearby chests already hold into them.", () => { var p = Player.m_localPlayer; if (p && !Pov.QuickStack(p) && !Qss.QuickStack(p)) InvActions.Say($"Put {InvActions.ToChests(p)} stack(s) into nearby chests"); });
             bx = Action(head, bx, L("Restock"), "from-chest", t, "Restock\nTops up your stacks from nearby chests.", () => { var p = Player.m_localPlayer; if (p && !Qss.Restock(p)) InvActions.Say($"Took {InvActions.Restock(p)} stack(s) from nearby chests"); });
             bx = Action(head, bx, L("Merge"), "merge", t, "Merge\nJoins split stacks of the same item.", () => { var p = Player.m_localPlayer; if (p) InvActions.Say(InvActions.Merge(p) ? "Merged stacks" : "Nothing to merge"); });
@@ -148,13 +150,13 @@ namespace Jatify.UI
             StyleInfo(g.m_info, t);
             _trash = new Trash(_frame, t);
             // the key pouch: a tab like the trash's, just above it (user)
-            if (!Cfg.Minimal)
-            {   // Minimal: the pouch is in the Bag window (PlacePouch)
+            if (!Cfg.Minimal || Pov.Drives)
+            {   // Minimal: the pouch is in the Bag window (PlacePouch); with Path of Valheiman's tabs on the Bag's edge, a tab there as well (user)
                 _keyTab = Kit.Node(_frame, "jatify-keys-tab").At(849, 0, 52, 60);
                 var kclip = Kit.Node(_keyTab, "Clip").Fill(); kclip.gameObject.AddComponent<RectMask2D>();   // under the canvas, so the tooltip isn't clipped
                 var kc = _keyTab.gameObject.AddComponent<Canvas>(); kc.overrideSorting = true; kc.sortingOrder = (_frame.GetComponentInParent<Canvas>()?.rootCanvas.sortingOrder ?? 600) + 1; _keyTab.gameObject.AddComponent<GraphicRaycaster>();
                 var (kb, _) = Kit.Box(kclip, "Tab", Theme.C(t.glass), Theme.C(t.line2), 10); kb.rectTransform.At(-12, 0, 64, 60);
-                _eq?.MovePouch(_keyTab, _frame, 850f - 208f - 10f, 0f);
+                _eq?.MovePouch(_keyTab, _frame, (Cfg.Minimal ? BagX + BagW : 850f) - 208f - 10f, 0f);
             }
             if (Pov.Drives)
             {   // its purse: a tab of ours for PoV's own plate (coin total; click or drop coins on it) to sit on, above its other two
@@ -604,7 +606,9 @@ namespace Jatify.UI
         }
         // Minimal with Path of Valheiman: its food, potion and tool cells take two labelled rows under the grid, so the Bag
         // window's bottom row (key pouch, trash) and its end move down by that much
-        private static float MinPov => Cfg.Minimal && Pov.Drives ? 2f * (PovLabel + Slot) + 10f : 0f;
+        // ... and the trash and the key pouch are tabs on the Bag's edge with PoV's own (user), so that bottom row is gone
+        internal static bool MinTabs => Cfg.Minimal && Pov.Drives;
+        private static float MinPov => MinTabs ? 2f * (PovLabel + Slot) + 10f - 44f : 0f;
         private static float TrashTop => GridBottom + 30f + MinPov;                                              // just under the separator line
         // the stats card sits under the hands row (y 505) whenever Food / Tools / Meads are under the grid
         private const float StatsTop = 505f;
@@ -889,9 +893,10 @@ namespace Jatify.UI
             for (int i = 0; i < _beltLabels.Count; i++) { var l = _beltLabels[i]; bool on = (SpecialRows.On || Es.Drives) && !Folded && !Cfg.Minimal; if (l != null && l.gameObject.activeSelf != on) l.gameObject.SetActive(on); }   // ExtraSlots: its quick and food slots under Tools and Food, our meads beside them   // AzuEPI: its cells carry their own names
             if (_fold != null) { _fold.gameObject.SetActive(SpecialRows.On || Es.Drives); Tint(_fold, Folded); }
             float lastRow = 240f - BagLift - 32f + (InvRows - 1) * Pitch;
-            if (Cfg.Minimal) _trash?.MoveTo(285f + MinGridDx + 8f * Pitch - Gap - 60f, Azu.Drives ? PanelBottom - 32f - 8f : TrashTop - 32f);   // Minimal: under the grid, in the Bag window
+            if (MinTabs) { _trash?.MoveTo(BagX + BagW - 1f, 46f + 66f * 4); if (_keyTab != null) _keyTab.At(BagX + BagW - 1f, 46f + 66f * 3, 52, 60); }   // under PoV's three, down the Bag's edge
+            else if (Cfg.Minimal) _trash?.MoveTo(285f + MinGridDx + 8f * Pitch - Gap - 60f, Azu.Drives ? PanelBottom - 32f - 8f : TrashTop - 32f);   // Minimal: under the grid, in the Bag window
             else _trash?.MoveTo(850f - 1f, lastRow);
-            _keyTab?.At(850f - 1f, lastRow - 66f, 52, 60);   // the key pouch's tab right above the trash
+            if (!Cfg.Minimal && _keyTab != null) _keyTab.At(850f - 1f, lastRow - 66f, 52, 60);   // the key pouch's tab right above the trash
             for (int i = 0; i < 2; i++)
             {   // PoV's two tabs above it, each pouch beside its tab
                 // "!= null", not "?.": after a respawn the panel is rebuilt, and the old tab is a destroyed object that "?." still calls into
@@ -1161,7 +1166,8 @@ namespace Jatify.UI
                 _weightFill.rectTransform.anchorMax = new Vector2(k, 1f);
                 _weightFill.color = Theme.C(k > 1f - 0.001f ? _t.health : k > 0.85f ? _t.ember : _t.stamina);
             }
-            _stats?.Place(!Cfg.Minimal && !BeltColumns && !Narrow && _eq != null && _eq.OnStats, StatsTabTop - 32f);   // the Stats tab's page; Minimal: no stats card
+            // the Stats tab's page; Minimal: in the Character window, from where its tab row would be
+            if (Cfg.Minimal) _stats?.Place(_charShown && _eq != null && _eq.OnStats, 67f - 32f + 6f); else _stats?.Place(!BeltColumns && !Narrow && _eq != null && _eq.OnStats, StatsTabTop - 32f);
             _stats?.Tick(p, _eq != null ? _eq.Block : 0f);
         }
 
@@ -1264,7 +1270,7 @@ namespace Jatify.UI
             {
                 _charPanel.At(0f, 0f, CharW, CharH);
                 _eq?.PlaceLips(CharH - 3f - 67f);
-                _eq?.PlacePouch(_frame, 285f + MinGridDx, TrashTop - 32f + 7f);   // the key pouch: the Bag window's bottom left, level with the trash   // the tabs hang from its bottom edge, flush (equipment root: frame y 67)
+                if (!MinTabs) _eq?.PlacePouch(_frame, 285f + MinGridDx, TrashTop - 32f + 7f);   // the key pouch: the Bag window's bottom left, level with the trash   // the tabs hang from its bottom edge, flush (equipment root: frame y 67)
                 var p = Player.m_localPlayer; if (_charTitle != null && p != null && _charTitle.text.Length == 0) _charTitle.text = p.GetPlayerName();
             }
             if (_bagPanel != null) _bagPanel.At(BagX, 0f, BagW, TrashTop + 60f - 32f);   // the Bag window ends under the trash
@@ -1284,7 +1290,7 @@ namespace Jatify.UI
         {
             if (on == _bagApplied || _frame == null) return;
             _bagApplied = on;
-            var skip = new HashSet<Transform> { _frame, _charPanel, _charTitle?.transform, _charLine?.transform, _eq?.Root };
+            var skip = new HashSet<Transform> { _frame, _charPanel, _charTitle?.transform, _charLine?.transform, _eq?.Root, _stats?.Root };
             foreach (var parent in new[] { _frame.parent, _frame })
                 foreach (Transform c in parent)
                 {
@@ -1300,7 +1306,7 @@ namespace Jatify.UI
                 if (go != null && go.activeSelf != on) go.SetActive(on);
         }
         // PoV's Skills page: its gem board, then the note that Valheim's skills are held (or the skills list) under it
-        private static float CharH => Pov.Drives && _eq != null && _eq.OnSkills
+        private static float CharH => _eq != null && _eq.OnStats ? 41f + StatsH + 14f : Pov.Drives && _eq != null && _eq.OnSkills
             ? 67f + 44f - Equipment.PovGemsUp + Equipment.PovGemsH + 6f + (Pov.SkillsFrozen ? 70f : 34f + 330f) + 8f
             : StatsTop - 32f + Equipment.ExtraRowsBelow(ExtraCount) + 8f - 49f + (Pov.Drives ? 56f : 0f);   // PoV: the belt is a fifth slot, its rings two rows beside it   // 20 px under the hand slots (the figure starts where the tab row was)
 

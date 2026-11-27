@@ -55,7 +55,7 @@ namespace Jatify.UI
             (_tabChar, _tabCharT, _tabCharI) = Tab("Character", "host_helmet_icon", 0, Cfg.Minimal ? 105 : 96, () => _page = 0, t);   // Minimal: a lip of its own, the whole word
             (_tabSkills, _tabSkillsT, _tabSkillsI) = Tab("Skills", "walknut_bw", 98, Cfg.Minimal ? 71 : 68, () => _page = 1, t);
             (_tabStats, _tabStatsT, _tabStatsI) = Tab("Stats", "tab-book", 168, 68, () => _page = 2, t);
-            if (Cfg.Minimal) { _tabStats.transform.parent.gameObject.SetActive(false); _lips.RemoveAt(2); }   // Minimal: no stats card, so no Stats lip
+            // Minimal: a Stats lip too (user: it was missing; with Path of Valheiman there was no way to see its stats)
             // PvP: Valheim's pvp icon and a mini switch; flips vanilla's toggle, which applies it. It sits in the top panel, left of the
             // settings button (user; MovePvp), once that panel is built. Minimal: in the header row, right of the name
             var pvp = _pvp = Kit.Node(_root, "PvP").At(187, Cfg.Minimal ? -58f : 50f, 53, 34);

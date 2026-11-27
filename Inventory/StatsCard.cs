@@ -107,6 +107,7 @@ namespace Jatify.UI
             _fx = Kit.Node(_root, "Effects").At(0, 234, 240, 120);
         }
 
+        internal Transform Root => _root;
         internal void Place(bool show, float top)
         {
             if (_root.gameObject.activeSelf != show) _root.gameObject.SetActive(show);
