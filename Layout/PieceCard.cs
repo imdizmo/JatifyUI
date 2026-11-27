@@ -34,6 +34,7 @@ namespace Jatify.UI
             Lbl("X", 14, y); X = Field(34, y); Lbl("Y", 134, y); Y = Field(154, y); y += 40f;
             X.onEndEdit.AddListener(v => Place()); Y.onEndEdit.AddListener(v => Place());
             Btn("Reset", 14, y, 112, Reset); Btn(s != null && s.off ? "Show" : "Hide", 134, y, 112, Hide); y += 40f;
+            y = OptionRows.Draw(_root, t, p.Id, y, W, null) + (Layout.OptionsOf(p.Id).Count > 0 ? 8f : 0f);
             Extra = Kit.Node(_root, "Extra").At(0, y, W, 0);
             _root.sizeDelta = new Vector2(W, y + 6f);
             Tick();
@@ -64,7 +65,7 @@ namespace Jatify.UI
             Change(st => { var a = Anchors.From(_p.Id, new Rect(Mathf.Round(x), Mathf.Round(y), r.width, r.height), Layout.Canvas); st.anchor = a.anchor; st.x = a.x; st.y = a.y; });
         }
 
-        private void Reset() { LayoutMode.Step(); LayoutStore.Remove(_p.Id); Layout.Reapply(_p.Id); LayoutMode.Select(_p.Id); }
+        private void Reset() { LayoutMode.Step(); LayoutStore.Remove(_p.Id); Layout.Reapply(_p.Id); Layout.Changed(); LayoutMode.Select(_p.Id); }
         private void Hide() { Change(st => st.off = !st.off); LayoutMode.Select(_p.Id); }
 
         // every frame while open: beside the piece (right, or left when there's no room), and its X / Y when not being typed in
