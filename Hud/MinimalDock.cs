@@ -44,6 +44,7 @@ namespace Jatify.UI
         private readonly Pip[] _pips = new Pip[3];
         private readonly Cell[] _hot = new Cell[8], _tool = new Cell[4];
         private readonly Mini[] _foods = new Mini[3], _meadSlots = new Mini[8];   // meads: 3, or AzuEPI's quick slots (up to 8)
+        private readonly List<Image> _panels = new List<Image>(); private int _panelsOn = -1;
         private int _hotMask = -1, _shownHp = -1, _shownMax = -1, _meadCount = -1;
         // the hotbar is centred on the screen whatever it holds (user); what sits beside it follows its two ends
         private float _hx = HotX, _hw;
@@ -106,6 +107,12 @@ namespace Jatify.UI
             for (int i = 0; i < 3; i++) { _povArrows[i] = new Mini(_povL); _povFood[i] = new Mini(_povR); _povPots[i] = new Mini(_povR); }
             for (int i = 0; i < 8; i++) _povTools[i] = new Mini(_povL);
             _povL.gameObject.SetActive(false); _povR.gameObject.SetActive(false);
+            // ActionBarPanels in this look too (user: an option, not a look): a glass panel behind each bar, off by default
+            foreach (var bar in new[] { _hotbar, _food, _meads, _povL, _povR })
+            {
+                var (pl, pf) = Kit.Box(bar, "Panel", Theme.C(t.glass), Theme.C(t.glassLine), 10); var pr = pl.rectTransform; pr.Fill(); pr.offsetMin = new Vector2(-8f, -8f); pr.offsetMax = new Vector2(8f, 8f);
+                pr.SetAsFirstSibling(); pl.raycastTarget = false; pf.raycastTarget = false; _panels.Add(pl); _panels.Add(pf);
+            }
             Layout.SampleFor("food-pips", on => _sampleFood = on);
             Layout.Apply("vitals", _vitals); Layout.Apply("food-pips", _pipsRoot); Layout.Apply("hotbar", _hotbar); if (!Pov.Drives) { Layout.Apply("tools", _tools); Layout.Apply("food", _food); }   // PoV: its bars are those two pieces (PovBars)   // meads, power, abilities: after the hotbar's end (Tick)
         }
@@ -141,6 +148,8 @@ namespace Jatify.UI
 
         internal void Tick(Player p, Inventory inv, bool invOpen)
         {
+            int panels = Cfg.SlotBackdrops != null && Cfg.SlotBackdrops.Value ? 1 : 0;
+            if (panels != _panelsOn) { _panelsOn = panels; foreach (var im in _panels) im.enabled = panels == 1; }
             // vitals
             float maxE = p.GetMaxEitr();
             Fill(_hp, p.GetHealth() / Mathf.Max(1f, p.GetMaxHealth())); Fill(_st, p.GetStamina() / Mathf.Max(1f, p.GetMaxStamina()));

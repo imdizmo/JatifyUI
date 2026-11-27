@@ -67,7 +67,7 @@ namespace Jatify.UI
         }
         private void TickPanel()
         {
-            int on = !MinimalBuilt && Cfg.MinimapPanel != null && Cfg.MinimapPanel.Value ? 1 : 0; if (on == _panel) return; _panel = on;   // the Minimal look: never a card
+            int on = Cfg.MinimapPanel != null && Cfg.MinimapPanel.Value ? 1 : 0; if (on == _panel) return; _panel = on;   // the Minimal look: never a card
             _panelLine.color = on == 1 ? Theme.C(_t.glassLine) : Color.clear; _panelFill.color = on == 1 ? Theme.C(_t.glass) : Color.clear;
             // with no card behind them the lines read against the world (user: unreadable; a strip behind them, no): white with a
             // solid dark outline and shadow

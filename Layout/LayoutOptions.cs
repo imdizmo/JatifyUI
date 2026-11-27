@@ -28,7 +28,7 @@ namespace Jatify.UI
             ("Messages", new[] { "notices", "banners", "tracker", "raid", "save", "hover" }, new[] { "HUD.Messages", "HUD.SkillBanner", "HUD.AchievementBanners", "HUD.AchievementTracker", "HUD.TrackerCollapsed", "HUD.PickupFloat", "HUD.UnlockNotices", "HUD.Timers" }),
             ("Other", new[] { "flags", "piece-health", "action", "ship" }, new[] { "Automation.Smelters", "Automation.AreaPickup", "Automation.AreaRadius", "Automation.AreaSameOnly", "Grave.ReequipGear", "Grave.ReequipWhat", "Grave.CompassMarker", "Grave.PickupOnTouch" }),
         };
-        private static readonly string[] ClassicOnly = { "HUD.BuffFrames", "HUD.ActionBarPanels", "HUD.PowerPanel", "HUD.MinimapPanel", "HUD.CompassMinimal", "HUD.KeyHints", "Inventory.GearCollapsed", "Inventory.BarsCollapsed" };
+        private static readonly string[] ClassicOnly = { "HUD.PowerPanel", "HUD.CompassMinimal", "HUD.KeyHints", "Inventory.GearCollapsed", "Inventory.BarsCollapsed" };
         private static readonly (string token, string label)[] General = { ("accent", "Accent"), ("glass", "Panels"), ("text", "Text") },
             Vitals = { ("health", "Health"), ("stamina", "Stamina"), ("eitr", "Eitr") };
         private const float W = 840f, H = 560f, Left = 190f;

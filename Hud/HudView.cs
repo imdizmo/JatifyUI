@@ -870,7 +870,7 @@ namespace Jatify.UI
             private readonly bool _bare;   // Minimal: the icon and its time only, never a frame or pill
             internal Buff(Transform parent, ThemeData t, bool top = false)
             {
-                _t = t; _py = top ? 0f : Size + 3f; _bare = Cfg.Minimal;
+                _t = t; _py = top ? 0f : Size + 3f; _bare = Cfg.Minimal && !(Cfg.BuffFrames != null && Cfg.BuffFrames.Value);   // Minimal: bare unless the player switches the frames on (user: options are not tied to a look)
                 Root = Kit.Node(parent, "Buff");
                 // Valheim's look (user): the icon alone and a bit bigger, no frame or panel behind it
                 Image fill; (_line, fill) = Kit.Box(Root, "Frame", Color.clear, Color.clear, 8); _fill = fill;
