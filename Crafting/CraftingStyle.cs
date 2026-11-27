@@ -204,8 +204,11 @@ namespace Jatify.UI
                 var rb = g.m_repairButton; var parent0 = rb.transform.parent;
                 Sprite vanillaIcon = null;   // Valheim's repair hammer, reused small (user)
                 foreach (var im in rb.GetComponentsInChildren<Image>(true)) if (im.sprite != null && im != g.m_repairButtonGlow) { vanillaIcon = im.sprite; if (im.sprite.name.Contains("repair") || im.sprite.name.Contains("hammer")) break; }
-                _repairAt = m ? new Vector2(0f, -3f) : new Vector2(-4f, -46f);
+                // Minimal: under the recipe list, at the panel's bottom left (user: in the header it lay over the Craft / Upgrade tabs
+                // once another mod adds a third tab and a button of its own; the header has room for the title and three tabs)
+                _repairAt = m ? new Vector2(0f, 10f) : new Vector2(-4f, -46f);
                 _repair = Pill(c, rb, vanillaIcon ?? Kit.Icon("hammer"), "Repair", _repairAt, m ? 90f : 100f);
+                if (m) _l.Rect((RectTransform)rb.transform, r => { r.anchorMin = r.anchorMax = r.pivot = Vector2.zero; r.anchoredPosition = _repairAt; });
                 // Valheim Enchantment System copies the repair button and its wooden tile (74 px higher) when the inventory is
                 // built: its button as ours, beside Repair (Tick), its tile hidden
                 var en = parent0 != null ? parent0.Find("enchantment_menu")?.GetComponent<Button>() : null;
@@ -316,6 +319,8 @@ namespace Jatify.UI
                 if (er.anchoredPosition.x != x) er.anchoredPosition = new Vector2(x, -46f);
             }
             if (Pov.Drives) PovSalvage();
+            // Minimal: the list ends above the Repair pill (and Path of Valheiman's button beside it) while one of them shows
+            if (Cfg.Minimal && _view != null) _view.Lift(_for.m_repairButton != null && _for.m_repairButton.gameObject.activeInHierarchy || PovWindows.RadiusShown ? 38f : 0f);
             Plugin.Timed("crafting.card", () => _card?.Tick());
             foreach (var b in _tabs)
             {

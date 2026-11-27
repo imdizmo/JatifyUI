@@ -37,6 +37,8 @@ namespace Jatify.UI
         private RectTransform _sep, _bar, _ctop, _desc; private float _top;
         private struct Entry { public Recipe Recipe; public ItemDrop.ItemData Item; public bool Can; public int Index; }
 
+        // Minimal: the list's bottom edge raised by this much (room for buttons under it)
+        internal void Lift(float by) { if (_root != null && Mathf.Abs(_root.sizeDelta.y - (416f - by)) > 0.5f) _root.sizeDelta = new Vector2(_root.sizeDelta.x, 416f - by); }
         internal RecipeView(RectTransform crafting, ThemeData t, Ledger l)
         {
             _t = t;

@@ -18,6 +18,7 @@ namespace Jatify.UI
 
         // PoV's "Box radius" switch (shows how far its craft-from-chests reaches; there once a craft node gives that): it sat
         // left of Valheim's craft button, which here is over our recipe list. On the Craft / Upgrade row, left of our Repair pill.
+        internal static bool RadiusShown => _radius != null && _radius.gameObject.activeInHierarchy;
         private static RectTransform _radius; private static Image _radiusLine, _radiusFill; private static TextMeshProUGUI _radiusText; private static TMP_Text _radiusOwn; internal static bool ForceRadius; private static float _radiusAsked; private static PropertyInfo _radiusOn; private static readonly Vector3[] _rc = new Vector3[4];
         private static void Radius()
         {
@@ -59,8 +60,14 @@ namespace Jatify.UI
             var panel = g.m_crafting; panel.GetWorldCorners(_rc); float unit = (_rc[2].x - _rc[0].x) / Mathf.Max(1f, panel.rect.width);
             float right = _rc[2].x - (Cfg.Minimal ? 12f : 4f) * unit, mid = _rc[1].y - (Cfg.Minimal ? 20f : 61f) * unit;   // Minimal: its tabs are in the header row; lower, it lay on the card's favourite star
             var rep = g.m_repairButton != null && g.m_repairButton.gameObject.activeInHierarchy ? (RectTransform)g.m_repairButton.transform : null;
-            if (rep != null && rep.localScale.x > 0.9f) { rep.GetWorldCorners(_rc); right = _rc[0].x - 6f * unit; mid = (_rc[0].y + _rc[1].y) * 0.5f; }
-            float mine = Mathf.Max(0.0001f, _radius.lossyScale.x), w = Mathf.Max(96f, Kit.W(_radiusText) + 26f);
+            float mine = Mathf.Max(0.0001f, _radius.lossyScale.x), w = Mathf.Max(Cfg.Minimal ? 90f : 96f, Kit.W(_radiusText) + 26f);
+            if (Cfg.Minimal)
+            {   // Minimal: at the panel's bottom left, right of the Repair pill there (or in its place)
+                panel.GetWorldCorners(_rc); float left = _rc[0].x + 12f * unit; mid = _rc[0].y + 25f * unit;
+                if (rep != null && rep.localScale.x > 0.9f) { rep.GetWorldCorners(_rc); left = _rc[3].x + 6f * unit; mid = (_rc[0].y + _rc[1].y) * 0.5f; }
+                right = left + w * unit;
+            }
+            else if (rep != null && rep.localScale.x > 0.9f) { rep.GetWorldCorners(_rc); right = _rc[0].x - 6f * unit; mid = (_rc[0].y + _rc[1].y) * 0.5f; }
             var size = new Vector2(w * unit / mine, 30f * unit / mine); if ((_radius.sizeDelta - size).sqrMagnitude > 0.01f) _radius.sizeDelta = size;
             _radius.GetWorldCorners(_rc); var d = new Vector3(right - _rc[2].x, mid - (_rc[0].y + _rc[1].y) * 0.5f, 0f);
             if (d.sqrMagnitude > 0.01f) _radius.position += d;
