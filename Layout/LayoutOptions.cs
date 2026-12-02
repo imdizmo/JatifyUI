@@ -29,7 +29,9 @@ namespace Jatify.UI
             ("Other", new[] { "flags", "piece-health", "action", "ship", "hints-left", "hints-right", "key-bar" }, new[] { "Automation.Smelters", "Automation.AreaPickup", "Automation.AreaRadius", "Automation.AreaSameOnly", "Grave.ReequipGear", "Grave.ReequipWhat", "Grave.CompassMarker", "Grave.PickupOnTouch" }),
         };
         // settings the piece HUD replaced with a piece's own options (or that only the old Classic HUD reads): not listed with it
-        private static readonly string[] ClassicOnly = { "HUD.PowerPanel", "HUD.CompassMinimal", "HUD.KeyHints", "Inventory.GearCollapsed", "Inventory.BarsCollapsed", "HUD.BuffFrames", "HUD.ActionBarPanels", "HUD.MinimapPanel", "HUD.NameplateScale", "HUD.NameplateOrnaments", "HUD.NameplateNumbers" };
+        // settings of the single inventory panel, which is gone: not listed, and not counted as "became an option"
+        private static readonly string[] Gone = { "Inventory.GearCollapsed", "Inventory.BarsCollapsed" };
+        private static readonly string[] ClassicOnly = { "HUD.PowerPanel", "HUD.CompassMinimal", "HUD.KeyHints", "HUD.BuffFrames", "HUD.ActionBarPanels", "HUD.MinimapPanel", "HUD.NameplateScale", "HUD.NameplateOrnaments", "HUD.NameplateNumbers" };
         private static readonly (string token, string label)[] General = { ("accent", "Accent"), ("glass", "Panels"), ("text", "Text") },
             Vitals = { ("health", "Health"), ("stamina", "Stamina"), ("eitr", "Eitr") };
         // the pieces of a kind; the action bars also those that exist only with another mod, and the bars other mods added
@@ -165,7 +167,8 @@ namespace Jatify.UI
             {
                 var e = Entry(path); if (e == null) continue;
                 // a setting that only does something in the Classic look is left out while its part is Minimal (user: ticking it changed nothing)
-                if (Array.IndexOf(ClassicOnly, path) >= 0 && Cfg.Minimal) { classicOnly++; continue; }
+                if (Array.IndexOf(Gone, path) >= 0) continue;
+                if (Array.IndexOf(ClassicOnly, path) >= 0) { classicOnly++; continue; }
                 var type = e.SettingType; string label = Words(e.Definition.Key); float y0 = y;
                 if (type == typeof(bool)) { if (!any) { y = Head("Settings", y + (y > 10f ? 8f : 0f)); any = true; } y = Check(label, y, (bool)e.BoxedValue, v => { e.BoxedValue = v; Layout.Changed(); }); }
                 else if (type.IsEnum)

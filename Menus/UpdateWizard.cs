@@ -5,8 +5,8 @@ using UnityEngine.UI;
 namespace Jatify.UI
 {
     // The look is per character (kept in its save as "jatify.look"). A character loaded without one gets this once, in the
-    // world: keep the UI as it was (Classic), switch to Minimal, or set up their own (Layout mode is not there yet: that path
-    // lands on Minimal with a note). Until they choose, the look is Classic for a player updating from 0.2.0 and Minimal on a
+    // world: keep the UI as it was (the Classic preset), switch to Minimal, or set up their own (that path starts on Minimal
+    // and opens Layout mode). Until they choose, the look is Classic for a player updating from 0.2.0 and Minimal on a
     // fresh install. It closes only through a choice ("Keep my UI" is the safe one), never by Esc or a click outside, and holds
     // the cursor and game input while open (Typing).
     internal static class UpdateWizard
@@ -62,23 +62,16 @@ namespace Jatify.UI
             var (card, _) = Kit.Box(_root, "Card", new Color(0.059f, 0.063f, 0.067f, 0.94f), Theme.C(t.glassLine), 16);
             var c = card.rectTransform; c.anchorMin = c.anchorMax = c.pivot = new Vector2(0.5f, 0.5f); c.anchoredPosition = Vector2.zero; c.sizeDelta = new Vector2(720f, 250f);
             var title = Kit.Text(c, "Title", "Jatify UI has a new look", Fonts.Norse, 30f, new Color(0.957f, 0.937f, 0.902f)); title.rectTransform.At(38f, 32f, 644f, 36f);
-            var body = Kit.Text(c, "Body", "Minimal keeps the screen clear: one hotbar with food and meads beside it, your tools on Alt, and slimmer bars. Your items stay where they are; anything in a slot Minimal hides moves to your bag.",
+            var body = Kit.Text(c, "Body", "Keep my UI gives you the Classic preset. Minimal keeps the screen clear: one hotbar, food and meads beside it, tools on Alt, slimmer bars. Change either piece by piece in Layout mode. Items in a slot Minimal hides move to your bag.",
                 Fonts.Medium, 15f, Theme.C(t.dim));
             body.textWrappingMode = TextWrappingModes.Normal; body.rectTransform.At(38f, 80f, 644f, 70f);
-            Buttons(c, t, false);
+            Buttons(c, t);
             Log.Info("update wizard: shown");
         }
 
-        private static void Buttons(RectTransform c, ThemeData t, bool note)
+        private static void Buttons(RectTransform c, ThemeData t)
         {
             foreach (Transform x in c) if (x.name.StartsWith("Btn") || x.name == "Note") Object.Destroy(x.gameObject);
-            if (note)
-            {
-                var n = Kit.Text(c, "Note", "Layout mode is coming in a later update: you start on Minimal and can arrange everything once it arrives.", Fonts.Medium, 13f, Theme.C(t.mute));
-                n.textWrappingMode = TextWrappingModes.Normal; n.rectTransform.At(38f, 150f, 644f, 36f);
-                Button(c, "Btn-done", "Got it", true, 38f, 644f, t, Close);
-                return;
-            }
             float w = (644f - 20f) / 3f;
             Button(c, "Btn-keep", "Keep my UI", false, 38f, w, t, () => Choose(Path.Keep));
             Button(c, "Btn-min", "Switch to Minimal", true, 38f + w + 10f, w, t, () => Choose(Path.Minimal));
@@ -94,7 +87,7 @@ namespace Jatify.UI
             tx.alignment = TextAlignmentOptions.Center; tx.rectTransform.Fill();
         }
 
-        // the choice: the look (its slot keys follow through Look's SettingChanged), the wizard done; "Own" shows its note first
+        // the choice: the look (its slot keys follow through Look's SettingChanged), the wizard done; "Own" opens Layout mode
         internal static void Choose(Path p)
         {
             _pending = false;
@@ -102,8 +95,8 @@ namespace Jatify.UI
             Remember();   // also when the look did not change (no SettingChanged then)
             var pl = Player.m_localPlayer; if (pl != null && Presets.Migrate(pl.m_customData, p == Path.Keep)) Plugin.Instance.Rebuild();   // its preset: Classic for "keep", else Minimal
             Log.Info($"update wizard: {p}");
-            if (p == Path.Own && _root != null) { Buttons(_root.Find("Card") as RectTransform, Plugin.Instance.ThemeData, true); return; }
             Close();
+            if (p == Path.Own) LayoutMode.Enter();   // starts on Minimal, with everything ready to be arranged
         }
 
         internal static void Close() { if (_root != null) Object.Destroy(_root.gameObject); _root = null; }
