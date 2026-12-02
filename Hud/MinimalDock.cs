@@ -42,7 +42,7 @@ namespace Jatify.UI
         internal readonly RectTransform Abilities;   // EpicLoot's ability circles, after the power (EpicAbilities builds into it)
         private readonly Image _powerIcon, _powerCd;
         private readonly Pip[] _pips = new Pip[3]; private readonly float _pipK;
-        private readonly RectTransform _heldRoot; private readonly TextMeshProUGUI _held; private string _heldShown;
+        private readonly RectTransform _heldRoot; private readonly TextMeshProUGUI _held; private ItemDrop.ItemData _heldItem; private int _heldQ; private bool _heldFirst = true;
         // the action bars (hotbar, tools, food, meads, another mod's): each a Bar laid out from its own Layout options
         private readonly Dictionary<string, Bar> _bars = new Dictionary<string, Bar>();
         internal static MinimalDock Current;
@@ -117,8 +117,8 @@ namespace Jatify.UI
             if (heldOn)
             {   // bare hands are a weapon too, without a prefab
                 var w = p.GetCurrentWeapon(); if (w != null && w.m_dropPrefab == null) w = null;
-                string key = w == null ? "" : w.m_shared.m_name + "|" + w.m_quality;
-                if (key != _heldShown) { _heldShown = key; _held.text = w == null ? "" : Localization.instance.Localize(w.m_shared.m_name) + (w.m_quality > 1 ? "  <size=85%><color=#" + ColorUtility.ToHtmlStringRGB(Theme.C(_t.stamina)) + ">level " + w.m_quality + "</color></size>" : ""); }
+                int q = w != null ? w.m_quality : 0;
+                if (w != _heldItem || q != _heldQ || _heldFirst) { _heldItem = w; _heldQ = q; _heldFirst = false; _held.text = w == null ? "" : Localization.instance.Localize(w.m_shared.m_name) + (w.m_quality > 1 ? "  <size=85%><color=#" + ColorUtility.ToHtmlStringRGB(Theme.C(_t.stamina)) + ">level " + w.m_quality + "</color></size>" : ""); }
             }
             p.GetGuardianPowerHUD(out var se, out var cd);
             if (_power.gameObject.activeSelf != (se != null)) _power.gameObject.SetActive(se != null);
@@ -244,7 +244,7 @@ namespace Jatify.UI
             }
             // the health bars make room for a tools bar shown above the hotbar, while neither has been placed by the player
             bool up = !Pov.Drives && tools != null && tools.Visible && (alt || invOpen || !Layout.On("tools", "heldonly")) && !LayoutStore.Placed("tools") && !LayoutStore.Placed("vitals");
-            if (up != _up) { _up = up; _vit.Home(HotX, up ? VitUp : VitDown); _pipsRoot.At(HotX, up ? VitUp : VitDown, 96f * _pipK, 30f * _pipK); Layout.Apply("food-pips", _pipsRoot); }
+            if (up != _up) { _up = up; _vit.Home(HotX, up ? VitUp : VitDown); _pipsRoot.At(HotX, up ? VitUp : VitDown, 96f * _pipK, 30f * _pipK); Layout.Apply("food-pips", _pipsRoot); _heldRoot.At(HotX, (up ? VitUp : VitDown) - 24f, 400f, 20f); Layout.Apply("held", _heldRoot, always: true); }
         }
 
         private readonly Es.Slot?[][] _es = { new Es.Slot?[8], new Es.Slot?[8], new Es.Slot?[8] };   // ExtraSlots: quick, food, ammo

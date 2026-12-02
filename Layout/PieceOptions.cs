@@ -36,7 +36,7 @@ namespace Jatify.UI
         internal static void Forget(string id) { LayoutMode.Forget(id); Labels.Remove(id); _options.Remove(id); if (_byId.TryGetValue(id, out var p)) { _byId.Remove(id); _list.Remove(p); } }
         internal static void Options(string id, params PieceOption[] options) { if (options == null || options.Length == 0) _options.Remove(id); else _options[id] = options; }
         internal static IReadOnlyList<PieceOption> OptionsOf(string id) => _options.TryGetValue(id, out var o) ? o : NoOptions;
-        private static PieceOption Find(string id, string key) { foreach (var o in OptionsOf(id)) if (o.Key == key) return o; return null; }
+        private static PieceOption Find(string id, string key) { var l = OptionsOf(id); for (int i = 0; i < l.Count; i++) if (l[i].Key == key) return l[i]; return null; }   // read every frame: no enumerator
 
         internal static float Opt(string id, string key)
         {

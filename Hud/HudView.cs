@@ -93,7 +93,8 @@ namespace Jatify.UI
             // the corner key hints and the inventory's key bar: pieces, shown by their own switch (the Classic preset turns them on)
             foreach (var id in new[] { "hints-left", "hints-right", "key-bar" }) Layout.Options(id, PieceOption.Switch("show", "Show", false));
             Layout.Apply("hints-left", _hintsL, always: true); Layout.Apply("hints-right", _hintsR, always: true); _hintsPlace.SetParent(_hintsR.parent, false);
-            if (_min != null) foreach (var kb in new[] { _invKeys, _chestKeys }) { kb.anchorMin = kb.anchorMax = kb.pivot = new Vector2(0.5f, 1f); kb.anchoredPosition = new Vector2(0f, -24f); }   // Minimal: the bars hold the bottom, the key bar goes to the top
+            // the key bars: between the windows and the action bars (the bars stay up with the inventory open)
+            foreach (var kb in new[] { _invKeys, _chestKeys }) kb.anchoredPosition = new Vector2(0f, 150f);
             Layout.Apply("key-bar", _invKeys, always: true); _chestKeys.SetParent(_invKeys.parent, false);
         }
 
@@ -119,6 +120,7 @@ namespace Jatify.UI
             if (_root.gameObject.activeSelf != show) _root.gameObject.SetActive(show);
             if (!show) return;
 
+            Presets.Tick();
             var inv = p.GetInventory();
             _min.Tick(p, inv, InventoryGui.IsVisible()); Gauges(); if (Pov.Drives) Pov.LevelUnder(_minimap?.Root);   // PoV: its level pair under the map, its shield in the gauges, its effects strip off (the Classic dock does the same)   // after Tick: it sets Eitr, which shares the gauges' row
             _abilities?.Tick();

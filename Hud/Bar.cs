@@ -108,7 +108,7 @@ namespace Jatify.UI
             internal readonly RectTransform Rt; internal readonly GridProxy Proxy; internal ItemDrop.ItemData Item;
             private readonly Image _tile, _ring, _icon, _dur; private readonly RectTransform _durBar;
             private readonly TextMeshProUGUI _key, _count; private readonly bool _tiled;
-            private int _stack = -1, _durPct = -2; private bool _on, _open, _first = true;
+            private int _stack = -2, _durPct = -2; private bool _on, _open, _first = true;
             private static readonly Color Dark = new Color(0.047f, 0.051f, 0.055f, 0.42f);
             internal SlotView(Transform parent, int i, float s, float text, bool tiled, ThemeData t)
             {
@@ -124,15 +124,25 @@ namespace Jatify.UI
                 _dur = Kit.Panel(_durBar, "Value", new Color(0.949f, 0.631f, 0.361f), 1f); var dr = _dur.rectTransform; dr.anchorMin = Vector2.zero; dr.anchorMax = new Vector2(1f, 1f); dr.offsetMin = dr.offsetMax = Vector2.zero;
                 _durBar.gameObject.SetActive(false);
             }
+            // the ammo in the bag for a weapon that uses any (weapons only: meads and food can carry an ammo type too), else -1
+            private static int Ammo(ItemDrop.ItemData w)
+            {
+                var t = w?.m_shared.m_ammoType; var p = Player.m_localPlayer; if (string.IsNullOrEmpty(t) || p == null) return -1;
+                var k = w.m_shared.m_itemType;
+                if (k != ItemDrop.ItemData.ItemType.Bow && k != ItemDrop.ItemData.ItemType.OneHandedWeapon && k != ItemDrop.ItemData.ItemType.TwoHandedWeapon && k != ItemDrop.ItemData.ItemType.TwoHandedWeaponLeft) return -1;
+                int n = 0; var all = p.GetInventory().GetAllItems();
+                for (int i = 0; i < all.Count; i++) { var ik = all[i].m_shared.m_itemType; if (all[i].m_shared.m_ammoType == t && (ik == ItemDrop.ItemData.ItemType.Ammo || ik == ItemDrop.ItemData.ItemType.AmmoNonEquipable)) n += all[i].m_stack; }
+                return n;
+            }
             internal void Set(ItemDrop.ItemData it, string key, bool open)
             {
                 if (_key.text != key) _key.text = key ?? "";
                 // without slot backgrounds the tile still shows while the inventory is open: it is where items are dropped
                 if (!_tiled && open != _open) { _open = open; _tile.color = open ? Dark : Color.clear; }
-                if (it != Item || _first) { _first = false; Item = it; _icon.sprite = it?.GetIcon(); _icon.enabled = it != null; _stack = -1; _durPct = -2; _key.alpha = it != null ? 0.72f : 0.4f; }
+                if (it != Item || _first) { _first = false; Item = it; _icon.sprite = it?.GetIcon(); _icon.enabled = it != null; _stack = -2; _durPct = -2; _key.alpha = it != null ? 0.72f : 0.4f; }
                 bool on = it != null && it.m_equipped; if (on != _on) { _on = on; _ring.enabled = on; }
-                int stack = it != null && it.m_shared.m_maxStackSize > 1 ? it.m_stack : 0;
-                if (stack != _stack) { _stack = stack; _count.text = stack > 0 ? stack.ToString() : ""; }
+                int ammo = Ammo(it), stack = ammo >= 0 ? ammo : it != null && it.m_shared.m_maxStackSize > 1 ? it.m_stack : -1;   // a bow shows its arrows, also at 0
+                if (stack != _stack) { _stack = stack; _count.text = stack > 0 || ammo == 0 ? stack.ToString() : ""; }
                 int d = it != null && it.m_shared.m_useDurability ? Mathf.RoundToInt(100f * Mathf.Clamp01(it.m_durability / Mathf.Max(1f, it.GetMaxDurability()))) : -1;
                 if (d != _durPct) { _durPct = d; bool low = d >= 0 && d < 30; _durBar.gameObject.SetActive(low); if (low) _dur.rectTransform.anchorMax = new Vector2(d / 100f, 1f); }
             }

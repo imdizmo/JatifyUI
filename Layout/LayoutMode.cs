@@ -115,7 +115,7 @@ namespace Jatify.UI
             if (Input.GetKeyDown(KeyCode.Escape)) { Esc(); return; }
             var card = PieceCard.Current;
             if (Selected != null && (card == null || !card.IsFor(Selected))) { card?.Close(); var sp = Find(Selected); if (sp != null) new PieceCard(_overlay, sp, Plugin.Instance.ThemeData); }
-            card = PieceCard.Current; card?.Tick(); LayoutPanel.Current?.Tick(); Layout.TickRebuild();
+            card = PieceCard.Current; card?.Tick(); LayoutPanel.Current?.Tick(); Layout.TickRebuild(); Presets.Tick();
             if (Selected != null && !(card != null && card.Typing))
             {   // arrow keys: 1 px, Shift 10 px, no snapping
                 float k = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? 10f : 1f;

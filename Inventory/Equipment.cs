@@ -45,7 +45,7 @@ namespace Jatify.UI
         internal RectTransform PovGems => _page == 1 && _root.gameObject.activeInHierarchy ? (_gems != null ? _gems : _gems = Kit.Node(_root, "pov-gems").At(0, 44 - PovGemsUp, 240, PovGemsH)) : null;
         internal static bool ForceSkills; // dev
         internal static int ForcePage = -1; // dev: 0 character, 1 skills, 2 stats
-        private Image _tabChar, _tabSkills, _tabCharI, _tabSkillsI, _tabStats, _tabStatsI; private RectTransform _mods; private TextMeshProUGUI _tabCharT, _tabSkillsT, _tabStatsT; private RectTransform _pvp;
+        private Image _tabChar, _tabSkills, _tabCharI, _tabSkillsI, _tabStats, _tabStatsI; private RectTransform _mods; private TextMeshProUGUI _tabCharT, _tabSkillsT, _tabStatsT; private RectTransform _pvp; private GameObject _modsLip;
         private readonly ThemeData _t;
 
         private void Tabs(ThemeData t)
@@ -54,7 +54,9 @@ namespace Jatify.UI
             line.enabled = false;   // Minimal: the tabs are lips under the window (PlaceLips)
             (_tabChar, _tabCharT, _tabCharI) = Tab("Character", "host_helmet_icon", 0, 106, () => _page = 0, t);   // Minimal: a lip of its own, the whole word
             (_tabSkills, _tabSkillsT, _tabSkillsI) = Tab("Skills", "walknut_bw", 98, 71, () => _page = 1, t);
-            (_tabStats, _tabStatsT, _tabStatsI) = Tab("Stats", "tab-book", 168, 74, () => _page = 2, t);   // Minimal: room right of the word (user: the lip ended at the text)
+            (_tabStats, _tabStatsT, _tabStatsI) = Tab("Stats", "tab-book", 168, 74, () => _page = 2, t);
+            // other mods' slots (ExtraSlots: rings, lanterns...): a fourth lip, icon only, while there are any (the single panel had an edge tab for it)
+            var (mu, mt, _) = Tab("Mods", "box", 246, 33, () => _page = 3, t); mu.enabled = false; mt.text = ""; _modsLip = _lips[_lips.Count - 1].gameObject;   // Minimal: room right of the word (user: the lip ended at the text)
             // Minimal: a Stats lip too (user: it was missing; with Path of Valheiman there was no way to see its stats)
             // PvP: Valheim's pvp icon and a mini switch; flips vanilla's toggle, which applies it. It sits in the top panel, left of the
             // settings button (user; MovePvp), once that panel is built. Minimal: in the header row, right of the name
@@ -376,6 +378,7 @@ namespace Jatify.UI
                 if (_gemNote.gameObject.activeSelf != frozen) _gemNote.gameObject.SetActive(frozen);
             }
             bool lips = _lips.Count > 0;
+            if (_modsLip != null && _modsLip.activeSelf != ModsCount > 0) _modsLip.SetActive(ModsCount > 0);
             if (lips)
             {   // Minimal: the open lip in the window's glass, the others darker; no underline
                 var open = Theme.C(_t.glass); var shut = new Color(open.r * 0.6f, open.g * 0.6f, open.b * 0.6f, open.a * 0.8f);   // the closed ones: the same glass, dimmer

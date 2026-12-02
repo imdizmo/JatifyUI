@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using UnityEngine;
 
 namespace Jatify.UI
 {
@@ -77,9 +78,13 @@ namespace Jatify.UI
             foreach (var c in Path.GetInvalidFileNameChars()) f = f.Replace(c, '_');
             return Path.Combine(Folder, f + ".txt");
         }
-        private static string _kept;
-        internal static void Keep()
+        private static string _kept; private static bool _dirty; private static float _dirtyAt;
+        // a save only marks it; the file is written once the layout has been quiet for a second (a slider drag saves every step)
+        internal static void Keep() { _dirty = true; _dirtyAt = Time.unscaledTime; }
+        internal static void Tick() { if (_dirty && Time.unscaledTime - _dirtyAt > 1f) Flush(); }
+        internal static void Flush()
         {
+            _dirty = false;
             var p = Player.m_localPlayer; if (p == null || !LayoutStore.Into(p.m_customData)) return;
             try
             {
