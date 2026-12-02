@@ -218,9 +218,9 @@ namespace Jatify.UI
             {
                 // our reserved rows (food, tools, meads); with AzuEPI and no rows of ours, its quick slots are the meads
                 bool rows = SpecialRows.On && inv.GetHeight() >= SpecialRows.Start + SpecialRows.Count; int s0 = SpecialRows.Start;
-                int nm = rows ? SpecialRows.Shown(2) : Azu.Drives ? AzuQuickCount(inv) : 0;
-                tools = Ensure("tools", "Tools (Alt)", rows ? SpecialRows.Shown(1) : 0, true, true, Small, false, true, b => new Vector2(HotX, 1080f - 92f - Small - Top));
-                var food = Ensure("food", "Food slots", rows ? SpecialRows.Shown(0) : 0, false, false, Small, false, false, b => new Vector2(left - 16f - b.Size.x, MiniY));
+                int nm = rows ? RowCount(inv, 2) : Azu.Drives ? AzuQuickCount(inv) : 0;
+                tools = Ensure("tools", "Tools (Alt)", rows ? RowCount(inv, 1) : 0, true, true, Small, false, true, b => new Vector2(HotX, 1080f - 92f - Small - Top));
+                var food = Ensure("food", "Food slots", rows ? RowCount(inv, 0) : 0, false, false, Small, false, false, b => new Vector2(left - 16f - b.Size.x, MiniY));
                 var meads = Ensure("meads", "Meads", nm, false, false, Small, false, false, b => new Vector2(right + 16f, MiniY));
                 if (tools != null) { for (int i = 0; i < tools.Count; i++) { tools.Fill(i, inv.GetItemAt(i, s0 + 1) ?? Sample(ToolSamples, i), Key(1, i), invOpen); var px = tools.Proxy(i); px.X = i; px.Y = s0 + 1; } tools.Tick(alt, invOpen); }
                 if (food != null) { for (int i = 0; i < food.Count; i++) { food.Fill(i, inv.GetItemAt(i, s0) ?? Sample(FoodSamples, i), Key(0, i), invOpen); var px = food.Proxy(i); px.X = i; px.Y = s0; } food.Tick(false, invOpen); }
@@ -306,6 +306,14 @@ namespace Jatify.UI
             bar.Tick(false, invOpen);
         }
 
+        // a row's slots on its bar: the character's count, and further while a later cell of the row holds an item (user: a
+        // slot holding an item is never hidden)
+        private static int RowCount(Inventory inv, int row)
+        {
+            int n = SpecialRows.Shown(row), y = SpecialRows.Start + row;
+            for (int x = SpecialRows.RowWidth(row) - 1; x >= n; x--) if (inv.GetItemAt(x, y) != null) return x + 1;
+            return n;
+        }
         private static string Key(int row, int i) => SpecialRows.Keys != null ? HudView.Short(SpecialRows.Keys[row, i].Value) : "";
 
         // AzuEPI's quick slots (looked up every 2 s, as the Classic tools bar does)
