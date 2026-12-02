@@ -22,7 +22,8 @@ namespace Jatify.UI
 
         // The plates' choices. With the piece HUD they are the Nameplates piece's options; the old Classic HUD reads the settings.
         internal static void DeclareOptions() => Layout.Options("nameplates", PieceOption.Switch("framed", "Framed plates", false), PieceOption.Switch("numbers", "Health as numbers", false),
-            PieceOption.Switch("ornaments", "Knots beside the name", true), PieceOption.Slide("names", "Name size", 1f, 0.6f, 2f));
+            PieceOption.Switch("ornaments", "Knots beside the name", true), PieceOption.Slide("names", "Name size", 1f, 0.6f, 2f),
+            PieceOption.Slide("width", "Health bar width", 1f, 0.5f, 2f), PieceOption.Slide("height", "Health bar height", 1f, 0.5f, 3f));
         // the old nameplate settings into a character's first layout (Presets.Seed)
         internal static void Seed(System.Action<string, string, float> opt)
         {
@@ -34,7 +35,7 @@ namespace Jatify.UI
         private static bool NumbersNow => Cfg.Minimal ? Layout.On("nameplates", "numbers") : Numbers.Value;
         private static bool KnotsNow => Cfg.Minimal ? Layout.On("nameplates", "ornaments") : Knots.Value;
         private static float ScaleNow => Cfg.Minimal ? Layout.Opt("nameplates", "names") : NameScale.Value;
-        private static int Sig => (PlainNow ? 1 : 0) | (NumbersNow ? 2 : 0) | (KnotsNow ? 4 : 0) | Mathf.RoundToInt(ScaleNow * 100f) << 3;
+        private static int Sig => (PlainNow ? 1 : 0) | (NumbersNow ? 2 : 0) | (KnotsNow ? 4 : 0) | Mathf.RoundToInt(ScaleNow * 100f) << 3 | Mathf.RoundToInt(Layout.Opt("nameplates", "width") * 20f) << 12 | Mathf.RoundToInt(Layout.Opt("nameplates", "height") * 20f) << 20;
         private static int _sig = -1;
 
         internal static void Bind(ConfigFile c)
@@ -222,6 +223,7 @@ namespace Jatify.UI
         // the health bar and its GuiBars to w x h (a GuiBar takes its full width from its bar when the copy wakes)
         private static void Bars(Transform tr, float w, float h)
         {
+            w *= Layout.Opt("nameplates", "width"); h *= Layout.Opt("nameplates", "height");
             var health = tr.Find("Health") as RectTransform; if (health == null) return;
             _l.Rect(health, r => r.sizeDelta = new Vector2(w, h));
             foreach (var g in health.GetComponentsInChildren<GuiBar>(true))

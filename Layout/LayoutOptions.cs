@@ -84,6 +84,11 @@ namespace Jatify.UI
             Fill();
         }
 
+        // replacing a layout asks first: the same button again within five seconds goes ahead
+        private static string _sure; private static float _sureAt;
+        internal static bool Sure(string what) { if (_sure == what && Time.unscaledTime - _sureAt < 5f) { _sure = null; return true; } _sure = what; _sureAt = Time.unscaledTime; return false; }
+        private bool Ask(string button) { if (Sure(button)) return true; _said = "This replaces your layout. Click " + button + " again to go ahead."; Fill(); return false; }
+
         private void Fill()
         {
             for (int i = 0; i < _kindBtns.Count; i++) { _kindBtns[i].fill.color = i == _kind ? Theme.C(_t.accentSoft) : Theme.C(_t.raised); _kindBtns[i].text.color = i == _kind ? Color.white : Theme.C(_t.dim); }
@@ -93,11 +98,22 @@ namespace Jatify.UI
             {
                 var d = LayoutStore.Data;
                 y = Head("Presets and sharing", y);
-                Button(_content, "Load Minimal", 14, y, 130, 28, () => { Presets.Load("Minimal"); _said = "Minimal loaded. Undo brings your layout back."; Fill(); });
-                Button(_content, "Load Classic", 152, y, 130, 28, () => { Presets.Load("Classic"); _said = "Classic loaded. Undo brings your layout back."; Fill(); });
+                Button(_content, "Load Minimal", 14, y, 130, 28, () => { if (!Ask("Load Minimal")) return; Presets.Load("Minimal"); _said = "Minimal loaded. Undo brings your layout back."; Fill(); });
+                Button(_content, "Load Classic", 152, y, 130, 28, () => { if (!Ask("Load Classic")) return; Presets.Load("Classic"); _said = "Classic loaded. Undo brings your layout back."; Fill(); });
                 Button(_content, "Copy my layout", 290, y, 140, 28, () => { GUIUtility.systemCopyBuffer = Presets.Export(); _said = "Copied. Paste it to whoever should have your layout."; Fill(); });
-                Button(_content, "Paste a layout", 438, y, 140, 28, () => { _said = Presets.Import(GUIUtility.systemCopyBuffer, out var why) ? "Layout pasted. Undo brings yours back." : why; Fill(); }); y += 36f;
+                Button(_content, "Paste a layout", 438, y, 140, 28, () => { if (!Ask("Paste a layout")) return; _said = Presets.Import(GUIUtility.systemCopyBuffer, out var why) ? "Layout pasted. Undo brings yours back." : why; Fill(); }); y += 36f;
                 y = Note(_said ?? "A preset or a pasted layout replaces this character's layout. It never moves an item, and Undo brings yours back.", y, w);
+                var others = Presets.Characters();
+                if (others.Count > 0)
+                {
+                    y = Note("Copy the layout of another character:", y, w); float ox = 14f;
+                    foreach (var (name, file) in others)
+                    {
+                        if (ox + 150f > w) { ox = 14f; y += 34f; }
+                        Button(_content, name, ox, y, 142, 28, () => { if (!Ask(name)) return; _said = Presets.CopyFrom(file, out var why) ? name + "'s layout copied. Undo brings yours back." : why; Fill(); }); ox += 150f;
+                    }
+                    y += 36f;
+                }
                 y = Head("Text", y + 4f);
                 Kit.Text(_content, "Label", "Typeface", Fonts.Medium, 13f, Theme.C(_t.dim)).rectTransform.At(14, y, 200, 30);
                 string face = _t.font == "Norse" || _t.font == "Serif" ? _t.font : "Jatify";

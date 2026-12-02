@@ -25,7 +25,7 @@ namespace Jatify.UI
 
         internal static bool Into(Dictionary<string, string> data) => ReferenceEquals(_into, data);   // dev: is this the dictionary Save writes to?
         internal static void Backup(string key) { if (_into != null) _into[key] = Data.Write(); }
-        internal static void Save() { if (_into != null) _into[Key] = Data.Write(); }
+        internal static void Save() { if (_into != null) { _into[Key] = Data.Write(); Presets.Keep(); } }
 
         internal static bool Placed(string id) { var s = Get(id); return s != null && s.Placed; }
         internal static PieceState Get(string id) { foreach (var s in Data.pieces) if (s.id == id) return s; return null; }

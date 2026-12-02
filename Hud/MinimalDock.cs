@@ -41,7 +41,7 @@ namespace Jatify.UI
         private readonly RectTransform _power, _pipsRoot; private readonly Vitals _vit;
         internal readonly RectTransform Abilities;   // EpicLoot's ability circles, after the power (EpicAbilities builds into it)
         private readonly Image _powerIcon, _powerCd;
-        private readonly Pip[] _pips = new Pip[3];
+        private readonly Pip[] _pips = new Pip[3]; private readonly float _pipK;
         // the action bars (hotbar, tools, food, meads, another mod's): each a Bar laid out from its own Layout options
         private readonly Dictionary<string, Bar> _bars = new Dictionary<string, Bar>();
         internal static MinimalDock Current;
@@ -72,8 +72,9 @@ namespace Jatify.UI
 
             _vit = new Vitals(Root, t, HotX, VitDown);
             // the food you have eaten: its own block over the bars, so Layout mode can move it and switch it off by itself (user)
-            _pipsRoot = Kit.Node(Root, "FoodPips").At(HotX, VitDown, 96f, 30f);
-            for (int i = 0; i < 3; i++) _pips[i] = new Pip(_pipsRoot, i * 32f);
+            Layout.Options("food-pips", PieceOption.Slide("size", "Icon size", 24f, 16f, 48f)); _pipK = Layout.Opt("food-pips", "size") / 24f;
+            _pipsRoot = Kit.Node(Root, "FoodPips").At(HotX, VitDown, 96f * _pipK, 30f * _pipK);
+            for (int i = 0; i < 3; i++) _pips[i] = new Pip(_pipsRoot, i * 32f * _pipK, _pipK);
             _power = Kit.Node(Root, "Power");
             var div = Kit.Img(_power, "Divider", null, new Color(1f, 1f, 1f, 0.18f)); div.rectTransform.At(0f, 8f, 1f, 30f);
             _powerIcon = Kit.Img(_power, "Icon", null, Color.white, false); _powerIcon.rectTransform.At(19f, 0f, 34f, 34f); _powerIcon.preserveAspect = true;
@@ -224,7 +225,7 @@ namespace Jatify.UI
             }
             // the health bars make room for a tools bar shown above the hotbar, while neither has been placed by the player
             bool up = !Pov.Drives && tools != null && tools.Visible && (alt || invOpen || !Layout.On("tools", "heldonly")) && !LayoutStore.Placed("tools") && !LayoutStore.Placed("vitals");
-            if (up != _up) { _up = up; _vit.Home(HotX, up ? VitUp : VitDown); _pipsRoot.At(HotX, up ? VitUp : VitDown, 96f, 30f); Layout.Apply("food-pips", _pipsRoot); }
+            if (up != _up) { _up = up; _vit.Home(HotX, up ? VitUp : VitDown); _pipsRoot.At(HotX, up ? VitUp : VitDown, 96f * _pipK, 30f * _pipK); Layout.Apply("food-pips", _pipsRoot); }
         }
 
         private readonly Es.Slot?[][] _es = { new Es.Slot?[8], new Es.Slot?[8], new Es.Slot?[8] };   // ExtraSlots: quick, food, ammo
@@ -310,11 +311,11 @@ namespace Jatify.UI
         {
             private readonly RectTransform _rt; private readonly Image _icon, _left;
             private ItemDrop.ItemData _item; private int _pct = -1;
-            internal Pip(Transform parent, float x)
+            internal Pip(Transform parent, float x, float k)
             {
-                _rt = Kit.Node(parent, "Food").At(x, 0f, 26f, 30f);
-                _icon = Kit.Img(_rt, "Icon", null, Color.white, false); _icon.rectTransform.At(1f, 0f, 24f, 24f); _icon.preserveAspect = true;
-                var track = Kit.Panel(_rt, "Track", new Color(0f, 0f, 0f, 0.4f), 1f); track.rectTransform.At(2f, 27f, 22f, 2f);
+                _rt = Kit.Node(parent, "Food").At(x, 0f, 26f * k, 30f * k);
+                _icon = Kit.Img(_rt, "Icon", null, Color.white, false); _icon.rectTransform.At(k, 0f, 24f * k, 24f * k); _icon.preserveAspect = true;
+                var track = Kit.Panel(_rt, "Track", new Color(0f, 0f, 0f, 0.4f), 1f); track.rectTransform.At(2f * k, 27f * k, 22f * k, 2f * k);
                 _left = Kit.Panel(track.rectTransform, "Left", new Color(0.949f, 0.949f, 0.941f, 0.8f), 1f); var r = _left.rectTransform; r.anchorMin = Vector2.zero; r.anchorMax = new Vector2(1f, 1f); r.offsetMin = r.offsetMax = Vector2.zero;
                 _rt.gameObject.SetActive(false);
             }

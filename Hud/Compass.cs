@@ -37,7 +37,8 @@ namespace Jatify.UI
 
         internal Compass(Transform parent, ThemeData t)
         {
-            if (Cfg.Minimal) Layout.Options("compass", PieceOption.Slide("width", "Width", 480f, 240f, 1200f), PieceOption.Switch("band", "Band and ticks", false));
+            if (Cfg.Minimal) Layout.Options("compass", PieceOption.Slide("width", "Width", 480f, 240f, 1200f), PieceOption.Switch("band", "Band and ticks", false), PieceOption.Slide("text", "Letter size", 1f, 0.6f, 2f));
+            float ts = Layout.Opt("compass", "text");
             bool min = MinimalBuilt = WantMinimal;   // Minimal (the look, or the setting): one faint line, letters only, no band or ticks, 480 wide
             W = Cfg.Minimal ? Layout.Opt("compass", "width") : min ? 480f : 580f;
             _root = Kit.Node(parent, "Compass");
@@ -58,8 +59,8 @@ namespace Jatify.UI
             for (int i = 0; i < 8; i++)
             {
                 bool inter = names[i].Length > 1;
-                var c = min ? Kit.Text(_root, names[i], names[i], Fonts.Medium, inter ? 11f : 13f, i == 0 ? new Color(0.965f, 0.69f, 0.541f) : inter ? new Color(0.847f, 0.855f, 0.839f) : Color.white)
-                            : Kit.Text(_root, names[i], names[i], Fonts.Bold, inter ? 12f : 15f, i == 0 ? Theme.C(t.ember) : inter ? Theme.C(t.dim) : Color.white);
+                var c = min ? Kit.Text(_root, names[i], names[i], Fonts.Medium, (inter ? 11f : 13f) * ts, i == 0 ? new Color(0.965f, 0.69f, 0.541f) : inter ? new Color(0.847f, 0.855f, 0.839f) : Color.white)
+                            : Kit.Text(_root, names[i], names[i], Fonts.Bold, (inter ? 12f : 15f) * ts, i == 0 ? Theme.C(t.ember) : inter ? Theme.C(t.dim) : Color.white);
                 c.alignment = TextAlignmentOptions.Center;
                 _cards[i] = c.rectTransform.At(0, 20, 40, 20);
             }

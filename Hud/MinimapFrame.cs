@@ -25,8 +25,11 @@ namespace Jatify.UI
         internal MinimapFrame(Transform parent, ThemeData t)
         {
             // the piece HUD: the map's size, the lines under it and the card are the piece's options; the old Classic HUD keeps its fixed frame
-            if (Cfg.Minimal) Layout.Options("minimap", PieceOption.Slide("size", "Map size", 168f, 120f, 360f), PieceOption.Switch("full", "Coordinates, clock and wind", false), PieceOption.Switch("card", "Card behind it", false));
-            _t = t; bool min = MinimalBuilt = Cfg.Minimal && !Layout.On("minimap", "full");
+            Layout.Options("minimap", PieceOption.Slide("size", "Map size", 168f, 120f, 360f), PieceOption.Switch("biome", "Biome name", true), PieceOption.Switch("day", "Day", true),
+                PieceOption.Switch("coords", "Coordinates", false), PieceOption.Switch("clock", "Clock", false), PieceOption.Switch("wind", "Wind", false), PieceOption.Switch("card", "Card behind it", false));
+            // any of coordinates, clock or wind: the two-line layout with room around the map; none: the biome and the day on one line
+            bool oBiome = Layout.On("minimap", "biome"), oDay = Layout.On("minimap", "day"), oCoords = Layout.On("minimap", "coords"), oWind = Layout.On("minimap", "wind"); _clock = Layout.On("minimap", "clock"); _dayOn = oDay;
+            _t = t; bool min = MinimalBuilt = !(oCoords || _clock || oWind);
             if (Cfg.Minimal) { Map = Layout.Opt("minimap", "size"); Pad = min ? 0f : 8f; W = Map + 2f * Pad; }
             var (line, fill) = Kit.Box(parent, "Minimap", Theme.C(t.glass), Theme.C(t.glassLine), 12);
             _root = line.rectTransform; _panelLine = line; _panelFill = fill;
@@ -51,6 +54,10 @@ namespace Jatify.UI
                 _bars[i] = Kit.Panel(_root, "Bar" + i, Theme.C(t.mute), 2);
                 _bars[i].rectTransform.At(W - Pad - 34 + i * 7, y + 15 - h, 4, h);
             }
+            if (!oBiome) _biome.gameObject.SetActive(false);
+            if (!oDay && !_clock) _day.gameObject.SetActive(false);
+            if (!min && !oCoords) _coords.gameObject.SetActive(false);
+            if (!min && !oWind) { arrow.gameObject.SetActive(false); foreach (var b in _bars) b.gameObject.SetActive(false); }
             if (min)
             {   // Minimal: the biome and "Day N" on one line under the map; no coordinates, clock or wind
                 _coords.gameObject.SetActive(false); arrow.gameObject.SetActive(false); foreach (var b in _bars) b.gameObject.SetActive(false);
@@ -60,6 +67,7 @@ namespace Jatify.UI
         }
 
         // MinimapPanel off (the default, user): no glass card behind the map and its lines, as in the Minimal look; switched live
+        private readonly bool _clock, _dayOn;
         private readonly Image _panelLine, _panelFill; private int _panel = -1, _windPanel = -1; private Material[] _mat0;
         private readonly System.Collections.Generic.List<GameObject> _shades = new System.Collections.Generic.List<GameObject>(), _windShades = new System.Collections.Generic.List<GameObject>();
         private sealed class TextShade : MonoBehaviour
@@ -84,6 +92,7 @@ namespace Jatify.UI
             // the edge: four black copies of each line a pixel off it, drawn behind (TMP's own outline is too thin on these fonts)
             if (_shades.Count == 0)
                 foreach (var x in new[] { _biome, _coords, _day })
+                    if (x.gameObject.activeSelf)   // a line switched off has no shade either
                     foreach (var d in new[] { new Vector2(1.2f, -1.2f), new Vector2(-1f, -1f), new Vector2(1f, 1f), new Vector2(-1f, 1f) })
                     {
                         var c = Object.Instantiate(x.gameObject, x.transform.parent); c.name = x.name + "-shade";
@@ -98,7 +107,7 @@ namespace Jatify.UI
             if (_windShades.Count == 0)
                 foreach (var g in _bars.Cast<Image>().Append(arrow))
                 {
-                    if (g == null) continue;
+                    if (g == null || !g.gameObject.activeSelf || g == arrow && !_windArrow.gameObject.activeSelf) continue;   // the wind switched off: no shade either
                     var c = Object.Instantiate(g.gameObject, g.transform.parent); c.name = g.name + "-shade";
                     var ci = c.GetComponent<Image>(); ci.color = new Color(0f, 0f, 0f, 0.7f); ci.raycastTarget = false;
                     var crt = (RectTransform)c.transform; crt.anchoredPosition = g.rectTransform.anchoredPosition + new Vector2(1f, -1f); c.transform.SetSiblingIndex(g.transform.GetSiblingIndex());
@@ -135,7 +144,8 @@ namespace Jatify.UI
                     _dayN = day; _min = min; _real = real;
                     var now = System.DateTime.Now;
                     string clock = real < 0 ? "" : Cfg.RealClock.Value == Cfg.Clock.H24 ? $" · {now:HH:mm}" : $" · {now:h:mm tt}";
-                    _day.text = MinimalBuilt ? $"Day {day}" : $"Day {day} · {min / 60:00}:{min % 60:00}{clock}";
+                    string dn = _dayOn ? $"Day {day}" : "", hm = _clock ? $"{min / 60:00}:{min % 60:00}{clock}" : "";
+                    _day.text = dn.Length > 0 && hm.Length > 0 ? dn + " · " + hm : dn + hm;
                 }
                 var cam = GameCamera.instance;
                 var wd = env.GetWindDir();

@@ -17,7 +17,7 @@ namespace Jatify.UI
         private const string Classic = "v2|1|16|1|style:1"
             + "|hotbar,-1,0,0,1,1,0,0,hideempty=0|tools,-1,0,0,1,1,0,0,heldonly=0,hideempty=0,tile=1|food,-1,0,0,1,1,0,0,tile=1,hideempty=0|meads,-1,0,0,1,1,0,0,tile=1,hideempty=0"
             + "|quiver,-1,0,0,1,1,0,0,tile=1,hideempty=0|pov-arrows,-1,0,0,1,1,0,0,tile=1,hideempty=0"
-            + "|minimap,-1,0,0,1,1,0,0,size=174,full=1|nameplates,-1,0,0,1,1,0,0,framed=1";
+            + "|minimap,-1,0,0,1,1,0,0,size=174,coords=1,clock=1,wind=1|nameplates,-1,0,0,1,1,0,0,framed=1";
         private const string Minimal = "v2|1|16|1|style:0";
 
         // Once per character, when the update that made Classic a preset first loads it (data: its save's custom data, already
@@ -63,6 +63,54 @@ namespace Jatify.UI
         {
             LayoutStore.Push(); LayoutStore.Backup(BeforeKey); LayoutStore.Data = d; LayoutStore.Save();
             Layout.ReapplyAll(); Layout.Changed();
+        }
+
+        // Each character's layout is also kept as a small file beside theme.json (the character's name, then the layout as
+        // Export writes it), so another character on this installation can copy it without reading its save.
+        internal static string Folder => Path.Combine(BepInEx.Paths.ConfigPath, "jatify.ui", "layouts");
+        internal static string FileOf(Player p)
+        {
+            string f = p != null && Game.instance != null ? Game.instance.GetPlayerProfile()?.GetFilename() : null; if (string.IsNullOrEmpty(f)) return null;
+            foreach (var c in Path.GetInvalidFileNameChars()) f = f.Replace(c, '_');
+            return Path.Combine(Folder, f + ".txt");
+        }
+        private static string _kept;
+        internal static void Keep()
+        {
+            var p = Player.m_localPlayer; if (p == null || !LayoutStore.Into(p.m_customData)) return;
+            try
+            {
+                string file = FileOf(p); if (file == null) return;
+                string text = p.GetPlayerName() + "\n" + Export(); if (text == _kept) return;
+                Directory.CreateDirectory(Folder); File.WriteAllText(file, text); _kept = text;
+            }
+            catch (Exception e) { Log.Info("layout file not written: " + e.Message); }
+        }
+        // the other characters with a kept layout, at most eight
+        internal static List<(string name, string file)> Characters()
+        {
+            var list = new List<(string, string)>(); string mine = FileOf(Player.m_localPlayer);
+            try
+            {
+                if (Directory.Exists(Folder))
+                    foreach (var f in Directory.GetFiles(Folder, "*.txt"))
+                    {
+                        if (f == mine || list.Count >= 8) continue;
+                        using (var r = new StreamReader(f)) { string n = r.ReadLine(); if (!string.IsNullOrWhiteSpace(n)) list.Add((n.Length > 24 ? n.Substring(0, 24) : n, f)); }
+                    }
+            }
+            catch (Exception) { }
+            return list;
+        }
+        internal static bool CopyFrom(string file, out string why)
+        {
+            why = null;
+            try
+            {
+                if (new FileInfo(file).Length <= 2 * MaxLength) { var parts = File.ReadAllText(file).Split(new[] { '\n' }, 2); if (parts.Length == 2) return Import(parts[1], out why); }
+            }
+            catch (Exception) { }
+            why = "That character's layout could not be read."; return false;
         }
 
         internal static string Export()
