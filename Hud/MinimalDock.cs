@@ -99,7 +99,7 @@ namespace Jatify.UI
         }
 
         // HudView.Gauges: the fill of each gauge that's up, in order
-        internal void Gauges(List<float> ks) => _vit.Gauges(ks);
+        internal void Gauges(List<float> ks, List<Color> tints) => _vit.Gauges(ks, tints);
 
         internal void Tick(Player p, Inventory inv, bool invOpen)
         {

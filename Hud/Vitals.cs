@@ -109,8 +109,11 @@ namespace Jatify.UI
         internal void Tick(Player p, bool invOpen)
         {
             float maxE = p.GetMaxEitr();
-            _hp.Set(p.GetHealth() / Mathf.Max(1f, p.GetMaxHealth())); _st.Set(p.GetStamina() / Mathf.Max(1f, p.GetMaxStamina()));
+            float maxH = Mathf.Max(1f, p.GetMaxHealth()), maxS = Mathf.Max(1f, p.GetMaxStamina());
+            _hp.Set(p.GetHealth() / maxH); _st.Set(p.GetStamina() / maxS);
             _ei.Show(maxE > 0f || LayoutMode.On); if (maxE > 0f) _ei.Set(p.GetEitr() / maxE);
+            // the part other mods have reserved (Look.SetReserve): dark, at the bar's far end
+            _hp.Reserve(Look.Reserve("health") / maxH); _st.Reserve(Look.Reserve("stamina") / maxS); _ei.Reserve(maxE > 0f ? Look.Reserve("eitr") / maxE : 0f);
             int hp = Mathf.CeilToInt(p.GetHealth()), hpMax = Mathf.CeilToInt(p.GetMaxHealth());
             if (hp != _shownHp || hpMax != _shownMax) { _shownHp = hp; _shownMax = hpMax; _hp.Number($"{hp} <color=#FFFFFFB3>/ {hpMax}</color>"); }
             if (!_together)
@@ -126,7 +129,7 @@ namespace Jatify.UI
         private static void Active(RectTransform rt, bool on) { if (rt != null && rt.gameObject.activeSelf != on) rt.gameObject.SetActive(on); }
 
         // the fill of each gauge that is up, in order: they share eitr's row (together), or their own piece's
-        internal void Gauges(List<float> ks)
+        internal void Gauges(List<float> ks, List<Color> tints)
         {
             bool eitr = _together && _ei.Shown; int cells = ks.Count + (eitr ? 1 : 0);
             float gap = 6f, total = _rowShape.Vertical ? _lastRow.height : _lastRow.width, each = cells > 0 ? (total - gap * (cells - 1)) / cells : total; int c = 0;
@@ -134,7 +137,7 @@ namespace Jatify.UI
             for (int i = 0; i < _gauge.Length; i++)
             {
                 bool on = i < ks.Count; _gauge[i].Show(on);
-                if (on) { _gauge[i].Place(Cell(c++ * (each + gap), each)); _gauge[i].Set(ks[i]); }
+                if (on) { _gauge[i].Place(Cell(c++ * (each + gap), each)); _gauge[i].Set(ks[i]); _gauge[i].Tint(tints[i]); }
             }
         }
         private Rect Cell(float at, float len) => _rowShape.Vertical ? new Rect(_lastRow.x, _lastRow.y + at, _lastRow.width, len) : new Rect(_lastRow.x + at, _lastRow.y, len, _lastRow.height);
@@ -164,6 +167,17 @@ namespace Jatify.UI
                 _num = Kit.Text(parent, name + "Number", "", Fonts.Mono, s.Text, Color.white); _num.richText = true; _num.textWrappingMode = TextWrappingModes.NoWrap;
                 if (s.Vertical) { float pw = Mathf.Max(parent.sizeDelta.x, r.xMax); _num.alignment = TextAlignmentOptions.Center; _num.rectTransform.At(0f, 0f, pw, 18f); _num.enableAutoSizing = true; _num.fontSizeMin = 6f; _num.fontSizeMax = s.Text; }   // inside the piece, shrinking to fit
                 else { _num.alignment = TextAlignmentOptions.MidlineRight; _num.rectTransform.At(r.xMax - 160f, r.y - 26f, 160f, 18f); }
+            }
+            internal void Tint(Color c) { if (_fill.color != c) _fill.color = c; }
+            private Image _res; private float _resK;
+            internal void Reserve(float k)
+            {
+                k = Mathf.Clamp01(k); if (_res == null && k <= 0f || Mathf.Approximately(k, _resK)) return; _resK = k;
+                if (_res == null) { _res = Kit.Panel(_track, "Reserve", new Color(0f, 0f, 0f, 0.55f), 1f); _res.raycastTarget = false; }
+                var r = _res.rectTransform; r.offsetMin = r.offsetMax = Vector2.zero; bool far = !_flip;   // the end the fill reaches last
+                if (_vertical) { r.anchorMin = new Vector2(0f, far ? 1f - k : 0f); r.anchorMax = new Vector2(1f, far ? 1f : k); }
+                else { r.anchorMin = new Vector2(far ? 1f - k : 0f, 0f); r.anchorMax = new Vector2(far ? 1f : k, 1f); }
+                if (_res.gameObject.activeSelf != k > 0f) _res.gameObject.SetActive(k > 0f);
             }
             internal void Place(Rect r) { _track.At(r.x, r.y, r.width, r.height); if (_label != null) _label.rectTransform.At(r.x - 48f, r.y + r.height / 2f - 9f, 42f, 18f); }
             internal void Show(bool on) { if (_track.gameObject.activeSelf != on) _track.gameObject.SetActive(on); if (_num != null && _num.gameObject.activeSelf != on) _num.gameObject.SetActive(on); if (_label != null && _label.gameObject.activeSelf != on) _label.gameObject.SetActive(on); }
