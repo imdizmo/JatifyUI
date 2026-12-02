@@ -68,7 +68,7 @@ namespace Jatify.UI
             var (bar, barFill) = Kit.Box(dock, "Hotbar", C(t.glass), C(t.glassLine), 12); _barPanels[0] = (bar, barFill);
             bar.rectTransform.At(0, 96, 534, 72);
             for (int i = 0; i < 8; i++) { _slots[i] = new Slot(bar.transform, i, 7 + i * 66, 7, t); _slots[i].Bar = true; }
-            if (!Cfg.Minimal) _mount = new MountFrame(dock, t);   // left of the HP and ST bars, while riding (Minimal: below, in its own bottom)
+
 
             // tools bar: 6 small slots in a glass group, 14 px left of the hotbar, bottoms aligned
             var (tb, tbFill) = Kit.Box(dock, "ToolsBar", C(t.glass), C(t.glassLine), 12); _barPanels[1] = (tb, tbFill);
@@ -204,7 +204,7 @@ namespace Jatify.UI
             if (_hintsL.gameObject.activeSelf != (hints && !screen)) _hintsL.gameObject.SetActive(hints && !screen);
             bool hudOff = screen && !LayoutMode.On;   // Layout mode: every piece shows, to be placed, whatever is open (user: the bars and buffs were missing)
             foreach (var r in new[] { _buffs, _debuffs, _compass.Root, _flags.Box }) if (r.gameObject.activeSelf == hudOff) r.gameObject.SetActive(!hudOff); // the inventory screen has no dock
-            var bottom = _min != null ? _min.Root : _dock; bool bottomOn = _min != null ? !StoreGui.IsVisible() && (Cfg.Split || !InventoryGui.IsVisible() || LayoutMode.On) : !screen;   // Minimal: the bars stay up with the inventory open (drop items onto them)
+            var bottom = _min != null ? _min.Root : _dock; bool bottomOn = _min != null ? !StoreGui.IsVisible() : !screen;   // Minimal: the bars stay up with the inventory open (drop items onto them)
             if (bottom.gameObject.activeSelf != bottomOn) bottom.gameObject.SetActive(bottomOn);
             bool side = _min == null && !screen && (SpecialRows.On || Es.Drives || Pov.Drives); if (_side.gameObject.activeSelf != side) _side.gameObject.SetActive(side);   // Minimal: none
             if (Time.unscaledTime >= _hintsAt) { _hintsAt = Time.unscaledTime + 2f; ClearHints(_hintsR); ClearHints(_hintsPlace); }   // every 2 s: a resolution change re-checks

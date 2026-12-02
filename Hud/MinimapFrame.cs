@@ -111,7 +111,7 @@ namespace Jatify.UI
         {
             TickPanel();
             var map = Minimap.instance;
-            bool cover = Menu.IsVisible() || ConfigPage.Open != null || InventoryGui.IsVisible() && !(MinimalBuilt && Cfg.Split);   // Minimal: it stays up with the inventory open (user)   // design: no minimap over the pause menu or the inventory
+            bool cover = Menu.IsVisible() || ConfigPage.Open != null || InventoryGui.IsVisible() && !MinimalBuilt;   // Minimal: it stays up with the inventory open (user)   // design: no minimap over the pause menu or the inventory
             bool show = map != null && map.m_smallRoot != null && map.m_smallRoot.activeInHierarchy && !cover;
             if (map != null && map.m_smallRoot != null)
             {   // vanilla's small map too (faded, not deactivated: vanilla reads its active state)

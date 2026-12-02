@@ -211,7 +211,7 @@ namespace Jatify.UI
             if (piece == null) return;
             if (cg == null) cg = piece.GetComponent<UnityEngine.CanvasGroup>() ?? piece.gameObject.AddComponent<UnityEngine.CanvasGroup>();
             // Layout mode shows it with the inventory open too, and its own fade and off switch apply
-            float a = (InventoryGui.IsVisible() && !LayoutMode.On ? 0f : 1f) * (piece == _level && Cfg.Split ? Layout.Alpha("pov-level") : 1f);
+            float a = (InventoryGui.IsVisible() && !LayoutMode.On ? 0f : 1f) * (piece == _level ? Layout.Alpha("pov-level") : 1f);
             if (cg.alpha != a) { cg.alpha = a; cg.blocksRaycasts = a > 0f; }
         }
         // its rune shield (a second health pool): PoV draws it on Valheim's health bar, which our HUD replaces, so it was not on
@@ -407,7 +407,7 @@ namespace Jatify.UI
                         {
                             if (c.localScale.x != 0.45f) c.localScale = UnityEngine.Vector3.one * 0.45f;
                             // Minimal: right beside our settings button at the tab row's end (user); it sat half off the top of the screen
-                            var gear = Cfg.Split ? info.Find("jatify-gear") as UnityEngine.RectTransform : null;
+                            var gear = info.Find("jatify-gear") as UnityEngine.RectTransform;
                             c.anchoredPosition = gear != null ? gear.anchoredPosition + new UnityEngine.Vector2(gear.sizeDelta.x / 2f + 22f, 0f) : new UnityEngine.Vector2(175f, 38f);
                         }   // its loot filter button: small, on the header's top line, off the tiles
                         else if ((c.name == "Texts" || c.name == "Trophies" || c.name == "Achievements" || c.name == "Skills" || c.name == "PVP") && c.localScale.x != 1f) c.localScale = UnityEngine.Vector3.one;

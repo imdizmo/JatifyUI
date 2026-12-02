@@ -18,7 +18,7 @@ namespace Jatify.UI
         internal enum LookKind { Classic, Minimal }
         internal static ConfigEntry<LookKind> Look;
         // One HUD now: the piece HUD (what was the Minimal look's). Classic is a preset of it (Presets), not a second HUD.
-        internal static bool Minimal => true;
+        internal const bool Minimal = true;
         // What is left of a character's old look: which slot rows and which key set it had. A character keeps both for good
         // (user: loading a preset never changes slot counts or keys), so nothing is ever moved out of a slot.
         internal static bool MinimalSlots => Look != null && Look.Value == LookKind.Minimal;
