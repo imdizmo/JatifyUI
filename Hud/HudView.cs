@@ -204,7 +204,7 @@ namespace Jatify.UI
             if (_hintsL.gameObject.activeSelf != (hints && !screen)) _hintsL.gameObject.SetActive(hints && !screen);
             bool hudOff = screen && !LayoutMode.On;   // Layout mode: every piece shows, to be placed, whatever is open (user: the bars and buffs were missing)
             foreach (var r in new[] { _buffs, _debuffs, _compass.Root, _flags.Box }) if (r.gameObject.activeSelf == hudOff) r.gameObject.SetActive(!hudOff); // the inventory screen has no dock
-            var bottom = _min != null ? _min.Root : _dock; bool bottomOn = _min != null ? !StoreGui.IsVisible() && (Cfg.Compact || !InventoryGui.IsVisible() || LayoutMode.On) : !screen;   // Minimal: the bars stay up with the inventory open (drop items onto them)
+            var bottom = _min != null ? _min.Root : _dock; bool bottomOn = _min != null ? !StoreGui.IsVisible() && (Cfg.Split || !InventoryGui.IsVisible() || LayoutMode.On) : !screen;   // Minimal: the bars stay up with the inventory open (drop items onto them)
             if (bottom.gameObject.activeSelf != bottomOn) bottom.gameObject.SetActive(bottomOn);
             bool side = _min == null && !screen && (SpecialRows.On || Es.Drives || Pov.Drives); if (_side.gameObject.activeSelf != side) _side.gameObject.SetActive(side);   // Minimal: none
             if (Time.unscaledTime >= _hintsAt) { _hintsAt = Time.unscaledTime + 2f; ClearHints(_hintsR); ClearHints(_hintsPlace); }   // every 2 s: a resolution change re-checks

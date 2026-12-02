@@ -22,10 +22,13 @@ namespace Jatify.UI
         // What is left of a character's old look: which slot rows and which key set it had. A character keeps both for good
         // (user: loading a preset never changes slot counts or keys), so nothing is ever moved out of a slot.
         internal static bool MinimalSlots => Look != null && Look.Value == LookKind.Minimal;
-        // the window style (user: one choice for all windows, part of a preset): Compact is the Minimal look's separate Bag,
-        // Character and Crafting windows; Roomy the Classic look's single panel with its larger insides. The character's
+        // the window style (user: one choice for all windows, part of a preset): Compact is the Minimal look's insides
+        // (50 px slots, the small crafting window); Roomy the Classic look's (60 px slots, the wide crafting window, knots). The character's
         // layout says which; one that never chose follows its look.
         internal static bool Compact => Player.m_localPlayer != null ? LayoutStore.Data.style != 1 : MinimalSlots;   // at the menus: as the last character played
+        // every style has separate Bag, Character and Crafting windows now (the Classic look's single panel is gone); what the
+        // style picks is the windows' insides. A constant, so the compiler points at what is left of the single panel.
+        internal const bool Split = true;
         internal const string Hidden = "jatify.hidden";   // a ConfigDescription tag: kept in the file, not shown on the settings page
 
         // a player coming from 0.2.0 or older: jatify.ui.cfg already has entries but no Look. Read before anything is bound
