@@ -19,8 +19,8 @@ namespace Jatify.UI
 
         private struct Shape
         {
-            internal float Len, Thick, Text; internal bool Vertical, Flip, Numbers;
-            internal static Shape Of(string id) => new Shape { Len = Layout.Opt(id, "len"), Thick = Layout.Opt(id, "thick"), Text = Layout.Opt(id, "text"), Vertical = Layout.On(id, "vertical"), Flip = Layout.On(id, "flip"), Numbers = Layout.On(id, "numbers") };
+            internal float Len, Thick, Text; internal bool Vertical, Flip, Numbers, Labels;
+            internal static Shape Of(string id) => new Shape { Len = Layout.Opt(id, "len"), Thick = Layout.Opt(id, "thick"), Text = Layout.Opt(id, "text"), Vertical = Layout.On(id, "vertical"), Flip = Layout.On(id, "flip"), Numbers = Layout.On(id, "numbers"), Labels = Layout.On(id, "labels") };
         }
         private static PieceOption[] ShapeOptions(bool block)
         {
@@ -28,6 +28,7 @@ namespace Jatify.UI
             {
                 PieceOption.Slide("len", "Length", 400f, 160f, 800f), PieceOption.Slide("thick", "Thickness", 1f, 0.5f, 4f), PieceOption.Switch("vertical", "Vertical", false),
                 PieceOption.Switch("flip", "Fill from the other end", false), PieceOption.Switch("numbers", "Numbers", true), PieceOption.Slide("text", "Text size", 11.5f, 8f, 20f),
+                PieceOption.Switch("labels", "Names beside the bars (HP, ST)", false),
             };
             if (block) { l.Add(PieceOption.Switch("together", "Keep the bars together", true)); l.Add(PieceOption.Switch("hideinv", "Hide with the inventory open", true)); }
             return l.ToArray();
@@ -146,7 +147,7 @@ namespace Jatify.UI
         // a slim bar: a dark track and its fill, and (the first of a piece) its number
         private sealed class Meter
         {
-            private readonly RectTransform _track; private readonly Image _fill; private readonly TextMeshProUGUI _num;
+            private readonly RectTransform _track; private readonly Image _fill; private readonly TextMeshProUGUI _num, _label;
             private readonly bool _vertical, _flip; private float _k = -1f;
             internal bool Shown => _track.gameObject.activeSelf;
             internal Meter(RectTransform parent, string name, Rect r, Color color, Shape s, bool number)
@@ -154,13 +155,18 @@ namespace Jatify.UI
                 _vertical = s.Vertical; _flip = s.Flip;
                 var track = Kit.Panel(parent, name, new Color(0f, 0f, 0f, 0.42f), Mathf.Min(r.width, r.height) / 2f); _track = track.rectTransform; _track.At(r.x, r.y, r.width, r.height);
                 _fill = Kit.Panel(_track, "Value", color, Mathf.Min(r.width, r.height) / 2f); var f = _fill.rectTransform; f.anchorMin = Vector2.zero; f.anchorMax = Vector2.one; f.offsetMin = f.offsetMax = Vector2.zero;
+                if (s.Labels && !s.Vertical && name != "Gauge")
+                {   // the Classic HUD's bar names, left of each bar
+                    _label = Kit.Text(parent, name + "Label", name == "Health" ? "HP" : name == "Stamina" ? "ST" : "EITR", Fonts.Mono, Mathf.Min(s.Text, 11f), new Color(1f, 1f, 1f, 0.8f));
+                    _label.alignment = TextAlignmentOptions.MidlineRight; _label.rectTransform.At(r.x - 48f, r.y + r.height / 2f - 9f, 42f, 18f);
+                }
                 if (!number || !s.Numbers) return;
                 _num = Kit.Text(parent, name + "Number", "", Fonts.Mono, s.Text, Color.white); _num.richText = true; _num.textWrappingMode = TextWrappingModes.NoWrap;
                 if (s.Vertical) { float pw = Mathf.Max(parent.sizeDelta.x, r.xMax); _num.alignment = TextAlignmentOptions.Center; _num.rectTransform.At(0f, 0f, pw, 18f); _num.enableAutoSizing = true; _num.fontSizeMin = 6f; _num.fontSizeMax = s.Text; }   // inside the piece, shrinking to fit
                 else { _num.alignment = TextAlignmentOptions.MidlineRight; _num.rectTransform.At(r.xMax - 160f, r.y - 26f, 160f, 18f); }
             }
-            internal void Place(Rect r) => _track.At(r.x, r.y, r.width, r.height);
-            internal void Show(bool on) { if (_track.gameObject.activeSelf != on) _track.gameObject.SetActive(on); if (_num != null && _num.gameObject.activeSelf != on) _num.gameObject.SetActive(on); }
+            internal void Place(Rect r) { _track.At(r.x, r.y, r.width, r.height); if (_label != null) _label.rectTransform.At(r.x - 48f, r.y + r.height / 2f - 9f, 42f, 18f); }
+            internal void Show(bool on) { if (_track.gameObject.activeSelf != on) _track.gameObject.SetActive(on); if (_num != null && _num.gameObject.activeSelf != on) _num.gameObject.SetActive(on); if (_label != null && _label.gameObject.activeSelf != on) _label.gameObject.SetActive(on); }
             internal void Number(string text) { if (_num != null) _num.text = text; }
             internal void Set(float k)
             {

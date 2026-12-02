@@ -145,7 +145,11 @@ namespace Jatify.UI
                 if (Epic.On) { _abilities?.Restore(); _abilities = new EpicAbilities(_min.Abilities, t, true); }   // after the power, not in the hidden dock
             }
             _chestKeys = KeyBar(_root, t, ("LMB", "Move stack"), ("Shift+LMB", "Split stack"), ("Alt+LMB", "Lock slot"), ("Ctrl Q", "Put similar"), ("Ctrl E", "Take everything"), ("Esc", "Close"));   // design: chest open
+            // the corner key hints and the inventory's key bar: pieces, shown by their own switch (the Classic preset turns them on)
+            foreach (var id in new[] { "hints-left", "hints-right", "key-bar" }) Layout.Options(id, PieceOption.Switch("show", "Show", false));
+            Layout.Apply("hints-left", _hintsL, always: true); Layout.Apply("hints-right", _hintsR, always: true); _hintsPlace.SetParent(_hintsR.parent, false);
             if (_min != null) foreach (var kb in new[] { _invKeys, _chestKeys }) { kb.anchorMin = kb.anchorMax = kb.pivot = new Vector2(0.5f, 1f); kb.anchoredPosition = new Vector2(0f, -24f); }   // Minimal: the bars hold the bottom, the key bar goes to the top
+            Layout.Apply("key-bar", _invKeys, always: true); _chestKeys.SetParent(_invKeys.parent, false);
         }
 
         // ActionBarPanels (user): the glass panel behind each bar on or off, the slots unchanged; read every tick so a change shows at once
@@ -197,11 +201,11 @@ namespace Jatify.UI
             Ach.Tick();
             bool invOpen = InventoryGui.IsVisible();
             bool chestOpen = invOpen && ChestPanel.Open != null;
-            HintRows.Tick(); bool hints = HintRows.On && _min == null;   // Minimal: no key hints for now (user: until a place for them is found)
-            if (_invKeys.gameObject.activeSelf != (hints && invOpen && !chestOpen)) _invKeys.gameObject.SetActive(hints && invOpen && !chestOpen);
-            if (_chestKeys.gameObject.activeSelf != (hints && chestOpen)) _chestKeys.gameObject.SetActive(hints && chestOpen);
+            HintRows.Tick(); bool hintsL = Layout.On("hints-left", "show"), hints = Layout.On("hints-right", "show"), keyBar = Layout.On("key-bar", "show");
+            if (_invKeys.gameObject.activeSelf != (keyBar && invOpen && !chestOpen)) _invKeys.gameObject.SetActive(keyBar && invOpen && !chestOpen);
+            if (_chestKeys.gameObject.activeSelf != (keyBar && chestOpen)) _chestKeys.gameObject.SetActive(keyBar && chestOpen);
             bool screen = invOpen || StoreGui.IsVisible();   // a full window open: the inventory, or the trader's shop (user: the HUD drew over it)
-            if (_hintsL.gameObject.activeSelf != (hints && !screen)) _hintsL.gameObject.SetActive(hints && !screen);
+            if (_hintsL.gameObject.activeSelf != (hintsL && !screen)) _hintsL.gameObject.SetActive(hintsL && !screen);
             bool hudOff = screen && !LayoutMode.On;   // Layout mode: every piece shows, to be placed, whatever is open (user: the bars and buffs were missing)
             foreach (var r in new[] { _buffs, _debuffs, _compass.Root, _flags.Box }) if (r.gameObject.activeSelf == hudOff) r.gameObject.SetActive(!hudOff); // the inventory screen has no dock
             var bottom = _min != null ? _min.Root : _dock; bool bottomOn = _min != null ? !StoreGui.IsVisible() : !screen;   // Minimal: the bars stay up with the inventory open (drop items onto them)
@@ -462,7 +466,7 @@ namespace Jatify.UI
                 if (sig != _setKey)
                 {
                     _setKey = sig; if (_setHints != null) Object.Destroy(_setHints.gameObject); _setHints = null;
-                    if (_setItems.Count > 0) { _setHints = Hints(_root, true, _t, _setItems.ToArray()); _setHints.anchoredPosition = new Vector2(_setHints.anchoredPosition.x, _hintsR.anchoredPosition.y + _hintsR.sizeDelta.y + 12f); }   // above the combat column
+                    if (_setItems.Count > 0) { _setHints = Hints(_hintsR.parent, true, _t, _setItems.ToArray()); _setHints.anchoredPosition = new Vector2(_setHints.anchoredPosition.x, _hintsR.anchoredPosition.y + _hintsR.sizeDelta.y + 12f); }   // above the combat column
                 }
             }
             if (_setHints != null && _setHints.gameObject.activeSelf != show) _setHints.gameObject.SetActive(show);

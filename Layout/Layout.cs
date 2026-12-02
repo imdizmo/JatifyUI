@@ -39,6 +39,7 @@ namespace Jatify.UI
             ["banners"] = "Achievement banners", ["inventory"] = "Bag", ["character"] = "Character", ["crafting"] = "Crafting",
             ["pages"] = "Pages", ["tabs"] = "Tab row", ["chest"] = "Chest", ["build"] = "Build menu",
             ["pov-level"] = "Level (Path of Valheiman)", ["debuffs"] = "Debuffs", ["food-pips"] = "Food buffs", ["nameplates"] = "Nameplates",
+            ["hints-left"] = "Key hints, left", ["hints-right"] = "Key hints, right", ["key-bar"] = "Inventory keys", ["held"] = "Held item's name",
             ["save"] = "Saving notice", ["hover"] = "Hover text", ["flags"] = "Cheat flags", ["stagger"] = "Stagger bar", ["piece-health"] = "Piece health",
             ["action"] = "Action progress", ["ship"] = "Ship controls", ["chat"] = "Chat",
             ["quiver"] = "Quiver", ["pov-arrows"] = "Arrows (Path of Valheiman)",

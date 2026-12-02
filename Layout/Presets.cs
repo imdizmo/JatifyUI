@@ -17,7 +17,8 @@ namespace Jatify.UI
         private const string Classic = "v2|1|16|1|style:1"
             + "|hotbar,-1,0,0,1,1,0,0,hideempty=0|tools,-1,0,0,1,1,0,0,heldonly=0,hideempty=0,tile=1|food,-1,0,0,1,1,0,0,tile=1,hideempty=0|meads,-1,0,0,1,1,0,0,tile=1,hideempty=0"
             + "|quiver,-1,0,0,1,1,0,0,tile=1,hideempty=0|pov-arrows,-1,0,0,1,1,0,0,tile=1,hideempty=0"
-            + "|minimap,-1,0,0,1,1,0,0,size=174,coords=1,clock=1,wind=1|nameplates,-1,0,0,1,1,0,0,framed=1";
+            + "|minimap,-1,0,0,1,1,0,0,size=174,coords=1,clock=1,wind=1|nameplates,-1,0,0,1,1,0,0,framed=1"
+            + "|vitals,-1,0,0,1,1,0,0,labels=1|held,-1,0,0,1,1,0,0,show=1|hints-left,-1,0,0,1,1,0,0,show=1|hints-right,-1,0,0,1,1,0,0,show=1|key-bar,-1,0,0,1,1,0,0,show=1";
         private const string Minimal = "v2|1|16|1|style:0";
 
         // Once per character, when the update that made Classic a preset first loads it (data: its save's custom data, already
@@ -47,6 +48,8 @@ namespace Jatify.UI
             if (classic && On(Cfg.MinimapPanel)) Opt("minimap", "card", 1f);
             if (classic && Cfg.CompassMinimal != null && !Cfg.CompassMinimal.Value) { Opt("compass", "band", 1f); Opt("compass", "width", 580f); }
             if (classic && On(Cfg.SlotBackdrops)) foreach (var id in new[] { "hotbar", "tools", "food", "meads", "quiver", "pov-arrows" }) Opt(id, "panel", 1f);
+            if (On(Cfg.PowerPanel)) Opt("power", "panel", 1f);
+            if (classic && Cfg.Hints != null && !Cfg.Hints.Value) foreach (var id in new[] { "hints-left", "hints-right", "key-bar" }) Opt(id, "show", 0f);
             EnemyBars.Seed(Opt);
         }
 

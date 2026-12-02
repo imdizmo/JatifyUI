@@ -42,6 +42,7 @@ namespace Jatify.UI
         internal readonly RectTransform Abilities;   // EpicLoot's ability circles, after the power (EpicAbilities builds into it)
         private readonly Image _powerIcon, _powerCd;
         private readonly Pip[] _pips = new Pip[3]; private readonly float _pipK;
+        private readonly RectTransform _heldRoot; private readonly TextMeshProUGUI _held; private string _heldShown;
         // the action bars (hotbar, tools, food, meads, another mod's): each a Bar laid out from its own Layout options
         private readonly Dictionary<string, Bar> _bars = new Dictionary<string, Bar>();
         internal static MinimalDock Current;
@@ -75,7 +76,18 @@ namespace Jatify.UI
             Layout.Options("food-pips", PieceOption.Slide("size", "Icon size", 24f, 16f, 48f)); _pipK = Layout.Opt("food-pips", "size") / 24f;
             _pipsRoot = Kit.Node(Root, "FoodPips").At(HotX, VitDown, 96f * _pipK, 30f * _pipK);
             for (int i = 0; i < 3; i++) _pips[i] = new Pip(_pipsRoot, i * 32f * _pipK, _pipK);
+            // the held item's name over the bars (the Classic HUD's), its own piece; off unless switched on
+            Layout.Options("held", PieceOption.Switch("show", "Show", false), PieceOption.Slide("text", "Text size", 13f, 9f, 24f));
+            _heldRoot = Kit.Node(Root, "Held").At(HotX, VitDown - 24f, 400f, 20f);
+            _held = Kit.Text(_heldRoot, "Name", "", Fonts.Bold, Layout.Opt("held", "text"), Color.white); _held.alignment = TextAlignmentOptions.Center; _held.rectTransform.Fill(); _held.overflowMode = TextOverflowModes.Ellipsis;
+            Layout.Apply("held", _heldRoot, always: true);
             _power = Kit.Node(Root, "Power");
+            Layout.Options("power", PieceOption.Switch("panel", "Round panel", false));
+            if (Layout.On("power", "panel"))
+            {
+                Kit.Img(_power, "Line", Kit.Circle(), Theme.C(t.glassLine), false).rectTransform.At(14f, -5f, 44f, 44f);
+                Kit.Img(_power, "Fill", Kit.Circle(), Theme.C(t.glass), false).rectTransform.At(15f, -4f, 42f, 42f);
+            }
             var div = Kit.Img(_power, "Divider", null, new Color(1f, 1f, 1f, 0.18f)); div.rectTransform.At(0f, 8f, 1f, 30f);
             _powerIcon = Kit.Img(_power, "Icon", null, Color.white, false); _powerIcon.rectTransform.At(19f, 0f, 34f, 34f); _powerIcon.preserveAspect = true;
             _powerCd = Kit.Img(_power, "Cooldown", Kit.Circle(), new Color(0f, 0f, 0f, 0.6f), false); _powerCd.rectTransform.At(19f, 0f, 34f, 34f);
@@ -101,6 +113,13 @@ namespace Jatify.UI
             if (_pipsRoot.gameObject.activeSelf == vitOff) _pipsRoot.gameObject.SetActive(!vitOff);
 
 
+            bool heldOn = Layout.On("held", "show") && !vitOff; if (_heldRoot.gameObject.activeSelf != heldOn) _heldRoot.gameObject.SetActive(heldOn);
+            if (heldOn)
+            {   // bare hands are a weapon too, without a prefab
+                var w = p.GetCurrentWeapon(); if (w != null && w.m_dropPrefab == null) w = null;
+                string key = w == null ? "" : w.m_shared.m_name + "|" + w.m_quality;
+                if (key != _heldShown) { _heldShown = key; _held.text = w == null ? "" : Localization.instance.Localize(w.m_shared.m_name) + (w.m_quality > 1 ? "  <size=85%><color=#" + ColorUtility.ToHtmlStringRGB(Theme.C(_t.stamina)) + ">level " + w.m_quality + "</color></size>" : ""); }
+            }
             p.GetGuardianPowerHUD(out var se, out var cd);
             if (_power.gameObject.activeSelf != (se != null)) _power.gameObject.SetActive(se != null);
             if (se != null) { if (_powerIcon.sprite != se.m_icon) _powerIcon.sprite = se.m_icon; _powerCd.fillAmount = cd > 0f ? Mathf.Clamp01(cd / Mathf.Max(1f, se.m_cooldown)) : 0f; }
