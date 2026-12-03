@@ -61,9 +61,17 @@ namespace Jatify.UI
         internal static void OpenFromMenu()
         {
             if (!Unified) { ConfigPage.Show(Root.Canvas.transform, Plugin.Instance.ThemeData, false); return; }
-            LayoutMode.Enter(); var ov = Root.Canvas.transform.Find("jatify-layout"); if (ov == null) return;
-            if (Current == null) new LayoutOptions(ov, Plugin.Instance.ThemeData);
+            // the window alone, over the game (user: not straight into Layout mode); its orange button goes there
+            if (Menu.IsVisible() && Menu.instance != null) Menu.instance.Hide();
+            if (Current == null) new LayoutOptions(LayoutMode.On ? Root.Canvas.transform.Find("jatify-layout") ?? Root.Canvas.transform : Root.Canvas.transform, Plugin.Instance.ThemeData);
             FromMenu = true; Current._kind = 0; Current.Fill();
+        }
+        // open without Layout mode: Esc closes it (in Layout mode, that mode's own Esc does)
+        internal static void TickAlone()
+        {
+            if (Current == null || LayoutMode.On) return;
+            if (Player.m_localPlayer == null) { Current.Close(); return; }
+            if (ZInput.GetKeyDown(KeyCode.Escape)) { LayoutMode.ExitFrame = Time.frameCount; Current.Close(); }
         }
         private static void Rest(string section)
         {   // the old page, at one of the sections it keeps
@@ -110,11 +118,16 @@ namespace Jatify.UI
             // the bottom row, as ElvUI's: what applies to the whole layout
             Kit.Img(_root, "Foot", null, Theme.C(t.glassLine)).rectTransform.At(0, H - 52, W, 1);
             float x = 12f;
-            x = Button(_root, "Reset all pieces", x, H - 42, 150, 30, () => { LayoutPanel.Current?.ResetAll(); Fill(); }) + 8f;
+            x = Button(_root, "Reset all pieces", x, H - 42, 150, 30, () => { if (!Sure("Reset all pieces")) { _said = "This puts every piece back to the default. Click Reset all pieces again to go ahead."; _kind = 0; Fill(); return; } if (LayoutPanel.Current != null) LayoutPanel.Current.ResetAll(); else { LayoutStore.Reset(); Layout.ReapplyAll(); } Fill(); }) + 8f;
             x = Button(_root, "Undo", x, H - 42, 80, 30, () => { if (LayoutStore.Undo()) { Layout.ReapplyAll(); Fill(); } }) + 8f;
-            x = Button(_root, "Arrange on screen", x, H - 42, 150, 30, () => { FromMenu = false; Close(); }) + 8f;
-            Button(_root, "What's new", x, H - 42, 100, 30, () => { LayoutMode.Exit(); WhatsNew.Show(); });
-            Button(_root, "Close", W - 12 - 100, H - 42, 100, 30, () => { if (FromMenu) LayoutMode.Exit(); else Close(); });
+            x = Button(_root, "What's new", x, H - 42, 100, 30, () => { LayoutMode.Exit(); Close(); WhatsNew.Show(); }) + 8f;
+            {   // Layout mode: the one orange button (user). In that mode already, it just gives the screen back
+                var (lb, lf) = Kit.Box(_root, "LayoutMode", Theme.C(t.accent), Theme.C(t.accent), 8); lb.rectTransform.At(W - 12 - 100 - 8 - 130, H - 42, 130, 30); lb.raycastTarget = true;
+                var lt = Kit.Text(lb.rectTransform, "T", "Layout mode", Fonts.Bold, 12.5f, new Color(0.1f, 0.07f, 0.02f)); lt.alignment = TextAlignmentOptions.Center; lt.rectTransform.Fill();
+                var lbtn = lb.gameObject.AddComponent<Button>(); lbtn.targetGraphic = lf; var lc = lbtn.colors; lc.highlightedColor = new Color(1.15f, 1.15f, 1.15f); lbtn.colors = lc;
+                lbtn.onClick.AddListener(() => { bool on = LayoutMode.On; Close(); if (!on) LayoutMode.Enter(); });
+            }
+            Button(_root, "Close", W - 12 - 100, H - 42, 100, 30, Close);
             Fill();
         }
 
@@ -198,7 +211,7 @@ namespace Jatify.UI
                         y += 6f;
                     }
                     Button(_content, "Reset this piece", 14, y, 150, 28, () => { LayoutMode.Step(); LayoutStore.Revert(pid); Layout.Reapply(pid); Layout.Changed(); Fill(); });
-                    Button(_content, "Pick on screen", 172, y, 140, 28, () => LayoutMode.Select(pid)); y += 44f;
+                    Button(_content, "Pick on screen", 172, y, 140, 28, () => { if (!LayoutMode.On) { Close(); LayoutMode.Enter(); } LayoutMode.Select(pid); }); y += 44f;
                 }
             }
             // Jatify UI's own settings for this kind, as its settings page has them: a tick box, a slider or a choice, by what each is
