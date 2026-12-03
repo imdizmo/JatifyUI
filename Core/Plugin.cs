@@ -19,21 +19,34 @@ namespace Jatify.UI
     [BepInDependency(Azu.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "jatify.ui", Version = "0.4.0";
+        public const string Guid = "jatify.ui", Version = "0.5.0";
         internal static Plugin Instance;
-        private Harmony _harmony;
+        private Harmony _harmony; internal Harmony Harmony => _harmony;
         private Theme _theme;
         internal ThemeData ThemeData => _theme.D;
         internal void SetColour(string token, string hex) => _theme.Set(token, hex);
+        internal void SetText(string font, float scale) => _theme.SetText(font, scale);
         internal void PreviewColour(string token, string hex) => _theme.Preview(token, hex);
         internal void RevertColours() => _theme.Revert();
         private bool _dumped, _invStyled, _buildStyled;
+
+        // everything built again with the settings as they are now: the HUD at once, the inventory and crafting on their next frame.
+        // For the options window, where a changed setting should show straight away whether or not its owner watches it (user).
+        internal void Rebuild()
+        {
+            if (_theme != null) Root.Restyle(_theme.D);
+            if (_invStyled) { _invStyled = false; InventoryStyle.Restore(); CraftingStyle.Restore(); }
+            if (LayoutMode.On) Layout.Samples(true);
+        }
 
         private void Awake()
         {
             Instance = this;
             Log.Bind(Logger);
             Dev.CountLoad();
+#if JATIFY_DEV
+            if (Inert) { DevShot.Init(Paths.CachePath); Log.Info("Jatify UI is INERT (config/jatify.inert): no patches, no UI, no slot rows; only the dev request file is read"); return; }
+#endif
             if (Headless)
             {   // a dedicated server: no UI, only the world's station list and far Auto switches for players (ServerLink)
                 Cfg.Bind(Config); Smelters.Bind(Config);   // chest range and the Automation switch, for ServerAuto
@@ -41,8 +54,12 @@ namespace Jatify.UI
                 Log.Info($"Jatify UI {Version} on a dedicated server: station list for players' Automation tab, Auto stations run while nobody is near");
                 return;
             }
+            Cfg.Detect(Config);   // before the first Bind writes the file
             ExtraRows.Bind(Config);
             Cfg.Bind(Config); Knots.Bind();
+            Cfg.Look.SettingChanged += (_, __) => { UpdateWizard.Remember(); if (_theme != null) Root.Restyle(_theme.D); if (_invStyled) { _invStyled = false; InventoryStyle.Restore(); CraftingStyle.Restore(); } };   // the inventory restyles on its next frame open (now, if it is)   // a new look rebuilds through the restyle path, as a theme edit does
+            // the figure on or off changes the equipment column's layout: the same rebuild
+            Cfg.CharacterView.SettingChanged += (_, __) => { if (_invStyled) { _invStyled = false; InventoryStyle.Restore(); CraftingStyle.Restore(); } };
             HotKeys.Bind(Config);
             SpecialRows.BindKeys(Config);
             Windows.MainMenu = Config.Bind("HUD", "TitleScreen", true, "The title screen's character and world panels in Jatify's style.");
@@ -95,10 +112,12 @@ namespace Jatify.UI
         // Campfire, built in: every plugin has run its Awake by now, so a standalone Campfire is in PluginInfos whatever the load order
         private void Start()
         {
+            if (Inert) return;
             if (Headless || _harmony == null) return;
             Epic.Started = true;   // every plugin has run its Awake: "not installed" is final now
             Safe("epicloot", () => Epic.Hook(_harmony));
             Safe("quick-stack-store", () => Qss.Hook(_harmony));
+            Safe("pov", () => Pov.Hook(_harmony));
             Safe("dead-mods", DeadMods.Start);
             if (Campfire.Module.Standalone) { Log.Warn("the standalone Campfire plugin is installed: Jatify UI's built-in Campfire stays off (remove the standalone one to use the Start Screen switches)"); return; }
             Safe("campfire-init", () => Campfire.Module.Init(string.IsNullOrEmpty(Info.Location) ? null : System.IO.Path.GetDirectoryName(Info.Location)));
@@ -106,13 +125,24 @@ namespace Jatify.UI
         }
 
         internal static readonly bool Headless = SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null;
+#if JATIFY_DEV
+        // Dev only, for "what does another mod do without us" runs: a file named jatify.inert in the profile's config folder makes
+        // this build do nothing at all except read the dev request file (start a world, give items, list the inventory)
+        internal static readonly bool Inert = System.IO.File.Exists(System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "jatify.inert"));
+#else
+        internal const bool Inert = false;
+#endif
 
         private void Update()
         {
+#if JATIFY_DEV
+            if (Inert) { Safe("devshot", DevShot.Tick); return; }
+#endif
             Safe("server-link", ServerLink.Tick);
             Safe("server-auto", ServerAuto.Tick);   // the server runs Auto stations nobody has loaded
             if (Headless) return;
             _theme?.Tick(); // applies a changed theme file on the main thread
+            Safe("update-wizard", UpdateWizard.Tick); Safe("layout-mode", LayoutMode.Tick); Safe("settings-keys", LayoutOptions.TickKeys); Safe("settings-window", LayoutOptions.TickAlone);   // a character loaded: its look, or (first time) the wizard
 #if JATIFY_DEV
             if (!_dumped && InventoryGui.instance != null && Fonts.Medium != null)
             {
@@ -139,6 +169,7 @@ namespace Jatify.UI
             Safe("inventory", InventoryStyle.Tick);
             Safe("crafting", CraftingStyle.Tick);
             Safe("dialogs", DialogStyle.Tick);
+            Safe("pov-windows", PovWindows.Tick);
             if (Hud.instance != null && Player.m_localPlayer != null && !_buildStyled) { _buildStyled = true; Safe("build-apply", () => BuildStyle.Apply(_theme.D)); }
             if (Hud.instance == null && _buildStyled) { _buildStyled = false; BuildStyle.Restore(); }
             Safe("build", BuildStyle.Tick);
@@ -173,6 +204,7 @@ namespace Jatify.UI
             Safe("qss-hide", Qss.Tick);
             Safe("dead-mods-tick", () => { DeadMods.Tick(); DeadMods.TickLate(); });
             Safe("deprecated-mods", DeprecatedMods.Tick);
+            Safe("taken-over", TakenOver.Tick);
 #if JATIFY_DEV
             if (Dev.Build) Safe("test-panel", TestPanel.Tick);   // F8 test kit and shot.request: dev builds only
             if (Dev.Build) Safe("devshot", DevShot.Tick);
@@ -181,7 +213,7 @@ namespace Jatify.UI
             Safe("whats-new", WhatsNew.Tick);   // release builds too (key capture, closing with the menu)
         }
 
-        private void LateUpdate() { if (Headless) return; Safe("vanilla-hud", VanillaHud.Tick); Safe("minimap", () => VanillaMinimap.Tick(Root.MapHole)); Safe("layout", InventoryStyle.Layout); Safe("fatewoven-bar", FateWoven.HoldBar); Safe("mod-layout", Look.TickLayout); Safe("notices", Notices.Tick); Safe("save-badge", SaveBadge.Tick); Safe("chest-peek", ChestPeek.Tick); Safe("graves", Graves.Tick); Safe("cursor", CursorSkin.Tick); Safe("hover-card", HoverCard.Tick); Safe("item-tip", ItemTip.Tick); Safe("tooltip-top", TooltipStyle.Tick); Safe("epic-skin", EpicSkin.Tick); Safe("azu-hold", AzuHold.Tick); } // after the game's own HUD update and animators
+        private void LateUpdate() { if (Headless || Inert) return; Safe("vanilla-hud", VanillaHud.Tick); Safe("minimap", () => VanillaMinimap.Tick(Root.MapHole)); Safe("layout", InventoryStyle.Layout); Safe("fatewoven-bar", FateWoven.HoldBar); Safe("azu-rule", Azu.Later); Safe("mod-layout", Look.TickLayout); Safe("notices", Notices.Tick); Safe("save-badge", SaveBadge.Tick); Safe("chest-peek", ChestPeek.Tick); Safe("graves", Graves.Tick); Safe("cursor", CursorSkin.Tick); Safe("hover-card", HoverCard.Tick); Safe("item-tip", ItemTip.Tick); Safe("tooltip-top", TooltipStyle.Tick); Safe("epic-skin", EpicSkin.Tick); Safe("azu-hold", AzuHold.Tick); } // after the game's own HUD update and animators
 
         private static void DevTeardown()
         {
@@ -190,7 +222,7 @@ namespace Jatify.UI
 #endif
         }
 
-        private void OnDestroy() { if (!Headless) Teardown(); }
+        private void OnDestroy() { if (!Headless && !Inert) Teardown(); }
 
         // Achievements: load the model per character, re-evaluate every 3 s, announce what is earned.
         private string _deedsFor; private float _deedsNext;
@@ -257,11 +289,12 @@ namespace Jatify.UI
             Safe("qss-unload", Qss.Unload);
             Safe("dead-mods-stop", DeadMods.Stop);
             Safe("deprecated-unload", DeprecatedMods.Destroy);   // its trash can back: it never spawns it twice
+            Safe("taken-over-unload", TakenOver.Destroy);
             Safe("sync-unload", Sync.Unload);
             Safe("campfire-unload", Campfire.Module.Unload);   // after unpatching (its postfixes stay out of the hand-back), before Kit and Fonts go
             if (_theme != null) { _theme.Changed -= Root.Restyle; _theme.Dispose(); }
             Deeds.Model.Earned -= OnEarned;
-            Notices.Restore(); DevTeardown(); SaveBadge.Destroy(); ChestPeek.Destroy(); DialogStyle.Restore(); CursorSkin.Restore(); HoverCard.Destroy(); ItemTip.Destroy();
+            Pov.Restore(); Notices.Restore(); DevTeardown(); SaveBadge.Destroy(); ChestPeek.Destroy(); DialogStyle.Restore(); CursorSkin.Restore(); HoverCard.Destroy(); ItemTip.Destroy();
             SettingsStyle.Restore();
             VanillaHud.Restore();
             VanillaMinimap.Restore();
@@ -276,6 +309,7 @@ namespace Jatify.UI
             StartMenu.Restore();
             ConfigPage.Open?.Close(); WhatsNew.Destroy();
             Root.Destroy();
+            LayoutMode.Unload(); Layout.Unload();
             Fonts.Unload();
             Knots.Unload();
             Kit.Unload();

@@ -43,6 +43,7 @@ namespace Jatify.Campfire
         internal static PlayerProfile Selected => _sel;
         internal static World SelectedWorld => _world;
         internal static bool Visible => _root != null && _root.gameObject.activeSelf;
+        internal static int EscSkip = -1;
 
         internal static void Show()
         {
@@ -470,6 +471,9 @@ namespace Jatify.Campfire
         internal static void Tick()
         {
             if (Fejd.F == null) { _root = null; return; }
+            // Esc goes one step back (user): the open window closes, else back to the main menu. Not on the frame the new
+            // character screen handled its own Esc, and not under one of Valheim's popups.
+            if (Input.GetKeyDown(KeyCode.Escape) && Time.frameCount != EscSkip && !UnifiedPopup.IsVisible()) { if (!Window.CloseTop()) { Fejd.Back(); return; } }
             HideForeign();
             ShowPendingToast();
             if (_toastBox.gameObject.activeSelf && Time.unscaledTime > _toastUntil) _toastBox.gameObject.SetActive(false);

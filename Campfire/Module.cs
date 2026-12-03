@@ -73,7 +73,7 @@ namespace Jatify.Campfire
             Passwords.Tick();
             PasswordPrompt.Tick();
             LoadBar.Tick();
-            if (NewCharView.Visible) { CharScreen.HideForeign(); NewCharView.Tick(); }
+            if (NewCharView.Visible) { CharScreen.EscSkip = Time.frameCount; CharScreen.HideForeign(); NewCharView.Tick(); }
             Fejd.TitleTick();
             ServerBrowser.Tick();
             if (!CharScreen.Visible) return;

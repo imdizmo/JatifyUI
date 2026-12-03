@@ -125,7 +125,7 @@ namespace Jatify.UI
                     for (int x = 0; x < w && cell.x < 0; x++) if (inv.GetItemAt(x, y) == null && !InvActions.Locked(x, y)) cell = new Vector2i(x, y);
                 }
                 for (int b = 0; b < SpecialRows.Count && cell.x < 0; b++)
-                    for (int x = 0; x < SpecialRows.RowWidth(b) && cell.x < 0; x++) if (inv.GetItemAt(x, SpecialRows.Start + b) == null && SpecialRows.Accepts(b, it)) cell = new Vector2i(x, SpecialRows.Start + b);
+                    for (int x = 0; x < SpecialRows.Shown(b) && cell.x < 0; x++) if (inv.GetItemAt(x, SpecialRows.Start + b) == null && SpecialRows.Accepts(b, it)) cell = new Vector2i(x, SpecialRows.Start + b);
                 if (cell.x < 0 && wrongBand && band != 1 && it.m_gridPos.x >= SpecialRows.RowWidth(band) && Player.m_localPlayer is Player me && inv == me.GetInventory())
                 {   // a food / mead slot that closed, the bag full: on the ground at your feet (user), never kept out of sight
                     Log.Info($"extra rows: {it.m_shared.m_name} x{it.m_stack} from a closed {(band == 0 ? "food" : "mead")} slot, bag full: dropped");

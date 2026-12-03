@@ -105,8 +105,8 @@ namespace Jatify.UI
                 {
                     if (!has) return;
                     var tx = Kit.Text(row, "T", label, Fonts.Medium, 12.5f, Color.white); tx.alignment = TextAlignmentOptions.Center; float w = Kit.W(tx) + 22f; bx -= w + 6f;
-                    var (b, _) = Kit.Box(row, label, Theme.C(t.raised), Theme.C(t.line2), 7); b.rectTransform.At(bx, 14, w, 28); b.raycastTarget = true; tx.transform.SetParent(b.transform, false); tx.rectTransform.Fill();
-                    b.gameObject.AddComponent<Button>().onClick.AddListener(() => { a(); _key = null; _next = 0f; });
+                    var (b, bf) = Kit.Box(row, label, Theme.C(t.raised), Theme.C(t.line2), 7); b.rectTransform.At(bx, 14, w, 28); b.raycastTarget = true; tx.transform.SetParent(b.transform, false); tx.rectTransform.Fill();
+                    Kit.Lit(b.gameObject.AddComponent<Button>(), bf).onClick.AddListener(() => { a(); _key = null; _next = 0f; });
                 }
                 bool muted = MuteList.Instance.Contains(e.User), blocked = BlockList.Instance.Contains(e.User);
                 Act(e.HasKick, "Kick", entry.OnKick);
@@ -122,14 +122,15 @@ namespace Jatify.UI
                 y += 16f;
                 var l = Kit.Text(_list, "CodeL", "CROSSPLAY JOIN CODE", Fonts.Mono, 10f, Theme.C(t.mute)); l.characterSpacing = 8f; l.rectTransform.At(0, y, 200, 16);
                 var c = Kit.Text(_list, "Code", code, Fonts.Mono, 22f, Color.white); c.rectTransform.At(0, y + 18, 200, 30);
-                var (cb, _) = Kit.Box(_list, "Copy", Theme.C(t.raised), Theme.C(t.line2), 7); cb.rectTransform.At(Kit.W(c) + 16f, y + 20, 70, 28); cb.raycastTarget = true;
+                var (cb, cf) = Kit.Box(_list, "Copy", Theme.C(t.raised), Theme.C(t.line2), 7); cb.rectTransform.At(Kit.W(c) + 16f, y + 20, 70, 28); cb.raycastTarget = true;
                 var ct = Kit.Text(cb.rectTransform, "T", "Copy", Fonts.Medium, 12.5f, Color.white); ct.alignment = TextAlignmentOptions.Center; ct.rectTransform.Fill();
-                cb.gameObject.AddComponent<Button>().onClick.AddListener(() => { GUIUtility.systemCopyBuffer = code; ct.text = "Copied"; });
+                Kit.Lit(cb.gameObject.AddComponent<Button>(), cf).onClick.AddListener(() => { GUIUtility.systemCopyBuffer = code; ct.text = "Copied"; });
                 y += 60f;
             }
             y += 20f;
             var back = Kit.Text(_list, "Back", "Back", Fonts.Bold, 20f, Theme.C(t.dim)); back.rectTransform.At(0, y, 80, 30); back.alignment = TextAlignmentOptions.MidlineLeft;
             back.raycastTarget = true; back.gameObject.AddComponent<Button>().onClick.AddListener(Close);
+            { var lift = back.gameObject.AddComponent<TextLift>(); lift.Label = back.rectTransform; lift.Tint = back; lift.Over = Color.white; }
             var esc = Kit.Text(_list, "Esc", "Esc", Fonts.Mono, 12f, Theme.C(t.mute)); esc.rectTransform.At(Kit.W(back) + 12f, y, 60, 30); esc.alignment = TextAlignmentOptions.MidlineLeft;
         }
 

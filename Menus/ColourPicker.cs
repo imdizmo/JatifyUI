@@ -198,7 +198,7 @@ namespace Jatify.UI
         {
             var (b, f) = Kit.Box(p, text, primary ? Theme.C(_t.accent) : Theme.C(_t.raised), primary ? Theme.C(_t.accent) : Theme.C(_t.line2), 8); b.rectTransform.At(x, y, w, 32);
             var tx = Kit.Text(b.rectTransform, "T", text, Fonts.Bold, 13.5f, primary ? new Color(0.02f, 0.08f, 0.05f) : Theme.C(_t.text)); tx.alignment = TextAlignmentOptions.Center; tx.rectTransform.Fill();
-            b.raycastTarget = true; var btn = b.gameObject.AddComponent<UnityEngine.UI.Button>(); btn.targetGraphic = f; btn.onClick.AddListener(() => on());
+            b.raycastTarget = true; var btn = b.gameObject.AddComponent<UnityEngine.UI.Button>(); Kit.Lit(btn, f); btn.onClick.AddListener(() => on());
         }
 
         // a slice of the UI, every part in the theme's colour except the one being picked, which follows the picker

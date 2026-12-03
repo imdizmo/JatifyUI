@@ -61,7 +61,14 @@ namespace Jatify.Campfire
         {
             _all.Clear();
             if (!SteamReady()) return;
-            if (_iconFetched == null) _iconFetched = Callback<UserAchievementIconFetched_t>.Create(_ => { foreach (var a in _all) if (a.Icon == null) a.Icon = Icon(a.Id); if (Shown) Paint(); });
+            if (_iconFetched == null) _iconFetched = Callback<UserAchievementIconFetched_t>.Create(r =>
+            {   // only the icon Steam just delivered: asking again for every missing one started a new fetch (and a repaint) each time (Campfire #1)
+                if (r.m_nIconHandle == 0) return;
+                var a = _all.Find(x => x.Id == r.m_rgchAchievementName);
+                if (a == null || a.Icon != null) return;
+                a.Icon = Icon(a.Id);
+                if (a.Icon != null && Shown) Paint();
+            });
             uint n = SteamUserStats.GetNumAchievements();
             for (uint i = 0; i < n; i++)
             {

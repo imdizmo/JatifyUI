@@ -93,6 +93,8 @@ namespace Jatify.UI
             // bottom left like WoW's (user: it sat over the food / meads bars on the right); its frame draws 251 left and 133
             // up of "root", so this puts the frame's corner 24 px in and 120 px up, clear of the tools bar and its key hints
             _l.Rect(w.Find("root") as RectTransform, r => { r.anchorMin = r.anchorMax = Vector2.zero; r.pivot = new Vector2(0.5f, 0.5f); r.anchoredPosition = new Vector2(24f + 251f + 250f, 120f - 133f + 200f); });
+            // a Layout piece: its dark box is what is measured, "root" is what moves
+            if (bkg != null && w.Find("root") is RectTransform cr) Layout.Apply("chat", bkg.rectTransform, 1f, holder: false, mover: cr, always: true);
         }
 
         // the input line: a dark bar, its channel label in front

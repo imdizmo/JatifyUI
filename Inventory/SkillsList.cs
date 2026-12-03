@@ -34,6 +34,20 @@ namespace Jatify.UI
         }
 
         private readonly GameObject _sortBtn;
+        // moved down by dy (Path of Valheiman's gem board sits above the list)
+        private float _dy = -1f, _h = 344f;   // -1: not placed yet
+        // as tall as the Character window leaves under its top: the list ran out of the window's bottom, over its tabs (user)
+        internal void Fit(float h)
+        {
+            h = Mathf.Max(60f, h); if (Mathf.Approximately(h, _h)) return; _h = h;
+            _root.At(0, 76 + (_dy == -1f ? 0f : _dy), 240, _h);
+        }
+        internal void Down(float dy)
+        {
+            if (dy == _dy) return; _dy = dy;
+            _root.At(0, 76 + dy, 240, _h); ((RectTransform)_sortBtn.transform).At(150, 44 + dy, 90, 26);
+        }
+        private static string Name(Skills.Skill s) => Localization.instance.Localize("$skill_" + s.m_info.m_skill.ToString().ToLower());
 
         internal void Show(bool on, Player p)
         {
@@ -41,8 +55,7 @@ namespace Jatify.UI
             if (!on || p == null) return;
             var list = p.GetSkills().GetSkillList();
             IEnumerable<Skills.Skill> order = _sort == 1 ? list.OrderByDescending(s => s.m_level) : _sort == 2 ? list.OrderBy(s => s.m_level)
-                : _sort == 3 ? list.OrderBy(s => Localization.instance.Localize("$skill_" + s.m_info.m_skill.ToString().ToLower()), System.StringComparer.CurrentCultureIgnoreCase)   // by the names shown, in the game's language
-                : (IEnumerable<Skills.Skill>)list;
+                : _sort == 3 ? list.OrderBy(s => Name(s), System.StringComparer.CurrentCultureIgnoreCase) : (IEnumerable<Skills.Skill>)list;   // A to Z: by the name shown (user)
             var rows = order.ToList();
             var key = _sort + "|" + string.Join(",", rows.Select(s => s.m_info.m_skill + ":" + Mathf.FloorToInt(s.m_level) + ":" + Mathf.RoundToInt(s.GetLevelPercentage() * 100f)));
             if (key == _key) return;
@@ -52,7 +65,7 @@ namespace Jatify.UI
             foreach (var s in rows)
             {
                 var icon = Kit.Img(_content, "Icon", s.m_info.m_icon, Color.white, false); icon.rectTransform.At(4, y + 6, 24, 24); icon.preserveAspect = true;
-                var n = Kit.Text(_content, "Name", Localization.instance.Localize("$skill_" + s.m_info.m_skill.ToString().ToLower()), Fonts.Medium, 13f, Theme.C(_t.text));
+                var n = Kit.Text(_content, "Name", Name(s), Fonts.Medium, 13f, Theme.C(_t.text));
                 n.rectTransform.At(36, y + 3, 140, 18); n.overflowMode = TextOverflowModes.Ellipsis;
                 var lv = Kit.Text(_content, "Level", Mathf.FloorToInt(s.m_level).ToString(), Fonts.Mono, 13f, Color.white); lv.alignment = TextAlignmentOptions.MidlineRight; lv.rectTransform.At(180, y + 3, 54, 18);
                 var track = Kit.Panel(_content, "Bar", new Color(1f, 1f, 1f, 0.1f), 2); track.rectTransform.At(36, y + 25, 198, 4);

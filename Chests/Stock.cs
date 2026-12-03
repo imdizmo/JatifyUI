@@ -24,7 +24,9 @@ namespace Jatify.UI
 
         // another craft-from-containers mod is installed: two of them both pay for the same craft (a lantern refuel
         // ate both lanterns and two cores, bug report 2026-10-26), so ours steps aside and leaves it to that one
-        private static readonly string[] Others = { "Azumatt.AzuCraftyBoxes", "aedenthorn.CraftFromContainers" };   // ponytail: known GUIDs, add others as they're reported
+        // Path of Valheiman: chest crafting and building are craft-tree rewards there, with a reach set per station (user: any mod
+        // that adds what we add keeps it, we only fit the UI)
+        private static readonly string[] Others = { "Azumatt.AzuCraftyBoxes", "aedenthorn.CraftFromContainers", Pov.Guid };   // ponytail: known GUIDs, add others as they're reported
         private static bool? _other;
         // AzuCraftyBoxes pays: the panel counts through its API, so its range, per-chest exclusions, item rules, pull mode (all /
         // mine / nothing) and its containers (drawers, backpacks) all apply. If the API is gone, the bag only (logged once).
@@ -87,6 +89,8 @@ namespace Jatify.UI
             _prefabOf[sharedName] = pf; return pf;
         }
 
+        // which one (the notice names it); null when none
+        internal static string OtherGuid => Other ? Array.Find(Others, BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey) : null;
         internal static bool Other
         {
             get
@@ -172,9 +176,32 @@ namespace Jatify.UI
         internal static int InChests(Player p, string name)
         {
             if (p == null) return 0;
+            if (Pov.Installed) return PovCount(p, name);   // installed, not only "its equipment is on": its chest crafting is its own either way
             if (Other) return OtherCount(p, name);   // the other mod pays: count what it would take, by its own rules
             if (!On) return 0;
             Near(p); return _totals.TryGetValue(name, out var n) ? n : 0;
+        }
+
+        // Path of Valheiman pays: it has no public count, so its own (ChestsNow says whether its chest crafting applies to what
+        // is being crafted or placed now, Chests the boxes in its reach for this station, InBoxes the count). Any part missing in
+        // another version: the bag only, said once.
+        private static System.Reflection.MethodInfo _povNow, _povChests, _povIn; private static bool _povLooked;
+        private static int PovCount(Player p, string name)
+        {
+            if (!_povLooked)
+            {
+                _povLooked = true;
+                _povNow = AccessTools.Method(Types.Find("PassiveTree.CraftAttributes"), "ChestsNow");
+                var c = Types.Find("PassiveTree.Conveniences"); _povChests = AccessTools.Method(c, "Chests", new[] { typeof(Player) }); _povIn = AccessTools.Method(c, "InBoxes");
+                if (_povNow == null || _povChests == null || _povIn == null) Log.Warn("Path of Valheiman: its chest count was not found, the crafting panel counts the bag only (it still takes from chests)");
+            }
+            if (_povNow == null || _povChests == null || _povIn == null) return 0;
+            try
+            {
+                if (!(bool)_povNow.Invoke(null, new object[] { p, null })) return 0;
+                return (int)_povIn.Invoke(null, new[] { name, _povChests.Invoke(null, new object[] { p }) });
+            }
+            catch (Exception e) { Log.Warn("Path of Valheiman chest count: " + (e.InnerException ?? e).Message); _povNow = null; return 0; }
         }
 
         // bag + chests (what crafting may use)

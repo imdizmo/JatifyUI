@@ -16,7 +16,7 @@ namespace Jatify.UI
     // option buttons, slider, key capture, text. A change is written to the entry and BepInEx saves it.
     internal static class ConfigFileExt
     {
-        internal static IEnumerable<ConfigEntryBase> Entries(this ConfigFile c) => c.Select(kv => kv.Value);
+        internal static IEnumerable<ConfigEntryBase> Entries(this ConfigFile c) => c.Select(kv => kv.Value).Where(e => !(e.Description?.Tags?.Contains(Cfg.Hidden) ?? false));   // bookkeeping entries (tagged Hidden) stay off the page
     }
 
     internal sealed class ConfigPage
@@ -97,9 +97,12 @@ namespace Jatify.UI
                           .GroupBy(x => x.g).Select(g => (g.Key, g.Select(x => x.e).ToList())).ToList();
             if (_modsMode) { var s = src.FirstOrDefault(x => x.name == _sel); return s.cfg == null ? new List<(string, List<ConfigEntryBase>)>() : s.cfg.Entries().GroupBy(e => e.Definition.Section).Select(g => (g.Key, g.ToList())).ToList(); }
             var cfg = src[0].cfg;
-            return cfg.Entries().Where(e => _sel == null || e.Definition.Section == _sel).GroupBy(e => e.Definition.Section).Select(g => (g.Key, g.ToList())).ToList();
+            return cfg.Entries().Where(e => (_sel == null || e.Definition.Section == _sel) && Listed(e)).GroupBy(e => e.Definition.Section).Select(g => (g.Key, g.ToList())).ToList();
         }
 
+        // in a world the settings that belong with a piece of the HUD or a window are in the one settings window (LayoutOptions):
+        // listed here only what has no place there. At the title screen, everything, as before
+        private static bool Listed(ConfigEntryBase e) => !LayoutOptions.Unified || !LayoutOptions.HasHome(e);
         // key (as shown and as written), section and description
         private bool Matches(ConfigEntryBase e) =>
             Nice(e.Definition.Key).ToLowerInvariant().Contains(_q) || e.Definition.Key.ToLowerInvariant().Contains(_q) ||
@@ -111,7 +114,7 @@ namespace Jatify.UI
         private void BuildNav()
         {
             foreach (Transform c in _nav) UnityEngine.Object.Destroy(c.gameObject);
-            var items = _modsMode ? Sources().Select(s => s.name).ToList() : Plugin.Instance.Config.Entries().Select(e => e.Definition.Section).Distinct().ToList();
+            var items = _modsMode ? Sources().Select(s => s.name).ToList() : Plugin.Instance.Config.Entries().Where(Listed).Select(e => e.Definition.Section).Distinct().ToList();
             if (!_modsMode) items.Add(ColoursSection);   // not a config section: theme.json's colours (#40)
             if (_sel == null || !items.Contains(_sel)) _sel = items.FirstOrDefault();
             float y = 0f, size = _modsMode ? 20f : 26f, step = _modsMode ? 34f : 44f;
@@ -124,6 +127,13 @@ namespace Jatify.UI
                 Lift(tx);
                 if (on) { var dia = Kit.Img(_nav, "Mark", null, Theme.C(_t.accent)); dia.rectTransform.At(-16, y + step / 2f - 3f, 7, 7); dia.rectTransform.localEulerAngles = new Vector3(0, 0, 45); }
                 y += step;
+            }
+            if (!_modsMode)
+            {   // Layout mode (arranges the Minimal look): closes this page and puts movers on every piece
+                var lm = Kit.Text(_nav, "LayoutMode", LayoutOptions.Unified ? "All other settings" : "Layout mode", Fonts.Bold, Cfg.Minimal ? 20f : 13f, Cfg.Minimal ? Theme.C(_t.accent) : Theme.C(_t.mute));
+                lm.rectTransform.At(0, y + 18, 260, 30); lm.alignment = TextAlignmentOptions.MidlineLeft; lm.textWrappingMode = TextWrappingModes.Normal;
+                if (Cfg.Minimal) { lm.raycastTarget = true; lm.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (LayoutOptions.Unified) LayoutOptions.OpenFromMenu(); else LayoutMode.Enter(); }); }
+                y += 44f;
             }
             var back = Kit.Text(_nav, "Back", "Back", Fonts.Bold, 20f, Theme.C(_t.dim)); back.rectTransform.At(0, y + 18, 80, 30); back.alignment = TextAlignmentOptions.MidlineLeft;
             back.raycastTarget = true; back.gameObject.AddComponent<Button>().onClick.AddListener(Close); Lift(back);
@@ -159,7 +169,7 @@ namespace Jatify.UI
             if (desc.Length > 0)
             {   // wraps beside the editor (sliders start at 470), the row grows with it
                 var d = Kit.Text(_content, "Desc", desc, Fonts.Medium, 12.5f, Theme.C(_t.dim)); d.textWrappingMode = TextWrappingModes.Normal;
-                var em = Fonts.Edged(Fonts.Medium); if (em != null) d.fontSharedMaterial = em;   // a dark edge: the page has no panel, and mute grey vanished over snow (user)
+                var em = Fonts.Edged(d.font); if (em != null) d.fontSharedMaterial = em;   // a dark edge: the page has no panel, and mute grey vanished over snow (user)
                 float dh = Mathf.Ceil(d.GetPreferredValues(desc, 440f, 0f).y);
                 d.rectTransform.At(0, y + 28, 440, dh); h = 28f + dh + 12f;
             }
@@ -186,7 +196,7 @@ namespace Jatify.UI
         private const string ColoursSection = "Colours";
         // token, label, help, then swatches: Jatify's default first, then a few that suit the game; the wheel tile opens the
         // picker for any other colour.
-        private static readonly (string token, string label, string help, string[] swatches)[] ColourRows =
+        internal static readonly (string token, string label, string help, string[] swatches)[] ColourRows =
         {
             ("accent", "Accent", "Buttons, switches, highlights and the selection mark.", new[] { "#EC8219", "#22D67E", "#4DA3FF", "#E5484D", "#B57EDC", "#E8C547" }),
             ("glass", "Panels", "The see-through fill behind every window.", new[] { "#262323C5", "#141416EB", "#1E2A33D0", "#2B2118D8", "#000000E0", "#33333BC0" }),

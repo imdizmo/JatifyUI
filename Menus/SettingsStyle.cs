@@ -43,7 +43,8 @@ namespace Jatify.UI
             foreach (var (sel, label, mark, name, page) in _tabs)
             {
                 bool on = sel != null && sel.activeSelf;
-                label.color = on ? Theme.C(t.accent) : new Color(1, 1, 1, 0.78f); mark.enabled = on;
+                bool hot = label.GetComponentInParent<TextLift>() is TextLift tl && tl.Hot;   // hover: full white and a step forward, as the pause menu's entries
+                label.color = on ? Theme.C(t.accent) : hot ? Color.white : new Color(1, 1, 1, 0.78f); mark.enabled = on;
                 // while searching: how many matches each tab holds (search works on the open tab)
                 int n = 0; if (_q.Length > 0) foreach (var pg in _pages) if (page != null && pg.Col.IsChildOf(page)) foreach (var r in pg.Rows) if (r.Shown(_q)) n++;
                 var want = _q.Length > 0 ? $"{name} <size=55%><color=#{ColorUtility.ToHtmlStringRGB(Theme.C(n > 0 ? t.accent : t.mute))}>{n}</color></size>" : name;
@@ -99,6 +100,7 @@ namespace Jatify.UI
                     foreach (var other in b.GetComponentsInChildren<TMP_Text>(true)) if (other != tx) Off(other);   // the selected state's own copy of the name
                     ((RectTransform)b).At(0, y, 260, 44);
                     Style(tx, Fonts.Bold, 26f, Color.white, TextAlignmentOptions.MidlineLeft); tx.rectTransform.Fill(); tx.textWrappingMode = TextWrappingModes.NoWrap;
+                    b.gameObject.AddComponent<TextLift>().Label = tx.rectTransform;
                     var mark = Kit.Img(b, "jatify-mark", null, Theme.C(t.accent)); mark.rectTransform.At(-16, 19, 7, 7); mark.rectTransform.localEulerAngles = new Vector3(0, 0, 45);
                     Transform pageOf = null; var th = tabs.GetComponent<TabHandler>();
                     if (th != null) foreach (var tab in th.m_tabs) if (tab.m_button != null && tab.m_button.transform == b) pageOf = tab.m_page;
@@ -148,7 +150,14 @@ namespace Jatify.UI
             var col = Kit.Node(view, "Content"); col.anchorMin = new Vector2(0f, 1f); col.anchorMax = Vector2.one; col.pivot = new Vector2(0.5f, 1f); col.anchoredPosition = Vector2.zero;
             var sr = view.gameObject.AddComponent<ScrollRect>(); sr.content = col; sr.horizontal = false; sr.scrollSensitivity = Kit.ScrollSpeed; sr.movementType = ScrollRect.MovementType.Clamped;
             _rows.Clear(); _used.Clear();
+            // vanilla finds each key's button under the key's own transform; ours move into rows, so remember which is whose (#43)
+            var binds = new List<(Valheim.SettingsGui.KeySetting key, Button b)>();
+            var kms = page.GetComponentInChildren<Valheim.SettingsGui.KeyboardMouseSettings>(true);
+            if (kms != null)
+                foreach (var k in Traverse.Create(kms).Field("m_keys").GetValue<List<Valheim.SettingsGui.KeySetting>>() ?? new List<Valheim.SettingsGui.KeySetting>())
+                    if (k?.m_keyTransform != null && k.m_keyTransform.GetComponentInChildren<Button>(true) is Button kb) binds.Add((k, kb));
             foreach (var c in old) if (!Skip(c)) Walk(c, col, t);
+            foreach (var (k, kb) in binds) k.m_keyTransform = (RectTransform)kb.transform;
             if (_rows.Count == 0) { Object.Destroy(view.gameObject); return; }   // nothing we know: leave the page as it is
             foreach (var c in old) if (!Skip(c)) c.gameObject.SetActive(false);   // emptied: their controls live in our rows now
             var pg = new P { Col = col };
@@ -335,6 +344,7 @@ namespace Jatify.UI
             foreach (var tx in b.GetComponentsInChildren<TMP_Text>(true)) if (tx.transform.parent == b) Off(tx);
             var l = Kit.Text(b, "jatify-label", label, Fonts.Bold, 20f, c); l.alignment = TextAlignmentOptions.MidlineLeft; l.rectTransform.Fill(); l.raycastTarget = true;   // the click target now
             Off(b.GetComponent<Image>());
+            var lift = b.gameObject.AddComponent<TextLift>(); lift.Label = l.rectTransform; lift.Tint = l; lift.Over = Color.white;
         }
 
         // the open list's rows: vanilla's row background is plain white (its text was dark); ours is light, so the
@@ -454,6 +464,40 @@ namespace Jatify.UI
         {
             if ((Settings.instance == null && !PlayersPage.Open) || Menu.instance == null || __instance.transform != Menu.instance.m_root) return;   // beside Settings, and beside the Players page (Valheim's hidden list takes the focus)
             var g = Group(__instance); if (g != null) { g.interactable = true; g.blocksRaycasts = true; }
+        }
+    }
+
+    // #43: the key buttons live in our rows, and a row hidden by the search is inactive. Vanilla looks the button up
+    // among active children only, threw before it started the rebind, and left Settings locked. Same work, hidden rows included.
+    [HarmonyPatch(typeof(Valheim.SettingsGui.KeyboardMouseSettings))]
+    internal static class KeyButtons
+    {
+        private static Button Of(Valheim.SettingsGui.KeySetting k) => k?.m_keyTransform != null ? k.m_keyTransform.GetComponentInChildren<Button>(true) : null;
+
+        [HarmonyPatch("EnableKeys"), HarmonyPrefix]
+        private static bool Enable(bool enable, List<Valheim.SettingsGui.KeySetting> ___m_keys)
+        {
+            foreach (var k in ___m_keys) { var b = Of(k); if (b != null) b.interactable = enable; }
+            return false;
+        }
+
+        [HarmonyPatch("UpdateBindings"), HarmonyPrefix]
+        private static bool Names(List<Valheim.SettingsGui.KeySetting> ___m_keys)
+        {
+            foreach (var k in ___m_keys)
+            {
+                var tx = Of(k)?.GetComponentInChildren<TMP_Text>(true);
+                if (tx != null) tx.text = Localization.instance.GetBoundKeyString(k.m_keyName, true);
+            }
+            return false;
+        }
+
+        [HarmonyPatch("OnDestroy"), HarmonyPrefix]
+        private static bool Gone(List<Valheim.SettingsGui.KeySetting> ___m_keys)
+        {
+            foreach (var k in ___m_keys) { var b = Of(k); if (b != null) b.onClick.RemoveAllListeners(); }
+            ___m_keys.Clear();
+            return false;
         }
     }
 

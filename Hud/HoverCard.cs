@@ -51,6 +51,8 @@ namespace Jatify.UI
             _root = Kit.Node(Root.Canvas.transform, "jatify-hover");
             _root.anchorMin = _root.anchorMax = new Vector2(0.5f, 0.5f); _root.pivot = new Vector2(0f, 1f); _root.anchoredPosition = new Vector2(28f, -12f);
             _cg = _root.gameObject.AddComponent<CanvasGroup>(); _cg.blocksRaycasts = false; _cg.alpha = 0f;
+            _root.sizeDelta = new Vector2(180f, 64f);   // a size for Layout mode's mover (the card inside sizes itself)
+            Layout.Apply("hover", _root, always: true);
         }
 
         private static void Fill()

@@ -10,20 +10,31 @@ a lot of small conveniences you stop noticing after an hour.
   creature, drop and station recipe in your game, modded ones included.
 - **Works with** (tested versions in brackets): [EpicLoot](https://thunderstore.io/c/valheim/p/RandyKnapp/EpicLoot/) [0.15.2] (rarity, enchanting, ring slots and
   more in Jatify UI's look), [AzuExtendedPlayerInventory](https://thunderstore.io/c/valheim/p/Azumatt/AzuExtendedPlayerInventory/)
-  [2.6.4] (its slots, quick slots, vanity, loadouts and stats drawn by Jatify UI) and
+  [2.4.14] (its slots, quick slots, vanity, loadouts and stats drawn by Jatify UI) and
   [AzuCraftyBoxes](https://thunderstore.io/c/valheim/p/Azumatt/AzuCraftyBoxes/) [1.8.28] (it pays for crafting from chests; Jatify UI counts
   through it), [ExtraSlots](https://thunderstore.io/c/valheim/p/shudnal/ExtraSlots/) [1.2.21] (its slots in Jatify's panel and HUD in place of ours),
   [Backpacks](https://thunderstore.io/c/valheim/p/Smoothbrain/Backpacks/) [1.3.10], [AdventureBackpacks](https://thunderstore.io/c/valheim/p/Vapok/AdventureBackpacks/) [2.4.6] and
   [RustyBags](https://thunderstore.io/c/valheim/p/RustyMods/RustyBags/) [1.3.5] (a tab for each bag you wear),
   [Quick Stack Store](https://thunderstore.io/c/valheim/p/Goldenrevolver/Quick_Stack_Store_Sort_Trash_Restock/) [1.4.16] (Jatify's chest buttons use its
-  actions), Valheim Enchantment System [1.9.18], [Advanced_Backpacks](https://thunderstore.io/c/valheim/p/Hypnogoogic/Advanced_Backpacks/) [1.1.0]
-  and [Fate Woven](https://valheim.hexium.gg/mods/processq/FateWoven) [0.2.1957] (its panel opens from a tab on the inventory's edge).
+  actions), Valheim Enchantment System [1.9.18], [Advanced_Backpacks](https://thunderstore.io/c/valheim/p/Hypnogoogic/Advanced_Backpacks/) [1.1.0],
+  [Fate Woven](https://valheim.hexium.gg/mods/processq/FateWoven) [0.2.1957] (its panel opens from a tab on the Bag's edge) and
+  [Path of Valheiman](https://thunderstore.io/c/valheim/p/treextr/PathOfValheiman/) [6.0.11] (its slots, skill gems, character sheet, Salvage and
+  Enchant inside Jatify UI's windows).
 - **Language:** English only for now.
-- **Version:** 0.4.0, made for Valheim 1.0.21.
+- **Version:** 0.5.0, made for Valheim 1.0.21.
 - **Controls:** mouse and keyboard; there's no gamepad support yet.
 
 Most parts can be switched off on their own, and taking the mod out keeps your character and items (see *Taking it
 out*).
+
+**One UI that you arrange yourself:** every part of the HUD and every window is a piece you can move, resize, hide and
+set up in *Layout mode* (see *Make it your own*). Two ready-made layouts come with it: *Minimal* (the default: less on
+screen, one hotbar, your tools on Alt) and *Classic* (the look up to 0.4.0). Each character keeps its own layout, and
+the first time a character loads you choose where to start. The pictures below show Classic where the two differ.
+
+![The Minimal layout: thick bars, one hotbar, food and meads beside it](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/hud-minimal.webp)
+
+![Minimal's Bag and Crafting windows](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/inventory-minimal.webp)
 
 ![The inventory and crafting panel](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/inventory.webp)
 
@@ -285,10 +296,12 @@ Seven tabs beside your inventory:
 
 ![The pause menu: the world card, with What's new! on it](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/menu.webp)
 
-- **Jatify UI:** every setting on one searchable page. Changes apply at once.
-- **Mods:** the same page for every other mod's settings.
+- **Jatify UI:** one settings window: General, each kind of HUD piece and window, Keys, Colours and Server. Changes
+  apply at once. Its orange *Layout mode* button lets you arrange the screen (see *Make it your own*). The few settings
+  without a place in it are on a searchable page behind the *Settings* tab above the inventory.
+- **Mods:** a searchable page for every other mod's settings.
 
-![The Jatify UI settings page](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/settings.webp)
+![The Jatify UI settings window](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/settings.webp)
 
 ### 9. Writing
 
@@ -304,9 +317,11 @@ Seven tabs beside your inventory:
 
 | Does | Key |
 |---|---|
-| Food slots 1–3 | Z, X, C |
-| Mead slots 1–3 | Shift + Z, X, C |
-| Tool slots 1–6 | Alt + Z, X, C, V, B, N |
+| Open the Bag and Crafting (Minimal) | Tab (Valheim's inventory key) |
+| Open the Character window (Minimal) | K |
+| Food slots 1–3 | Z, X, C (Minimal: Shift + Z, X, C) |
+| Mead slots 1–3 | Shift + Z, X, C (Minimal: Z, X, C) |
+| Tool slots 1–6 | Alt + Z, X, C, V, B, N (Minimal: four slots, Alt + Z, X, C, V, shown while you hold Alt) |
 | Put things into nearby chests | P |
 | Top up your stacks from nearby chests | L |
 | Open chest: put in what it already holds | Ctrl + Q |
@@ -318,15 +333,29 @@ Seven tabs beside your inventory:
 | Open a station's Auto card | hold Left Shift while using it |
 | Fold the achievement tracker | U |
 
-Most of these can be changed under `Keys`; Ctrl + Q, Ctrl + E, Ctrl + F and Alt + click are fixed. `Merge`, `Sort` and the chest buttons are free to bind.
+The number of slots and their keys follow the choice each character made on its first load (Classic or Minimal), not the
+layout loaded later. Most of these can be changed under *Keys* in the Jatify UI settings window; Ctrl + Q, Ctrl + E, Ctrl + F and Alt + click are fixed. `Merge`, `Sort` and the chest buttons are free to bind.
 
 ---
 
 ## Make it your own
 
-- **Settings** are saved in `BepInEx/config/jatify.ui.cfg`. Change them on the *Jatify UI* page in the pause menu,
+- **Layout mode:** press Esc, *Jatify UI*, then the orange *Layout mode* button.
+    - Every HUD part and window shows as a named box: drag it, and click it for a card to resize, fade, hide or reset
+      it (Ctrl + right-click also resets it). Boxes
+      snap to a grid, to each other and to the screen's centre lines, and there's undo.
+    - Click a piece for its card: bars have length, thickness, direction and numbers; slot rows have slot size,
+      spacing, columns and a back panel; the minimap, compass, buffs, food icons and nameplates have their own options.
+    - *Compact* or *Roomy* sets the size of the Bag, Character and Crafting windows.
+    - Start again from the *Minimal* or *Classic* preset at any time, copy a layout from another character, or copy
+      and paste one as text to share it. *Reset all* needs a second click.
+
+![Layout mode: every piece a named box, with the hotbar's options open](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/layout.webp)
+
+- **Settings** are saved in `BepInEx/config/jatify.ui.cfg`. Change them in the *Jatify UI* window in the pause menu,
   in a BepInEx configuration manager, or in the file.
-- **Colours and size:** the accent, panel, text and bar colours can be picked under *Colours* on the *Jatify UI* settings page:
+- **Typeface and text size** for the whole UI are under *General* in that window.
+- **Colours and size:** the accent, panel, text and bar colours can be picked under *Colours* in the *Jatify UI* window:
   a ready colour, a hex code, or any colour from the picker behind the colour wheel. In a world, the picker's *Preview*
   shows the real inventory and HUD in the colour before you apply it. Every colour, the corner radius, the text size and
   the interface scale live in `BepInEx/config/jatify.ui/theme.json`.
@@ -361,10 +390,18 @@ Most of these can be changed under `Keys`; Ctrl + Q, Ctrl + E, Ctrl + F and Alt 
 
 - **VNEI:** read by the Compendium. VNEI's own button by the crafting tabs is hidden, since the Compendium replaces it.
     - VNEI's favourites and the Compendium's marks are the same list.
-- **Valheim Enchantment System:** its enchant button sits beside Repair in Jatify's look, and item tooltips and the
+- **Valheim Enchantment System:** its enchant button sits with Repair in Jatify's look, and item tooltips and the
   crafting details show the scrolls an item takes, with how many you have.
-- **Fate Woven:** its panel opens from a tab on the inventory's left edge, with Fate Woven's icon, in place of its
-  floating button. Its panel and a chest share crafting's spot: whichever you opened last shows.
+- **Fate Woven:** its panel opens from a tab on the Bag's edge, with Fate Woven's icon, in place of its
+  floating button. Its panel and a chest share crafting's spot: whichever you opened last shows. It works together
+  with Path of Valheiman.
+- **Path of Valheiman:** its equipment, rings, trinkets, quiver, utility and quick slots sit in Jatify's Character and
+  Bag windows; its skill-gem board and character sheet are in the Skills and Stats tabs; Salvage and Enchant are tabs
+  in the crafting window; its food, potions, arrows and tools show in Jatify's HUD bars.
+    - Jatify's chest crafting, building from chests and Automation step aside for Path of Valheiman's own; a one-time
+      notice says so.
+- **ExtraSlots and AzuExtendedPlayerInventory:** their quick and food rows sit inside the Bag window (a key above each
+  slot), and a *More slots* tab on the Bag's edge opens their equipment slots.
 - **Advanced_Backpacks:** its portal-slot dock keeps its own look. Crafting from chests never uses one of its backpacks,
   and the trash won't destroy one that still holds items.
 - **Campfire:** built in as the character screen. If the standalone Campfire mod is installed, Jatify leaves the
@@ -389,12 +426,13 @@ look?.GetMethod("AddHeaderButton").Invoke(null, new object[] { "MyMod.Runes", ru
 
 | Member | What it does |
 |---|---|
-| `Version` (const int) | 2 here. Check it before using something newer than 1. |
+| `Version` (const int) | 3 here. Check it before using something newer than 1 (`AddBar`, `RemoveBar` and `BarSlot` came with 3). |
 | `Color(token)`, `Font(kind)`, `Rounded(r)`, `Ring(r)`, `Icon(name)` | Jatify's theme colours, fonts, panel sprites and icons. |
 | `ThemeChanged` (event) | The player changed the theme; read the colours again. |
 | `AddHeaderButton(id, icon, title, tooltip, onClick, order, lit)`, `RemoveHeaderButton(id)` | A square button in the inventory header, after Jatify's own. `lit` (optional, `Func<bool>`) shows it lit while your window is open. |
 | `WindowRect(name)`, `LayoutChanged` (event) | Where Jatify draws `inventory`, `crafting`, `character`, `chest`, `health` and `hotbar`, in screen pixels (origin bottom left); `Rect.zero` while hidden. |
 | `AddStatusBar(id, label, colour, value, max, order)`, `RemoveStatusBar(id)` | A bar in the HUD's health column, in the row under stamina, while `max` is above 0. |
+| `AddBar(id, label, slots, item, key, use, order)`, `RemoveBar(id)`, `BarSlot(id, index)` | An action bar of 1 to 16 slots that the player places and shapes in Layout mode like Jatify's own (columns, slot size, spacing, back panel). `item(i)` is what slot `i` holds, `key(i)` its key text, `use(i)` runs when the slot is clicked; each may be null. `BarSlot` is the slot's `RectTransform`, to draw your own content on. |
 | `SetReserve(bar, amount)` | A darker reserved part at the end of `health`, `stamina` or `eitr`. `null` clears it. |
 | `Keys()` | Jatify's set keys by setting name, to warn about clashes. |
 
@@ -443,6 +481,8 @@ Without the mod:
 
 ## Changes
 
+- **0.5.0:** Layout mode (move, resize and set up every HUD part and window), Minimal and Classic as presets, one
+  settings window, Path of Valheiman support, one arrangement for slot mods.
 - **0.4.0:** a colour picker with a live preview, Fate Woven and Advanced_Backpacks support, version 2 of the API for
   mod authors, key hints at the screen's edge.
 - **0.3.0:** orange look and new icon, a reworked inventory and HUD, ExtraSlots, backpack and Quick Stack Store support,

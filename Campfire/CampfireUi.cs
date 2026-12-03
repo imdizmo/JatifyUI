@@ -393,6 +393,8 @@ namespace Jatify.Campfire
         {
             private static readonly List<Window> _open = new List<Window>();
             internal static bool AnyOpen { get { _open.RemoveAll(w => w.Root == null || !w.Root.gameObject.activeSelf); return _open.Count > 0; } }
+            // Esc: the window on top closes the way its own Close does; false when none is open
+            internal static bool CloseTop() { if (!AnyOpen) return false; _open[_open.Count - 1]._close?.Invoke(); return true; }
             internal const float Side = 24f, Top = 68f, Bottom = 72f;
 
             internal readonly RectTransform Root, Panel, Body, Foot;

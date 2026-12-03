@@ -13,8 +13,8 @@ namespace Jatify.UI
     public static class Look
     {
         // 1: Color, Font, Rounded, Ring, Icon. 2: header buttons, WindowRect + LayoutChanged, status bars, SetReserve,
-        // ThemeChanged, Keys.
-        public const int Version = 2;
+        // ThemeChanged, Keys. 3: AddBar, RemoveBar, BarSlot.
+        public const int Version = 3;
 
         // the theme's colours by token name: glass, glassLine, line2, raised, raised2, text, dim, mute, accent, accentSoft,
         // ember, emberSoft, health, stamina, eitr; clear when unknown
@@ -75,6 +75,24 @@ namespace Jatify.UI
         }
         public static void RemoveStatusBar(string id) => Bars.RemoveAll(b => b.Id == id);
 
+        // An action bar of `slots` slots (1 to 16; more are cut to 16) that the player can place and shape like Jatify's own
+        // in Layout mode: columns, slot size, spacing, back panel. item: what slot i holds, read every frame (null: empty).
+        // key: the key text shown on slot i. use: called when slot i is clicked. Each may be null; a mod that draws its own
+        // content passes null and puts it on BarSlot. A callback that throws is switched off. False for an id that is not 1 to 32
+        // letters, digits, '.', '_' or '-', an id Jatify uses or one already added, or slots < 1.
+        public static bool AddBar(string id, string label, int slots, Func<int, ItemDrop.ItemData> item, Func<int, string> key, Action<int> use, int order)
+        {
+            // the id is saved in the player's layout: only what that format can hold (letters, digits, . _ -, at most 32)
+            if (string.IsNullOrEmpty(id) || !System.Text.RegularExpressions.Regex.IsMatch(id, "^[A-Za-z0-9._-]{1,32}$") || slots < 1 || ActionBars.Exists(b => b.Id == id) || Layout.Known(id))
+            { Log.Warn($"Look.AddBar(\"{id}\", {slots} slots) refused: the id must be 1 to 32 letters, digits, '.', '_' or '-' and not taken, and slots at least 1"); return false; }
+            ActionBars.Add(new ModActionBar { Id = id, Label = string.IsNullOrEmpty(label) ? id : label, Slots = Mathf.Min(slots, 16), Item = item, Key = key, Use = use, Order = order });
+            ActionBars.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            return true;
+        }
+        public static void RemoveBar(string id) { if (ActionBars.RemoveAll(b => b.Id == id) > 0) Layout.Forget(id); }
+        // slot `index` of a bar added with AddBar, to draw on; null until the HUD has built it, and for any other bar
+        public static RectTransform BarSlot(string id, int index) => ActionBars.Exists(b => b.Id == id) ? MinimalDock.BarOf(id)?.Slot(index) : null;
+
         // A reserved part at the end of "health", "stamina" or "eitr": amount (in points, read every frame) of the bar's
         // maximum the player can't use, drawn darker. null clears it.
         public static void SetReserve(string bar, Func<float> amount)
@@ -94,7 +112,9 @@ namespace Jatify.UI
                 var v = kv.Value.BoxedValue; string s = null;
                 if (v is BepInEx.Configuration.KeyboardShortcut k && k.MainKey != KeyCode.None) s = k.ToString();
                 else if (v is KeyCode c && c != KeyCode.None) s = c.ToString();
-                if (s != null) d[kv.Key.Key] = s;
+                // the slot keys exist twice ("Keys" and "Keys (Minimal)"): the set this character uses is the one reported
+                bool minimalSet = kv.Key.Section == "Keys (Minimal)";
+                if (s != null && (!d.ContainsKey(kv.Key.Key) || minimalSet == Cfg.MinimalSlots)) d[kv.Key.Key] = s;
             }
             return d;
         }
@@ -105,6 +125,8 @@ namespace Jatify.UI
         internal sealed class ModBar { internal string Id, Label; internal Color Colour; internal Func<float> Value, Max; internal int Order; }
         internal static readonly List<HeadButton> Buttons = new List<HeadButton>();
         internal static readonly List<ModBar> Bars = new List<ModBar>();
+        internal sealed class ModActionBar { internal string Id, Label; internal int Slots, Order; internal Func<int, ItemDrop.ItemData> Item; internal Func<int, string> Key; internal Action<int> Use; internal bool Warned; }
+        internal static readonly List<ModActionBar> ActionBars = new List<ModActionBar>();
         internal static readonly Dictionary<string, Func<float>> Reserves = new Dictionary<string, Func<float>>();
 
         // a mod's callback: its exception is logged once and the entry dropped

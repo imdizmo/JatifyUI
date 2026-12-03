@@ -36,21 +36,31 @@ namespace Jatify.UI
         internal bool OnMods { get => _page == 3; set => _page = value ? 3 : 0; }
         internal static int ModsCount;          // how many: set by InventoryStyle from the slot host; the edge tab shows only when there are any
         private readonly RectTransform _root, _doll;
+        internal RectTransform Root => _root;   // Minimal: the Character key shows and hides it
         private readonly SkillsList _skills;
         private int _page; private bool _onSkills => _page == 1;
+        // Path of Valheiman's skill-gem board: a place for it at the top of our Skills page (PoV lays its board out to fit)
+        internal const float PovGemsUp = 26f;   // PoV leaves a band above its first line: the board's place starts that much higher (user)
+        internal const float PovGemsH = 380f; private RectTransform _gems; private RectTransform _gemLine; private TextMeshProUGUI _gemNote;
+        internal RectTransform PovGems => _page == 1 && _root.gameObject.activeInHierarchy ? (_gems != null ? _gems : _gems = Kit.Node(_root, "pov-gems").At(0, 44 - PovGemsUp, 240, PovGemsH)) : null;
         internal static bool ForceSkills; // dev
-        private Image _tabChar, _tabSkills, _tabCharI, _tabSkillsI, _tabStats, _tabStatsI; private RectTransform _mods; private TextMeshProUGUI _tabCharT, _tabSkillsT, _tabStatsT; private RectTransform _pvp;
+        internal static int ForcePage = -1; // dev: 0 character, 1 skills, 2 stats
+        private Image _tabChar, _tabSkills, _tabCharI, _tabSkillsI, _tabStats, _tabStatsI; private RectTransform _mods; private TextMeshProUGUI _tabCharT, _tabSkillsT, _tabStatsT; private RectTransform _pvp; private GameObject _modsLip;
         private readonly ThemeData _t;
 
         private void Tabs(ThemeData t)
         {
             var line = Kit.Img(_root, "TabLine", null, Theme.C(t.glassLine)); line.rectTransform.At(0, 34, 240, 1);
-            (_tabChar, _tabCharT, _tabCharI) = Tab("Character", "host_helmet_icon", 0, 96, () => _page = 0, t);
-            (_tabSkills, _tabSkillsT, _tabSkillsI) = Tab("Skills", "walknut_bw", 98, 68, () => _page = 1, t);
-            (_tabStats, _tabStatsT, _tabStatsI) = Tab("Stats", "tab-book", 168, 68, () => _page = 2, t);
+            line.enabled = false;   // Minimal: the tabs are lips under the window (PlaceLips)
+            (_tabChar, _tabCharT, _tabCharI) = Tab("Character", "host_helmet_icon", 0, 106, () => _page = 0, t);   // Minimal: a lip of its own, the whole word
+            (_tabSkills, _tabSkillsT, _tabSkillsI) = Tab("Skills", "walknut_bw", 98, 71, () => _page = 1, t);
+            (_tabStats, _tabStatsT, _tabStatsI) = Tab("Stats", "tab-book", 168, 74, () => _page = 2, t);
+            // other mods' slots (ExtraSlots: rings, lanterns...): a fourth lip, icon only, while there are any (the single panel had an edge tab for it)
+            var (mu, mt, _) = Tab("Mods", "box", 246, 33, () => _page = 3, t); mu.enabled = false; mt.text = ""; _modsLip = _lips[_lips.Count - 1].gameObject;   // Minimal: room right of the word (user: the lip ended at the text)
+            // Minimal: a Stats lip too (user: it was missing; with Path of Valheiman there was no way to see its stats)
             // PvP: Valheim's pvp icon and a mini switch; flips vanilla's toggle, which applies it. It sits in the top panel, left of the
-            // settings button (user; MovePvp), once that panel is built
-            var pvp = _pvp = Kit.Node(_root, "PvP").At(187, 50, 53, 34);
+            // settings button (user; MovePvp), once that panel is built. Minimal: in the header row, right of the name
+            var pvp = _pvp = Kit.Node(_root, "PvP").At(187, -58f, 53, 34);
             _pvpIcon = Kit.Img(pvp, "Icon", Kit.Icon("pvp_off"), Color.white, false); _pvpIcon.rectTransform.At(2, 8, 18, 18); _pvpIcon.preserveAspect = true;
             var (sw, swf) = Kit.Box(pvp, "Switch", Theme.C(t.raised2), Theme.C(t.line2), 7); sw.rectTransform.At(25, 10, 26, 14); _pvpSw = swf; _pvpSwLine = sw;
             _pvpKnob = Kit.Img(sw.rectTransform, "Knob", Kit.Circle(), Theme.C(t.dim), false); _pvpKnob.rectTransform.At(3, 3, 8, 8);
@@ -88,12 +98,29 @@ namespace Jatify.UI
         private (Image, TextMeshProUGUI, Image) Tab(string label, string icon, float x, float w, System.Action on, ThemeData t)
         {
             var hit = Kit.Img(_root, label, null, new Color(0, 0, 0, 0)); hit.rectTransform.At(x, 0, w, 34); hit.raycastTarget = true;
+            {   // a lip built like the Bag's edge tabs (user: the flat shapes looked laid over the window): a glass box with the same
+                // outline, hanging from the window's bottom edge, its top 12 px clipped away so the rounded corners are only below
+                _lips.Add(hit);
+                var clip = Kit.Node(hit.rectTransform, "Clip").Fill(); clip.gameObject.AddComponent<RectMask2D>();
+                var (lb, lf) = Kit.Box(clip, "Lip", Theme.C(t.glass), Theme.C(t.line2), 10); lb.rectTransform.anchorMin = Vector2.zero; lb.rectTransform.anchorMax = Vector2.one;
+                lb.rectTransform.offsetMin = Vector2.zero; lb.rectTransform.offsetMax = new Vector2(0f, 12f); lb.raycastTarget = false;
+                _lipFills.Add(lf);
+            }
             bool helm = icon == "host_helmet_icon";
             var ic = Kit.Img(hit.rectTransform, "Icon", Kit.Icon(icon), Color.white, false); ic.preserveAspect = true; ic.rectTransform.At(8, helm ? 10 : 9, helm ? 20 : 16, helm ? 14 : 16);
             var tx = Kit.Text(hit.rectTransform, "T", label, Fonts.Medium, 13f, Theme.C(t.dim)); tx.alignment = TextAlignmentOptions.MidlineLeft; tx.rectTransform.At(helm ? 35 : 31, 0, w - 30, 34);
             var ul = Kit.Panel(hit.rectTransform, "On", Theme.C(t.accent), 1); ul.rectTransform.At(10, 33, w - 20, 2);
             hit.gameObject.AddComponent<Button>().onClick.AddListener(() => on());
             return (ul, tx, ic);
+        }
+        internal void PlacePouch(Transform parent, float x, float y) => _pouch.Place(parent, x, y);
+        internal RectTransform PouchCell(int i) => _pouch.Cell(i);   // PoV's key cells are laid over ours while the pouch is open
+        private readonly List<Image> _lips = new List<Image>(), _lipFills = new List<Image>();
+        // Minimal: the tabs hang under the window's bottom edge (WoW style); y in this panel's coordinates
+        internal void PlaceLips(float y)
+        {
+            float x = 0f;
+            foreach (var l in _lips) { var r = l.rectTransform; if (Mathf.Abs(r.anchoredPosition.y + y) > 0.5f || Mathf.Abs(r.anchoredPosition.x - x) > 0.5f) r.At(x, y, r.sizeDelta.x, 32f); x += r.sizeDelta.x + 4f; }
         }
         private readonly KeyPouch _pouch;
 
@@ -109,7 +136,7 @@ namespace Jatify.UI
             internal KeyPouch(RectTransform doll, ThemeData t, GameObject tooltipPrefab)
             {
                 var (line, fill) = Kit.Box(doll, "Keys", Theme.C(t.raised), Theme.C(t.glassLine), 9);
-                var rt = _slot = line.rectTransform.At(ModSlots.RingsOn ? 126 : Azu.Drives ? 52 : 192, 288, 46, 46); line.raycastTarget = true;   // AzuEPI: after the ammo, other mods' slots after it; no rings: after the hands and ammo
+                var rt = _slot = line.rectTransform.At(ModSlots.RingsOn ? 126 : Azu.Drives || Pov.Drives ? 52 : 124, 288 - Lift, 46, 46); line.raycastTarget = true;   // AzuEPI: after the ammo, other mods' slots after it; no rings: after the hands and ammo
                 _hint = Kit.IconImg(rt, "key", new Color(1f, 1f, 1f, 0.3f), 24f); _hint.rectTransform.At(11, 11, 24, 24);   // our swamp-key drawing (assets/svg/key.svg)
                 _icon = Kit.Img(rt, "Icon", null, Color.white, false); _icon.rectTransform.Fill(8f); _icon.preserveAspect = true; _icon.enabled = false;
                 _count = Kit.Text(rt, "Count", "", Fonts.Mono, 10.5f, Color.white); _count.alignment = TextAlignmentOptions.BottomRight; _count.rectTransform.Fill(5f);
@@ -144,6 +171,14 @@ namespace Jatify.UI
                 for (int i = 0; i < 12; i++) _cells[i] = new EqSlot(_pop, "Key", null, 12 + (i % 4) * 47, 36 + (i / 4) * 47, t, tooltipPrefab, 42f, i % 4, ModSlots.KeyRow + i / 4);
                 var note = Kit.Text(_pop, "Note", "Keys don't use backpack space.", Fonts.Medium, 11f, Theme.C(t.mute)); note.rectTransform.At(12, 178, 190, 16);
                 _pop.gameObject.SetActive(false);
+            }
+
+            internal RectTransform Cell(int i) => _pop.gameObject.activeInHierarchy && i < _cells.Length ? _cells[i].Rect : null;
+            // Minimal: the button (and its popup, opening above it) in another window, at x, y there
+            internal void Place(Transform parent, float x, float y)
+            {
+                if (_slot.parent != parent) { _slot.SetParent(parent, false); _pop.SetParent(parent, false); }
+                if (Mathf.Abs(_slot.anchoredPosition.x - x) > 0.5f || Mathf.Abs(_slot.anchoredPosition.y + y) > 0.5f) { _slot.At(x, y, 46, 46); _pop.At(x, y - 200f - 6f, 208, 200); }
             }
 
             // into a tab off the inventory's right edge, above the trash (user); the pouch opens beside it inside the panel
@@ -196,32 +231,48 @@ namespace Jatify.UI
             _skills = new SkillsList(_root, t);
             Tabs(t);
             // 286 wide: left column x 0, figure 66..220, right column x 226; hands row centred under the figure
+            // no figure (the eye, or Inventory > CharacterView off): the two columns stay, and two columns of other mods' small
+            // slots stand where the figure was (user); T: the name and the eye in a row over them
+            bool C = Compact; float L = Lift, T = Top, S = Size, P = Pitch;
             _slots = new[]
             {
-                new EqSlot(_doll, "Head", Head, 0, 0, t, tooltipPrefab), new EqSlot(_doll, "Cape", Cape, 0, 68, t, tooltipPrefab),
-                new EqSlot(_doll, "Chest", Chest, 0, 136, t, tooltipPrefab), new EqSlot(_doll, "Legs", Legs, 0, 204, t, tooltipPrefab),
-                new EqSlot(_doll, "Trinket", Trinket, 180, 0, t, tooltipPrefab), new EqSlot(_doll, "Belt", Utility, 180, 68, t, tooltipPrefab),
-                new EqSlot(_doll, "Wishbone", null, 180, 136, t, tooltipPrefab, 60f, 0, 0), new EqSlot(_doll, "Wisplight", null, 180, 204, t, tooltipPrefab, 60f, 1, 0),
+                new EqSlot(_doll, "Head", Head, 0, T, t, tooltipPrefab, S), new EqSlot(_doll, "Cape", Cape, 0, T + P, t, tooltipPrefab, S),
+                new EqSlot(_doll, "Chest", Chest, 0, T + 2 * P, t, tooltipPrefab, S), new EqSlot(_doll, "Legs", Legs, 0, T + 3 * P, t, tooltipPrefab, S),
+                new EqSlot(_doll, "Trinket", Trinket, 240 - S, T, t, tooltipPrefab, S), new EqSlot(_doll, "Belt", Utility, Pov.Drives ? 0 : 240 - S, T + (Pov.Drives ? 4 * P : P), t, tooltipPrefab, S),
+                new EqSlot(_doll, "Wishbone", null, 240 - S, T + 2 * P, t, tooltipPrefab, S, 0, 0), new EqSlot(_doll, "Wisplight", null, 240 - S, T + 3 * P, t, tooltipPrefab, S, 1, 0),
             }.Concat(ModSlots.RingsOn
                 ? new[]
                 {   // rings under the two columns (they replaced the hands: weapons show on the action bar and the figure); ammo and keys between
-                    new EqSlot(_doll, "Ring", null, 0, 281, t, tooltipPrefab, 60f, ModSlots.RingX, 0), new EqSlot(_doll, "Ring", null, 180, 281, t, tooltipPrefab, 60f, ModSlots.RingX + 1, 0),
-                    new EqSlot(_doll, "Ammo", Ammo, 70, 288, t, tooltipPrefab, 46f),
+                    new EqSlot(_doll, "Ring", null, 0, 281 - L, t, tooltipPrefab, 60f, ModSlots.RingX, 0), new EqSlot(_doll, "Ring", null, 180, 281 - L, t, tooltipPrefab, 60f, ModSlots.RingX + 1, 0),
+                    new EqSlot(_doll, "Ammo", Ammo, 70, 288 - L, t, tooltipPrefab, 46f),
                 }
-                : Azu.Drives ? new[]
+                : Azu.Drives || Pov.Drives ? new[]
                 {   // AzuEPI (it has the ring slots): no hands either (they show on the action bar and the figure); ammo, the key pouch, then other mods' slots
-                    new EqSlot(_doll, "Ammo", Ammo, 0, 288, t, tooltipPrefab, 46f),
+                    new EqSlot(_doll, "Ammo", Ammo, 0, 288 - L, t, tooltipPrefab, 46f),
                 }
                 : new[]
-                {   // no rings in this game (vanilla): no hands either (user: they only repeat the action bar and the figure); ammo centred
-                    new EqSlot(_doll, "Ammo", Ammo, 97, 288, t, tooltipPrefab, 46f),
+                {   // Minimal: no hand slots (user); ammo and the key pouch centred under the figure
+                    new EqSlot(_doll, "Ammo", Ammo, 97, 288 - L, t, tooltipPrefab, 46f),   // alone: the key pouch is in the Bag window
                 }).ToArray();
             _pouch = new KeyPouch(_doll, t, tooltipPrefab);
             // middle: the numbers that matter for what you wear
             _render = new CharacterRender(_doll, 64, 0, 112, 230);
             // the character's name under the figure (user), in the Norse lettering
             _name = Kit.Text(_doll, "Name", "", Fonts.Norse, 18f, Theme.C(t.text)); _name.alignment = TextAlignmentOptions.Center;
-            _name.rectTransform.At(40, Es.Drives ? 214 : 236, 160, 24);   // ExtraSlots: up a little, its third ammo cell sits under it _name.overflowMode = TextOverflowModes.Ellipsis;
+            // ExtraSlots: up a little, its third ammo cell sits under it
+            _name.rectTransform.At(40, Es.Drives ? 214 : 236, 160, 24);
+            _name.overflowMode = TextOverflowModes.Ellipsis;
+            if (C) { _name.rectTransform.At(2, 2, 200, 24); _name.alignment = TextAlignmentOptions.Left; }
+            // a small eye over the figure's corner shows or hides it (user); the same setting as Inventory > CharacterView
+            var (eb, ef) = Kit.Box(_doll, "FigureToggle", Theme.C(t.raised), Theme.C(t.glassLine), 7); eb.rectTransform.At(C ? 218 : 152, 2, 22, 22); eb.raycastTarget = true;
+            var eye = Kit.Img(eb.rectTransform, "Icon", Kit.Icon("tab-eye"), Theme.C(t.dim), false); eye.rectTransform.At(4, 4, 14, 14);
+            void Paint() => eye.color = Theme.C(Cfg.CharacterView.Value ? t.dim : t.mute) * (Cfg.CharacterView.Value ? 1f : 0.6f);
+            Paint();
+            Kit.Lit(eb.gameObject.AddComponent<Button>(), ef).onClick.AddListener(() => { Cfg.CharacterView.Value = !Cfg.CharacterView.Value; Paint(); });
+            {   // Minimal: the name is the window's title; the figure and the skills list start where the tab row was
+                _name.gameObject.SetActive(false);
+                _doll.At(0, 0, 240, 371); _root.Find("Skills")?.GetComponent<RectTransform>()?.At(0, 34, 240, 330); _root.Find("SkillSort")?.GetComponent<RectTransform>()?.At(150, 0, 90, 26);   // the sort chip on its own row above the list (it covered the second skill)
+            }
             // armour and block live in the stats card now (user)
         }
 
@@ -229,8 +280,28 @@ namespace Jatify.UI
         internal RectTransform DollCell(string name) => _doll.gameObject.activeInHierarchy ? _slots.FirstOrDefault(s => s.Name == name)?.Rect : null;
 
         // other mods' slots (AzuEPI's list) in the ammo / key row and under it, 44 px: placeholders its cells are laid over
-        internal const int ExtraPerRow = 5, ExtraBeside = 3; internal const float ExtraPitch = 49f;
-        internal static float ExtraRowsBelow(int n) => n <= ExtraBeside ? 0f : (n - ExtraBeside + ExtraPerRow - 1) / ExtraPerRow * ExtraPitch;   // what the stats card moves down
+        internal const int ExtraPerRow = 5; internal const float ExtraPitch = 49f;
+        // the figure off (Classic): a name row on top (so all is 30 px lower), and the first ten extra slots in the middle
+        internal const bool Compact = false;   // the single panel had a layout without the figure; the Character window keeps its one
+        // Path of Valheiman: the belt is a fifth slot under the legs, and its trinkets fill the right column as big slots (user),
+        // so the rows under the columns start 90 px lower (the belt, and the second row of rings beside it)
+        internal static float Top => Compact ? 30f : 0f;
+        // Minimal: the equipment slots are the bag's size there (50, 6 apart; user), so the two columns are 48 px shorter and
+        // everything under them moves up by that
+        internal static float Size => Cfg.Compact ? 50f : 60f;
+        internal static float Pitch => Cfg.Compact ? 56f : 68f;
+        internal static float Short => 4f * (68f - Pitch);
+        internal static float Lift => -Top - (Pov.Drives ? 90f : 0f) + Short;
+        private readonly RectTransform[] _povBig = new RectTransform[3];
+        internal static RectTransform PovBig(int i)
+        {
+            var e = _current; if (e == null || e._doll == null || !e._doll.gameObject.activeInHierarchy) return null;
+            return e._povBig[i] != null ? e._povBig[i] : e._povBig[i] = Kit.Node(e._doll, "PovBig" + i).At(240 - Size, Top + Pitch * (i + 1), Size, Size);
+        }
+        // Path of Valheiman with the figure shown: the first six (its rings) beside the belt, two rows of three (user)
+        private static int Mid => Compact ? 10 : Pov.Drives ? 6 : 0;
+        internal static int ExtraBeside => Pov.Drives ? 5 : 3;   // PoV: no ammo cell or key pouch on the doll (they are tabs), so a full first row
+        internal static float ExtraRowsBelow(int n) => n - Mid <= ExtraBeside ? 0f : (n - Mid - ExtraBeside + ExtraPerRow - 1) / ExtraPerRow * ExtraPitch;   // what the stats card moves down
         private readonly List<RectTransform> _extra = new List<RectTransform>();
         // ExtraSlots' other slots under the doll (InventoryStyle orders them: rings, then ammo on a row of its own, then the rest),
         // 56 px placeholders 61 apart from the hands' row down: its cells are laid over them
@@ -253,9 +324,9 @@ namespace Jatify.UI
             if (!_doll.gameObject.activeInHierarchy) return null;
             int k = row * 16 + col;
             if (!_es.TryGetValue(k, out var r) || r == null)
-                _es[k] = r = row < 0 ? Kit.Node(_doll, "EsAmmo3").At(98, 288 - 50, 46, 46)   // ammo 3: centred over ammo 1 and 2 (user)
-                    : row == 0 ? Kit.Node(_doll, "Es" + k).At(col == 0 ? 0 : col == 1 ? 70 : col == 2 ? 126 : 180, col == 0 || col == 3 ? 281 : 288, col == 0 || col == 3 ? 60 : 46, col == 0 || col == 3 ? 60 : 46)
-                    : Kit.Node(_doll, "Es" + k).At(col * EsPitch, 281 + 67 + (row - 1) * EsPitch, EsSize, EsSize);
+                _es[k] = r = row < 0 ? Kit.Node(_doll, "EsAmmo3").At(98, 288 - 50 - Lift, 46, 46)   // ammo 3: centred over ammo 1 and 2 (user)
+                    : row == 0 ? Kit.Node(_doll, "Es" + k).At(col == 0 ? 0 : col == 1 ? 70 : col == 2 ? 126 : 180, (col == 0 || col == 3 ? 281 : 288) - Lift, col == 0 || col == 3 ? 60 : 46, col == 0 || col == 3 ? 60 : 46)
+                    : Kit.Node(_doll, "Es" + k).At(col * EsPitch, 281 - Lift + 67 + (row - 1) * EsPitch, EsSize, EsSize);
             return r;
         }
 
@@ -264,8 +335,9 @@ namespace Jatify.UI
             if (!_doll.gameObject.activeInHierarchy) return null;
             while (_extra.Count <= i)
             {   // the first 3 beside the ammo and key pouch, then rows of 5
-                int n = _extra.Count, m = n - ExtraBeside;
-                _extra.Add(Kit.Node(_doll, "Extra" + n).At(n < ExtraBeside ? 104 + n * 46 : m % ExtraPerRow * ExtraPitch, n < ExtraBeside ? 289 : 289 + ExtraPitch + m / ExtraPerRow * ExtraPitch, 44, 44));
+                int all = _extra.Count, n = all - Mid, m = n - ExtraBeside;
+                if (n < 0) { _extra.Add(Compact ? Kit.Node(_doll, "Extra" + all).At(73 + all % 2 * ExtraPitch, Top + 12 + all / 2 * ExtraPitch, 44, 44) : Kit.Node(_doll, "Extra" + all).At(96 + all % 3 * ExtraPitch, 4 * Pitch + (Size - 44f) / 2f + all / 3 * ExtraPitch, 44, 44)); continue; }
+                _extra.Add(Kit.Node(_doll, "Extra" + all).At(n < ExtraBeside ? (Pov.Drives ? n * ExtraPitch : 104 + n * 46) : m % ExtraPerRow * ExtraPitch, n < ExtraBeside ? 289 - Lift : 289 - Lift + ExtraPitch + m / ExtraPerRow * ExtraPitch, 44, 44));
             }
             return _extra[i];
         }
@@ -285,13 +357,38 @@ namespace Jatify.UI
         {
             if (p != null && _name != null && _name.text.Length == 0) _name.text = p.GetPlayerName();   // once: a name can't change in the world
             if (ForceSkills) { _page = 1; ForceSkills = false; }
+            if (ForcePage >= 0) { _page = ForcePage; ForcePage = -1; }
             if (ModsCount == 0 && _page == 3) _page = 0;
             if (_mods != null && _mods.gameObject.activeSelf != (_page == 3)) _mods.gameObject.SetActive(_page == 3);
             if (_doll.gameObject.activeSelf != (_page == 0)) _doll.gameObject.SetActive(_page == 0);
-            _skills.Show(_onSkills, p);
-            _tabStats.enabled = _page == 2; _tabStatsT.color = _page == 2 ? Color.white : Theme.C(_t.dim); _tabStatsI.color = new Color(1f, 1f, 1f, _page == 2 ? 1f : 0.55f);
-            _tabChar.enabled = _page == 0; _tabCharT.color = _page == 0 ? Color.white : Theme.C(_t.dim); _tabCharI.color = new Color(1f, 1f, 1f, _page == 0 ? 1f : 0.55f);
-            _tabSkills.enabled = _onSkills; _tabSkillsT.color = _onSkills ? Color.white : Theme.C(_t.dim); _tabSkillsI.color = new Color(1f, 1f, 1f, _onSkills ? 1f : 0.55f);
+            float skillsDy = Pov.Drives ? PovGemsH - PovGemsUp + 34f : -36f;   // without PoV's gem board: up into the room the old tab row left empty (user's screenshot)
+            _skills.Down(skillsDy);
+            _skills.Fit(InventoryStyle.CharHeight - 67f - 76f - skillsDy - 8f);   // the window's end, less this page's top (frame y 67) and the list's own (76)
+            bool frozen = Pov.SkillsFrozen;
+            _skills.Show(_onSkills && !frozen, p);
+            if (Pov.Drives)
+            {   // a divider between PoV's skill gems and Valheim's skills (user); while PoV holds those at a fixed level, a line saying so instead of a list of zeros
+                if (_gemLine == null)
+                {
+                    _gemLine = Kit.Node(_root, "pov-skill-divider").At(0, 44 - PovGemsUp + PovGemsH + 6f, 240, 60);
+                    Kit.Img(_gemLine, "Line", null, Theme.C(_t.line2)).rectTransform.At(0, 0, 240, 1);
+                    var l = Kit.Text(_gemLine, "Label", "VALHEIM SKILLS", Fonts.Mono, 11f, Theme.C(_t.mute)); l.characterSpacing = 8f; l.rectTransform.At(0, 9, 150, 14);
+                    _gemNote = Kit.Text(_gemLine, "Note", "Held at a fixed level by Path of Valheiman: its tree is what makes the character stronger.", Fonts.Medium, 12f, Theme.C(_t.dim));
+                    _gemNote.textWrappingMode = TextWrappingModes.Normal; _gemNote.rectTransform.At(0, 28, 240, 34);
+                }
+                if (_gemLine.gameObject.activeSelf != _onSkills) _gemLine.gameObject.SetActive(_onSkills);
+                if (_gemNote.gameObject.activeSelf != frozen) _gemNote.gameObject.SetActive(frozen);
+            }
+            bool lips = _lips.Count > 0;
+            if (_modsLip != null && _modsLip.activeSelf) _modsLip.SetActive(false);   // its tab is on the Bag's edge now (InventoryStyle)
+            if (lips)
+            {   // Minimal: the open lip in the window's glass, the others darker; no underline
+                var open = Theme.C(_t.glass); var shut = new Color(open.r * 0.6f, open.g * 0.6f, open.b * 0.6f, open.a * 0.8f);   // the closed ones: the same glass, dimmer
+                for (int i = 0; i < _lipFills.Count; i++) _lipFills[i].color = _page == i ? open : shut;
+            }
+            _tabStats.enabled = _page == 2 && !lips; _tabStatsT.color = _page == 2 ? Color.white : Theme.C(_t.dim); _tabStatsI.color = new Color(1f, 1f, 1f, _page == 2 ? 1f : 0.55f);
+            _tabChar.enabled = _page == 0 && !lips; _tabCharT.color = _page == 0 ? Color.white : Theme.C(_t.dim); _tabCharI.color = new Color(1f, 1f, 1f, _page == 0 ? 1f : 0.55f);
+            _tabSkills.enabled = _onSkills && !lips; _tabSkillsT.color = _onSkills ? Color.white : Theme.C(_t.dim); _tabSkillsI.color = new Color(1f, 1f, 1f, _onSkills ? 1f : 0.55f);
             PaintPvp();
             _pouch.Tick(p);   // in its own tab now: whatever page is open
             if (_page != 0) return;
@@ -320,8 +417,9 @@ namespace Jatify.UI
                     if (!show || c00 == null) continue;
                     s = _meadSlots[i] = new EqSlot(c00.parent, "Mead", null, 0, 0, _t, _tipPrefab, size, i, ModSlots.MeadRow);
                     var r = s.Rect; r.anchorMin = c00.anchorMin; r.anchorMax = c00.anchorMax; r.pivot = c00.pivot;
+                    var ring = r.GetComponent<Image>(); if (ring != null) ring.color = new Color(0f, 0f, 0f, 0f);   // no outline: its food and tool cells beside these have none (user)
                     var k = _meadKeys[i] = Kit.Text(r, "jatify-esname", "", Fonts.Mono, 8.5f, new Color(1f, 1f, 1f, 0.5f)); k.raycastTarget = false;   // the key on top, as on its food cells
-                    k.alignment = TextAlignmentOptions.Top; k.textWrappingMode = TextWrappingModes.NoWrap; k.rectTransform.At(4, 4, size - 8, 12);
+                    k.alignment = TextAlignmentOptions.Top; k.textWrappingMode = TextWrappingModes.NoWrap; k.rectTransform.At(4, -15, size - 8, 12);   // over the slot, as the keys of the other rows
                 }
                 var rt = s.Rect; if (rt.gameObject.activeSelf != show) rt.gameObject.SetActive(show); if (!show) continue;
                 var d = InventoryStyle.CellDesign(i, SpecialRows.Start + 2); var pos = origin + new Vector2(d.x, -d.y); if (rt.anchoredPosition != pos) rt.anchoredPosition = pos;
@@ -451,7 +549,7 @@ namespace Jatify.UI
             internal void Tick(Player p)
             {
                 bool azu = (_get == null && _cy == 0 || System.Array.IndexOf(Azu.DollNames, _name) >= 0) && SlotHost.Other   // AzuEPI / ExtraSlots: their own equipment cells laid here instead of ours (they keep gear in them worn or not)
-                        || Es.Drives && (_name == "Main hand" || _name == "Off hand" || _name == "Ammo");   // ExtraSlots: its ammo cells take the hand and ammo row (user)
+                        || (Es.Drives || Pov.Drives) && (_name == "Main hand" || _name == "Off hand" || _name == "Ammo");   // ExtraSlots: its ammo cells take the hand and ammo row (user)
                 if (_rt.gameObject.activeSelf == azu) _rt.gameObject.SetActive(!azu);
                 if (azu) return;
                 var it = _get != null ? _get(p) : ModSlots.At(p, _cx, _cy);

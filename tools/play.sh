@@ -32,9 +32,16 @@ if [ -n "${HEADLESS:-}" ]; then
   # Screenshots come from inside the game (dev shot tool, Smoke.cs). Stop it with play.sh --stop as usual.
   cd "$VALHEIM"
   setsid systemd-run --user --scope -q -p MemoryMax="${MEM:-8G}" -p MemorySwapMax=0 \
-    env PULSE_SERVER=unix:/nonexistent SDL_AUDIODRIVER=dummy \
+    env PULSE_SERVER=unix:/nonexistent PIPEWIRE_REMOTE=/nonexistent ALSA_CONFIG_PATH=/dev/null SDL_AUDIODRIVER=dummy \
     gamescope --backend headless -w "${W:-1920}" -h "${H:-1080}" -- ./start_game_bepinex.sh ./valheim.x86_64 "${DOORSTOP[@]}" \
     >"$DIR/BepInEx/headless.log" 2>&1 &
+  # muted by default (user): the env above leaves it no audio device; should a stream appear anyway, it is muted here
+  ( for _ in $(seq 1 45); do sleep 2
+      for id in $(pactl -f json list sink-inputs 2>/dev/null | python3 -c "import json,sys
+for s in json.load(sys.stdin):
+    p=s.get('properties',{})
+    if 'valheim' in (p.get('application.process.binary','')+p.get('application.name','')).lower(): print(s['index'])" 2>/dev/null); do pactl set-sink-input-mute "$id" 1; done
+    done ) >/dev/null 2>&1 &
   echo "starting Valheim hidden with profile '$P', cap ${MEM:-8G} (log: $DIR/BepInEx/LogOutput.log, gamescope: $DIR/BepInEx/headless.log)"
   exit 0
 fi

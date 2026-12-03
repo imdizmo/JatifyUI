@@ -16,7 +16,77 @@ namespace Jatify.UI
         private readonly ThemeData _t;
         private string _key; private float _next;
         internal const float Needed = 210f;
-        internal float Height => 210f + (_fxCount > 0 ? 34f + ((_fxCount + 6) / 7) * 36f : 0f);   // grows with the effects block
+        internal float Height => (_povH > 0f ? 36f + _povH + 14f : 210f) + (_fxCount > 0 ? 34f + ((_fxCount + 6) / 7) * 36f : 0f);   // grows with the effects block
+        // Path of Valheiman: its character sheet's rows instead of ours (it has its own armour, block and resistances), its
+        // Damage / Defence / Other lists picked with small pills
+        private RectTransform _povRows, _povView, _povContent; private const float PovMax = 190f; private float _povH; private string _povKey; private RectTransform _povTabs;
+        private readonly List<(string name, bool open, System.Action press)> _tabs = new List<(string, bool, System.Action)>();
+        private bool PovTick()
+        {
+            var rows = Pov.StatRows(); if (rows == null || rows.Count == 0) { _povH = 0f; return false; }
+            if (_povRows == null)
+            {
+                // a fixed window that scrolls: its lists are long, and the panel must not grow with them (user)
+                _povView = Kit.Node(_root, "PovView"); _povView.gameObject.AddComponent<UnityEngine.UI.Image>().color = new Color(0, 0, 0, 0); _povView.gameObject.AddComponent<UnityEngine.UI.RectMask2D>();
+                _povContent = Kit.Node(_povView, "Content"); _povContent.anchorMin = new Vector2(0f, 1f); _povContent.anchorMax = new Vector2(0f, 1f); _povContent.pivot = new Vector2(0f, 1f); _povContent.anchoredPosition = Vector2.zero;
+                var sr = _povView.gameObject.AddComponent<UnityEngine.UI.ScrollRect>(); sr.content = _povContent; sr.horizontal = false; sr.scrollSensitivity = Kit.ScrollSpeed; sr.movementType = UnityEngine.UI.ScrollRect.MovementType.Clamped;
+                // the thin thumb the crafting lists have, in the margin right of the values (user)
+                var bar = Kit.Node(_povView, "Bar"); bar.anchorMin = new Vector2(1f, 0f); bar.anchorMax = Vector2.one; bar.pivot = new Vector2(1f, 0.5f); bar.sizeDelta = new Vector2(4f, -4f); bar.anchoredPosition = Vector2.zero;
+                var thumb = Kit.Panel(bar, "Handle", Theme.C(_t.line2), 2); thumb.rectTransform.Fill();
+                var sb = bar.gameObject.AddComponent<UnityEngine.UI.Scrollbar>(); sb.direction = UnityEngine.UI.Scrollbar.Direction.BottomToTop; sb.handleRect = thumb.rectTransform; sb.targetGraphic = thumb;
+                sr.verticalScrollbar = sb; sr.verticalScrollbarVisibility = UnityEngine.UI.ScrollRect.ScrollbarVisibility.AutoHide;
+                _povRows = Kit.Node(_root, "PovRows"); _povTabs = Kit.Node(_root, "PovTabs");
+            }
+            Pov.StatTabs(_tabs);
+            var list = new List<(int kind, string label, string value)>(); int tabsAt = -1;
+            for (int i = 0; i < rows.Count && list.Count < 40; i++)
+            {
+                var row = rows[i];
+                // the pills' line, before the first list heading
+                if (tabsAt < 0 && row.Kind == 1 && i > 0 && rows[i - 1].Label != null && row.Label != "Resistances" && rows[i - 1].Kind != 1 && list.Count > 8) tabsAt = list.Count;
+                list.Add((row.Kind, row.Label ?? "", row.Kind == 0 ? row.Value ?? "" : ""));
+            }
+            string key = string.Join("\n", list.ConvertAll(x => x.kind + x.label + "|" + x.value)) + tabsAt + string.Join(",", _tabs.ConvertAll(t => t.name + t.open));
+            if (key != _povKey)
+            {
+                _povKey = key;
+                for (int i = _povRows.childCount - 1; i >= 0; i--) Object.Destroy(_povRows.GetChild(i).gameObject);
+                for (int i = _povContent.childCount - 1; i >= 0; i--) Object.Destroy(_povContent.GetChild(i).gameObject);
+                // its own stats and resistances stay put, then the pills, then the picked list in a window that scrolls
+                // one row per stat: the name wraps in the space left of its value, so a long name never runs under the number
+                float y = 0f, headH = -1f; RectTransform into = _povRows;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (i == tabsAt) { headH = y; y = 0f; into = _povContent; }
+                    var (kind, label, value) = list[i]; float vw = 0f;
+                    if (value.Length > 0)
+                    {
+                        var v = Kit.Text(into, "V", value, Fonts.Medium, 12.5f, Color.white); v.richText = true; v.textWrappingMode = TextWrappingModes.NoWrap; v.alignment = TextAlignmentOptions.TopRight;
+                        vw = Kit.W(v) + 8f; v.rectTransform.At(0, y, 240, 17);
+                    }
+                    var t = Kit.Text(into, "L", kind == 1 ? $"<cspace=1.5><b>{label.ToUpperInvariant()}</b></cspace>" : label, Fonts.Medium, 12.5f, Theme.C(kind == 0 ? _t.dim : _t.mute));
+                    t.richText = true; t.textWrappingMode = TextWrappingModes.Normal; t.lineSpacing = 0f; t.alignment = TextAlignmentOptions.TopLeft;
+                    float lw = Mathf.Max(100f, 240f - vw), h = Mathf.Max(17f, t.GetPreferredValues(t.text, lw, 0f).y);
+                    t.rectTransform.At(0, y, lw, h); y += h + 1.25f;
+                }
+                bool split = headH >= 0f; float listH = split ? Mathf.Min(y, PovMax) : 0f; if (!split) headH = y;
+                _povRows.At(0, 36, 240, headH); _povContent.sizeDelta = new Vector2(240f, split ? y : 0f); _povContent.anchoredPosition = Vector2.zero;
+                _povView.At(0, 36 + headH + 32f, 250, listH); _povView.gameObject.SetActive(split);
+                _povH = split ? headH + 32f + listH : headH;
+                _povTabs.At(0, 36 + headH + 4f, 240, 24); _povTabs.gameObject.SetActive(tabsAt >= 0 && _tabs.Count > 1);
+                float x = 0f;
+                for (int i = _povTabs.childCount - 1; i >= 0; i--) Object.Destroy(_povTabs.GetChild(i).gameObject);
+                foreach (var (name, open, press) in _tabs)
+                {
+                    var tx = Kit.Text(_povTabs, "T", name, Fonts.Medium, 11.5f, open ? Color.white : Theme.C(_t.dim)); float w = Kit.W(tx) + 16f; if (x + w > 240f) { Object.Destroy(tx.gameObject); break; }
+                    var (b, f) = Kit.Box(_povTabs, name, open ? Color.Lerp(Theme.C(_t.raised2), Theme.C(_t.accent), 0.45f) : Theme.C(_t.raised2), Theme.C(_t.line2), 7); b.rectTransform.At(x, 0, w, 22); b.raycastTarget = true;
+                    tx.transform.SetParent(b.transform, false); tx.alignment = TextAlignmentOptions.Center; tx.rectTransform.Fill(); tx.raycastTarget = false;
+                    var act = press; Kit.Lit(b.gameObject.AddComponent<UnityEngine.UI.Button>(), f).onClick.AddListener(() => { act(); _next = 0f; });
+                    x += w + 5f;
+                }
+            }
+            return true;
+        }
         private readonly RectTransform _fx; private readonly TextMeshProUGUI _fxLabel;
         private int _fxCount; private string _fxKey;
         private readonly List<StatusEffect> _effects = new List<StatusEffect>();
@@ -37,6 +107,7 @@ namespace Jatify.UI
             _fx = Kit.Node(_root, "Effects").At(0, 234, 240, 120);
         }
 
+        internal Transform Root => _root;
         internal void Place(bool show, float top)
         {
             if (_root.gameObject.activeSelf != show) _root.gameObject.SetActive(show);
@@ -79,6 +150,12 @@ namespace Jatify.UI
             if (p == null || !_root.gameObject.activeInHierarchy || Time.unscaledTime < _next) return;
             TickEffects(p);
             _next = Time.unscaledTime + 0.5f;
+            bool pov = Pov.Drives && PovTick();
+            foreach (var g in new UnityEngine.UI.Graphic[] { _left, _right, _resist }) if (g.gameObject.activeSelf == pov) g.gameObject.SetActive(!pov);
+            var ownLabel = _root.Find("ResistLabel"); if (ownLabel != null && ownLabel.gameObject.activeSelf == pov) ownLabel.gameObject.SetActive(!pov);
+            if (_povRows != null) { if (_povRows.gameObject.activeSelf != pov) { _povRows.gameObject.SetActive(pov); if (!pov) _povView.gameObject.SetActive(false); if (!pov) _povTabs.gameObject.SetActive(false); } }
+            float fxTop = pov ? 36f + _povH + 14f : 214f; _fxLabel.rectTransform.At(0, fxTop, 240, 14); _fx.At(0, fxTop + 20f, 240, 120);
+            if (pov) return;
             int armour = Mathf.RoundToInt(p.GetBodyArmor());
             float w = p.GetInventory().GetTotalWeight(), max = p.GetMaxCarryWeight();
             int move = Mathf.RoundToInt(p.GetEquipmentMovementModifier() * 100f);

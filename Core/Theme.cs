@@ -29,6 +29,8 @@ namespace Jatify.UI
         public float radius = 12f;              // panel corner radius, px at 1080p
         public float uiScale = 1f;              // on top of the 1080p reference scaling
         public float textSize = 15f;
+        public string font = "Jatify";          // the UI's typeface: "Jatify" (the bundled one), "Norse" or "Serif" (Valheim's two)
+        public float textScale = 1f;            // every text size times this, 0.8 to 1.4
         public bool devBadge = false;   // the dev build's "load #N" pill (user: off; theme.json devBadge true brings it back)
     }
 
@@ -84,6 +86,16 @@ namespace Jatify.UI
 
         // the settings page's Colours section: one token to a new value, written to the file and applied at once (the
         // watcher's own reload after it is harmless). The accent's soft tint follows the accent.
+        // the typeface and the text scale (Layout options, General): saved like a colour
+        internal void SetText(string font, float scale)
+        {
+            font = font == "Norse" || font == "Serif" ? font : "Jatify"; scale = Mathf.Clamp(Mathf.Round(scale * 20f) / 20f, 0.8f, 1.4f);
+            if (D.font == font && Mathf.Approximately(D.textScale, scale)) return;   // a slider drag: only a new step saves and restyles
+            D.font = font; D.textScale = scale;
+            try { File.WriteAllText(_file, JsonUtility.ToJson(D, true)); }
+            catch (Exception e) { Log.Warn("theme.json not saved: " + e.Message); }
+            Changed?.Invoke(D);
+        }
         internal void Set(string token, string hex)
         {
             if (!Put(token, hex)) return;

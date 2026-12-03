@@ -18,6 +18,14 @@ namespace Jatify.UI
 
     internal static class Kit
     {
+        // a button we made lights up under the pointer (user: every menu option has a hover state); g: the graphic that lights
+        internal static Button Lit(Button b, Graphic g = null)
+        {
+            if (g != null) b.targetGraphic = g;
+            var cb = b.colors; cb.highlightedColor = new Color(1.3f, 1.3f, 1.35f); cb.fadeDuration = 0.08f; b.colors = cb;
+            return b;
+        }
+
         private static readonly Dictionary<int, Sprite> _round = new Dictionary<int, Sprite>();
         private static readonly Dictionary<int, Sprite> _ring = new Dictionary<int, Sprite>();
         private static Sprite _circle, _star, _lock, _fadeLine, _glow;
@@ -146,6 +154,14 @@ namespace Jatify.UI
 
         internal static TextMeshProUGUI Text(Transform parent, string name, string text, TMP_FontAsset font, float size, Color color)
         {
+            // the player's typeface and text scale (theme.json): the UI's own two faces follow the choice; the mono face and
+            // the Norse titles stay what they are
+            var th = Plugin.Instance != null ? Plugin.Instance.ThemeData : null;
+            if (th != null)
+            {
+                if (th.textScale != 1f) size *= Mathf.Clamp(th.textScale, 0.8f, 1.4f);
+                if (font == null || font == Fonts.Medium || font == Fonts.Bold) font = th.font == "Norse" ? Fonts.Norse : th.font == "Serif" ? Fonts.Lore : font;
+            }
             var t = Quiet(Node(parent, name).gameObject, font ?? Fonts.Medium);
             t.fontSize = size; t.color = color; t.text = text;
             t.textWrappingMode = TextWrappingModes.NoWrap; t.raycastTarget = false;
@@ -162,6 +178,22 @@ namespace Jatify.UI
             go.SetActive(was);
             return t;
         }
+
+        // rounded at the bottom only, the top edge flat and flush (a tab hanging under a panel: Minimal's lips)
+        internal static Sprite RoundedBottom(int r)
+        {
+            r = Mathf.Clamp(r, 2, 32);
+            if (_roundB.TryGetValue(r, out var s) && s != null) return s;
+            int n = r * 2 + 4; float lo = r + 2f, hi = n - r - 2f;
+            s = Make("jatify-roundb-" + r, n, (fx, fy) =>
+            {
+                float dx = Mathf.Max(lo - fx, 0f, fx - hi), dy = Mathf.Max(lo - fy, 0f);   // texture y 0 is the bottom: only the bottom corners round
+                return dy > 0f ? Mathf.Sqrt(dx * dx + dy * dy) - r : dx - r;
+            }, new Vector4(r + 2, r + 2, r + 2, r + 2));
+            _roundB[r] = s;
+            return s;
+        }
+        private static readonly System.Collections.Generic.Dictionary<int, Sprite> _roundB = new System.Collections.Generic.Dictionary<int, Sprite>();
 
         internal static Sprite Rounded(int r)
         {
@@ -206,6 +238,16 @@ namespace Jatify.UI
         }, Vector4.zero);
 
         internal static Sprite Circle() => _circle != null ? _circle : _circle = Make("jatify-circle", 64, (fx, fy) => Vector2.Distance(new Vector2(fx, fy), new Vector2(32f, 32f)) - 30f, Vector4.zero);
+
+        // ▾ for folding headings (no shipped font has it): a down-pointing triangle, rotate it -90° for ▸
+        internal static Sprite Caret() => _caret != null ? _caret : _caret = Make("jatify-caret", 32, (fx, fy) =>
+        {
+            var v = new[] { new Vector2(16f, 7f), new Vector2(27f, 24f), new Vector2(5f, 24f) };   // counter-clockwise, y up
+            float d = float.MinValue;
+            for (int i = 0; i < 3; i++) { var a = v[i]; var e = v[(i + 1) % 3] - a; var n = new Vector2(e.y, -e.x).normalized; d = Mathf.Max(d, Vector2.Dot(new Vector2(fx, fy) - a, n)); }
+            return d;
+        }, Vector4.zero);
+        private static Sprite _caret;
 
         // Five-pointed star for item quality (neither shipped font has the glyph).
         internal static Sprite Star() => _star != null ? _star : _star = Make("jatify-star", 32, (fx, fy) =>
@@ -261,6 +303,7 @@ namespace Jatify.UI
             float half = W(title) / 2f, w = Mathf.Max(60f, title.rectTransform.sizeDelta.x / 2f + edge - half - 12f);
             var l = Ornament(title.transform, "jatify-knot-l", c, w, 24f, false); var r = Ornament(title.transform, "jatify-knot-r", c, w, 24f, true);
             Flank(l, r, half, 12f, y);
+            if (Cfg.Compact) { l.gameObject.SetActive(false); r.gameObject.SetActive(false); }   // Minimal: no accents (user)
             return (l, r);
         }
 

@@ -218,6 +218,7 @@ namespace Jatify.UI
                 : Localization.instance.Localize((epic != null ? Epic.TextWithout(item, q, crafting) : null) ?? ItemDrop.ItemData.GetTooltip(item, q, crafting, item.m_worldLevel));
             var desc = Localization.instance.Localize(sh.m_description);
             Parse(vanilla, desc, _lines, _moreLines, _setFx);
+            Pov.TipLines(item, _moreLines);   // Path of Valheiman's implicits and affixes (its own tooltip is off beside ours)
             EpicLines(epic);
             // its "Can be enchanted with" line goes when we draw its scrolls (a maxed-out item keeps its own line)
             var scrolls = Ves.Scrolls(item); var phrase = scrolls.Count > 0 ? Ves.Phrase : null;
@@ -257,7 +258,9 @@ namespace Jatify.UI
             if (mag)
             {
                 var a = tint ? rc : Theme.C(_t.accent);
-                _magicCard.color = new Color(a.r, a.g, a.b, 0.05f);   // the game blends in linear space: a low alpha already reads strong _magicT.color = new Color(a.r, a.g, a.b, 0.9f);
+                // the game blends in linear space: a low alpha already reads strong
+                _magicCard.color = new Color(a.r, a.g, a.b, 0.05f);
+                _magicT.color = new Color(a.r, a.g, a.b, 0.9f);
                 _magic.text = string.Join("\n", _magicLines); float gh = _magic.GetPreferredValues(_magic.text, Inner - 20f, 0f).y;
                 _magicT.rectTransform.At(10, 9, Inner - 20, 14); _magic.rectTransform.At(10, 28, Inner - 20, gh);
                 _magicCard.rectTransform.At(Pad, y, Inner, gh + 38f); y += gh + 38f + 10f;

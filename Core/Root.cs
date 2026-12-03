@@ -27,11 +27,15 @@ namespace Jatify.UI
             _scaler = go.AddComponent<CanvasScaler>();
             _scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             _scaler.referenceResolution = new Vector2(1920, 1080);
-            _scaler.matchWidthOrHeight = 1f;
+            Match();
             go.AddComponent<GraphicRaycaster>();
             BuildBadge();
             Restyle(theme.D);
         }
+
+        // As Valheim scales its own GUI: by the smaller of width / 1920 and height / 1080. By height alone, a screen narrower than
+        // 16:9 (16:10 monitors, a Steam Deck) made our windows 11% larger than the game's slots inside them (user: uneven gaps)
+        internal static void Match() { if (_scaler == null) return; float m = Screen.width * 9 < Screen.height * 16 ? 0f : 1f; if (_scaler.matchWidthOrHeight != m) _scaler.matchWidthOrHeight = m; }
 
         // Dev badge, top centre: proves the reload loop works and shows the reload count.
         private static void BuildBadge()
@@ -52,6 +56,7 @@ namespace Jatify.UI
             _t = t;
             if (Canvas == null) return;
             _scaler.scaleFactor = 1f;
+            Match();
             _scaler.referenceResolution = new Vector2(1920, 1080) / Mathf.Clamp(t.uiScale, 0.5f, 2f);
             _badge.gameObject.SetActive(t.devBadge && Dev.Build);
             _badge.sprite = Kit.Rounded(Mathf.RoundToInt(t.radius));
@@ -67,6 +72,7 @@ namespace Jatify.UI
 
         internal static void Tick()
         {
+            Match();   // the window can change shape while the game runs
             _hud?.Tick();
             if (_badge != null && _t != null) { bool show = _t.devBadge && Dev.Build && !_badgeOff && !InventoryGui.IsVisible() && !Menu.IsVisible() && !(_hud != null && _hud.RaidShown) /* the raid banner sits where the badge is */; if (_badge.gameObject.activeSelf != show) _badge.gameObject.SetActive(show); }
         }

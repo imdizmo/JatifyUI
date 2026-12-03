@@ -43,7 +43,7 @@ namespace Jatify.UI
             float bh = 92f + th + 28f;
             var ok = Kit.Panel(b, "Ok", Theme.C(t.raised2), 9); ok.rectTransform.At(200, bh, 200, 42); ok.raycastTarget = true;
             var ot = Kit.Text(ok.rectTransform, "T", "I understand", Fonts.Bold, 15f, Color.white); ot.alignment = TextAlignmentOptions.Center; ot.rectTransform.Fill();
-            ok.gameObject.AddComponent<Button>().onClick.AddListener(Close);
+            Kit.Lit(ok.gameObject.AddComponent<Button>()).onClick.AddListener(Close);
             b.sizeDelta = new Vector2(600f, bh + 42f + 26f);
         }
 

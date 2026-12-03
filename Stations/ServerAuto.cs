@@ -26,7 +26,7 @@ namespace Jatify.UI
         // ---- the server ------------------------------------------------------------------------------------------
         internal static void Tick()
         {
-            if (!Smelters.On.Value || ZNet.instance == null || !ZNet.instance.IsServer() || ZDOMan.instance == null || ZNetScene.instance == null || Time.time < _at) return;
+            if (!Smelters.Active || ZNet.instance == null || !ZNet.instance.IsServer() || ZDOMan.instance == null || ZNetScene.instance == null || Time.time < _at) return;
             _at = Time.time + Every;
             if (Time.time - _scanAt > Rescan)
             {   // which stations carry a copy (a full pass over the world's objects, once a minute)

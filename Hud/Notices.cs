@@ -119,7 +119,7 @@ namespace Jatify.UI
                 _cg.alpha = age < In ? age / In : age < In + hold ? 1f : 1f - (age - In - hold) / Out;
                 float pop = age < In ? Mathf.Lerp(1.25f, 1f, age / In) : 1f;
                 _ring.localScale = new Vector3(pop, pop, 1f);
-                if (age > In + hold + Out) { Object.Destroy(_root.gameObject); _root = null; }
+                if (age > In + hold + Out) { Layout.Drop(_root); _root = null; }
                 return;
             }
             if (_queue.Count > 0) { var (icon, skill, level) = _queue.Dequeue(); Build(icon, skill, level); _born = now; }
@@ -142,6 +142,7 @@ namespace Jatify.UI
             var t = Plugin.Instance.ThemeData;
             _root = Kit.Node(Root.Canvas.transform, "jatify-skillbanner"); Notices.OnTop(_root);
             _root.anchorMin = _root.anchorMax = _root.pivot = new Vector2(0.5f, 1f); _root.anchoredPosition = new Vector2(0f, -140f); _root.sizeDelta = new Vector2(760f, 174f);
+            Layout.Apply("notices", _root);   // the top-centre messages (skill, biome, toasts) move as one piece
             _cg = _root.gameObject.AddComponent<CanvasGroup>(); _cg.blocksRaycasts = false; _cg.alpha = 0f;
             var band = Kit.Img(_root, "Band", Fade(), new Color(0.06f, 0.065f, 0.07f, 0.92f), false); band.rectTransform.At(0, 90, 760, 84);   // under the ring, not behind it
             var top = Kit.Img(_root, "Top", Fade(), new Color(0.13f, 0.84f, 0.49f, 0.7f), false); top.rectTransform.At(0, 90, 760, 1);
@@ -157,7 +158,7 @@ namespace Jatify.UI
 
         internal static void Destroy()
         {
-            if (_root != null) Object.Destroy(_root.gameObject);
+            if (_root != null) Layout.Drop(_root);
             _root = null; _queue.Clear();
             if (_fade != null) Object.Destroy(_fade); if (_fadeTex != null) Object.Destroy(_fadeTex);
             _fade = null; _fadeTex = null;
@@ -370,7 +371,7 @@ namespace Jatify.UI
                 float k = age < In ? Mathf.SmoothStep(0f, 1f, age / In) : 1f;
                 _cg.alpha = age < In ? k : age < In + hold ? 1f : 1f - (age - In - hold) / Out;
                 _name.characterSpacing = Mathf.Lerp(40f, 12f, k);
-                if (age > In + hold + Out) { Object.Destroy(_root.gameObject); _root = null; }
+                if (age > In + hold + Out) { Layout.Drop(_root); _root = null; }
                 return;
             }
             if (_queue.Count == 0) return;
@@ -384,6 +385,7 @@ namespace Jatify.UI
             var t = Plugin.Instance.ThemeData;
             _root = Kit.Node(Root.Canvas.transform, "jatify-biome"); Notices.OnTop(_root);
             _root.anchorMin = _root.anchorMax = _root.pivot = new Vector2(0.5f, 1f); _root.anchoredPosition = new Vector2(0f, -210f); _root.sizeDelta = new Vector2(900f, 130f);
+            Layout.Apply("notices", _root);
             _cg = _root.gameObject.AddComponent<CanvasGroup>(); _cg.blocksRaycasts = false; _cg.alpha = 0f;
             var glow = Kit.Img(_root, "Glow", SkillBanner.Fade(), new Color(0.03f, 0.035f, 0.04f, 0.55f), false); glow.rectTransform.At(0, 10, 900, 110);   // a soft dark band behind for contrast
             var label = Kit.Text(_root, "Label", "BIOME DISCOVERED", Fonts.Mono, 11f, Theme.C(t.accent)); label.characterSpacing = 16f; label.alignment = TextAlignmentOptions.Center; label.rectTransform.At(0, 18, 900, 16);
@@ -399,7 +401,7 @@ namespace Jatify.UI
             var day = Kit.Text(_root, "Day", env != null ? $"Day {env.GetDay()} · {(int)(env.GetDayFraction() * 24f):00}:{(int)(env.GetDayFraction() * 1440f) % 60:00}" : "", Fonts.Mono, 12f, Theme.C(t.dim)); day.alignment = TextAlignmentOptions.Center; day.rectTransform.At(0, 100, 900, 16);
         }
 
-        internal static void Destroy() { if (_root != null) Object.Destroy(_root.gameObject); _root = null; _queue.Clear(); }
+        internal static void Destroy() { if (_root != null) Layout.Drop(_root); _root = null; _queue.Clear(); }
     }
 
     // Valheim's centre messages ("You need a key", "Not enough space"...): a fading band where vanilla's text
@@ -434,7 +436,7 @@ namespace Jatify.UI
             if (age > Hold + 2 * Fade) Destroy();
         }
 
-        internal static void Destroy() { if (_root != null) Object.Destroy(_root.gameObject); _root = null; }
+        internal static void Destroy() { if (_root != null) Layout.Drop(_root); _root = null; }
     }
 
     [HarmonyPatch(typeof(Player))]
@@ -491,6 +493,6 @@ namespace Jatify.UI
             if (age > In + Hold + Out) Destroy();
         }
 
-        internal static void Destroy() { if (_root != null) Object.Destroy(_root.gameObject); _root = null; }
+        internal static void Destroy() { if (_root != null) Layout.Drop(_root); _root = null; }
     }
 }

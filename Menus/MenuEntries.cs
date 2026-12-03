@@ -67,7 +67,7 @@ namespace Jatify.UI
             var settings = entries?.Find("Settings");
             if (settings == null) return;
             int i = settings.GetSiblingIndex();
-            Clone(settings, "Jatify UI", i + 1, l, () => ConfigPage.Show(Root.Canvas.transform, t, false));
+            Clone(settings, "Jatify UI", i + 1, l, LayoutOptions.OpenFromMenu);   // in a world: the one settings window; at the title: the page
             Clone(settings, "Mods", i + 1, l, () => ConfigPage.Show(Root.Canvas.transform, t, true));
         }
 

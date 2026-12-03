@@ -218,6 +218,8 @@ namespace Jatify.UI
             if (inv == null || Root.Canvas == null) return;
             bool chest = c != null;
             if (chest != _chestMode) { _chestMode = chest; foreach (var part in new[] { _tools, _searchBox, _onlyTile, _wbar, _sw }) if (part != null) part.gameObject.SetActive(chest); }   // only on a switch: the chest code shows / hides some of them itself
+            // another mod pays for crafts from chests: our per-chest switch decides nothing there, so it is not shown (user)
+            if (_sw != null && Stock.Other && _sw.gameObject.activeSelf) _sw.gameObject.SetActive(false);
             int cols = inv.GetWidth(), rows = inv.GetHeight();
             // tall, narrow containers (wardrobe 5 x 10) are shown wider; only the cells move, each keeps its slot
             int shownCols = Wide(cols, rows), shownRows = (cols * rows + shownCols - 1) / shownCols;
@@ -246,6 +248,7 @@ namespace Jatify.UI
             float k = canvas.lossyScale.x / _frame.parent.lossyScale.x;
             if (Mathf.Abs(_frame.localScale.x - k) > 0.0001f) _frame.localScale = new Vector3(k, k, 1f);
             _frame.position = canvas.TransformPoint(new Vector3(left - canvas.rect.width / 2f, canvas.rect.height / 2f - Top, 0f));
+            Jatify.UI.Layout.Apply("chest", _frame, 1f, holder: false, mover: _g.m_container, always: true);   // then where the player put it in Layout mode (user: the chest opens where its mover was left)
             float tw = chest ? _toolsW - (_canRename ? 0f : _renameW) : _bagClose != null && _bagClose.gameObject.activeSelf ? Btn + 8f : 0f;   // a bag's title stops short of its close button
             _tools.At(pw - Pad - tw, 13, tw, Btn);
             _name.rectTransform.At(58, 10, pw - 58 - tw - Pad - 12, 23); _sub.rectTransform.At(58, 33, pw - 58 - tw - Pad - 12, 16);

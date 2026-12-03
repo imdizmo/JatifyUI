@@ -24,6 +24,7 @@ namespace Jatify.UI
             _root = Kit.Node(parent, "Raid");
             _root.anchorMin = _root.anchorMax = _root.pivot = new Vector2(0.5f, 1f); _root.anchoredPosition = new Vector2(0f, -Top); _root.sizeDelta = new Vector2(300f, H);
             _group = _root.gameObject.AddComponent<CanvasGroup>(); _group.blocksRaycasts = false; _group.alpha = 0f;
+            Jatify.UI.Layout.Apply("raid", _root);   // its slide-in stays inside Layout's holder
             Color ember = Theme.C(t.ember);
             _glow = Kit.Panel(_root, "Glow", new Color(ember.r, ember.g, ember.b, 0.06f), 17); var g = _glow.rectTransform; g.anchorMin = Vector2.zero; g.anchorMax = Vector2.one; g.offsetMin = new Vector2(-5f, -5f); g.offsetMax = new Vector2(5f, 5f);
             var (line, _) = Kit.Box(_root, "Card", new Color(0.078f, 0.078f, 0.086f, 0.88f), new Color(ember.r, ember.g, ember.b, 0.45f), 12);
