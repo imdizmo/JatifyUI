@@ -23,10 +23,10 @@ namespace Jatify.UI
             ("Health and food", new[] { "vitals", "stamina", "eitr", "gauges", "food-pips", "stagger" }, new[] { "HUD.AlertFlash" }),
             ("Buffs and debuffs", new[] { "buffs", "debuffs" }, new[] { "HUD.FoodTimersAsBuffs", "HUD.BuffFrames" }),
             ("Maps", new[] { "minimap", "compass", "pov-level" }, new[] { "HUD.MinimapPanel", "HUD.CompassMinimal", "HUD.RealClock", "Compass.ShowPins", "Compass.ShowNames", "Compass.PinRange", "Map.PinScale", "Map.NameScale", "Map.ZoomIn", "Map.HideOverlapNames", "Map.OreDetect", "Map.DungeonDetect", "Map.OreRadius" }),
-            ("Nameplates", new[] { "nameplates", "boss", "mount" }, new[] { "HUD.Nameplates", "HUD.NameplateScale", "HUD.NameplateOrnaments", "HUD.NameplateNumbers", "HUD.BossIcon", "HUD.TargetHealth", "HUD.DamageNumbers" }),
+            ("Nameplates", new[] { "nameplates", "boss", "mount" }, new[] { "HUD.Nameplates", "HUD.NameplateScale", "HUD.NameplateOrnaments", "HUD.NameplateNumbers", "HUD.BossIcon", "HUD.TargetHealth", "HUD.DamageNumbers", "HUD.PlayerPvpColors" }),
             ("Bags and windows", new[] { "inventory", "character", "crafting", "tabs", "pages", "chest", "build" }, new[] { "Inventory.CharacterWindow", "Inventory.CharacterView", "Inventory.CharacterIdle", "Inventory.ExtraRows", "Inventory.GearCollapsed", "Inventory.PickupOrder", "Inventory.InstantEquip", "Inventory.UtilityTogether", "Inventory.ConfirmDelete", "Inventory.TooltipKeys", "Inventory.ChestRange", "Inventory.CraftFromChests", "Inventory.BuildFromChests", "Inventory.LighterCoins", "Inventory.CoinWeight", "Crafting.CraftQueue", "Compendium.ShowUndiscovered" }),
             ("Messages", new[] { "notices", "banners", "tracker", "raid", "save", "hover" }, new[] { "HUD.Messages", "HUD.SkillBanner", "HUD.AchievementBanners", "HUD.AchievementTracker", "HUD.TrackerCollapsed", "HUD.PickupFloat", "HUD.UnlockNotices", "HUD.Timers" }),
-            ("Other", new[] { "flags", "piece-health", "action", "ship", "hints-left", "hints-right", "key-bar" }, new[] { "Automation.Smelters", "Automation.AreaPickup", "Automation.AreaRadius", "Automation.AreaSameOnly", "Grave.ReequipGear", "Grave.ReequipWhat", "Grave.CompassMarker", "Grave.PickupOnTouch" }),
+            ("Other", new[] { "flags", "piece-health", "action", "ship", "hints-left", "hints-right", "key-bar" }, new[] { "Automation.Smelters", "Automation.AreaPickup", "Automation.AreaRadius", "Automation.AreaSameOnly", "Grave.ReequipGear", "Grave.ReequipWhat", "Grave.CompassMarker", "Grave.PickupOnTouch", "Compendium.DeveloperInfo" }),
         };
         // settings the piece HUD replaced with a piece's own options (or that only the old Classic HUD reads): not listed with it
         // settings of the single inventory panel, which is gone: not listed, and not counted as "became an option"
@@ -47,6 +47,31 @@ namespace Jatify.UI
         private int _kind = 1;
         private static Vector2? _at;
 
+        // One settings window (user: the Jatify UI page and this one showed the same settings twice). Esc > Jatify UI opens this one,
+        // in Layout mode; closing it then leaves Layout mode too, "Arrange on screen" stays in it. A setting with a place in a kind
+        // here is no longer listed on the old page, which keeps the rest: the keys, the colours, what the server holds.
+        internal static bool FromMenu;
+        private static HashSet<string> _homes;
+        internal static bool HasHome(BepInEx.Configuration.ConfigEntryBase e)
+        {
+            if (_homes == null) { _homes = new HashSet<string>(); foreach (var k in Kinds) foreach (var c in k.cfg) _homes.Add(c); _homes.Add("Panels.WhatsNewSeen"); _homes.Add("Notices.TakenOverSeen"); }   // the last two: what the mod remembers, not settings
+            return _homes.Contains(e.Definition.Section + "." + e.Definition.Key);
+        }
+        internal static bool Unified => Cfg.Minimal && Player.m_localPlayer != null && Root.Canvas != null;
+        internal static void OpenFromMenu()
+        {
+            if (!Unified) { ConfigPage.Show(Root.Canvas.transform, Plugin.Instance.ThemeData, false); return; }
+            LayoutMode.Enter(); var ov = Root.Canvas.transform.Find("jatify-layout"); if (ov == null) return;
+            if (Current == null) new LayoutOptions(ov, Plugin.Instance.ThemeData);
+            FromMenu = true; Current._kind = 0; Current.Fill();
+        }
+        private static void Rest(string section)
+        {   // the old page, at one of the sections it keeps
+            LayoutMode.Exit(); ConfigPage.Show(Root.Canvas.transform, Plugin.Instance.ThemeData, false); ConfigPage.Open?.DevSection(section);
+        }
+        // a kind's pieces fold: the first is open, the others a line each until clicked (user: too much at once)
+        private static readonly HashSet<string> _opened = new HashSet<string>();
+
         internal static void Toggle(Transform overlay) { if (Current != null) Current.Close(); else new LayoutOptions(overlay, Plugin.Instance.ThemeData); }
 
         private LayoutOptions(Transform overlay, ThemeData t)
@@ -58,7 +83,7 @@ namespace Jatify.UI
             var own = line.gameObject.AddComponent<Canvas>(); own.overrideSorting = true; own.sortingOrder = 30620; line.gameObject.AddComponent<GraphicRaycaster>();
             var cv = Layout.Canvas; _root.At((cv.x - W) / 2f, (cv.y - H) / 2f, W, H); if (_at.HasValue) _root.anchoredPosition = _at.Value;
             line.gameObject.AddComponent<LayoutPanel.PanelDrag>().Moved = at => _at = at;
-            var title = Kit.Text(_root, "Title", "Layout options", Fonts.Norse, 22f, Color.white); title.rectTransform.At(18, 10, 300, 30);
+            var title = Kit.Text(_root, "Title", "Jatify UI", Fonts.Norse, 22f, Color.white); title.rectTransform.At(18, 10, 300, 30);
             Button(_root, "×", W - 44, 10, 30, 28, Close);
             Kit.Img(_root, "Line", null, Theme.C(t.glassLine)).rectTransform.At(0, 48, W, 1);
             Kit.Img(_root, "Split", null, Theme.C(t.glassLine)).rectTransform.At(Left + 6, 48, 1, H - 48 - 52);
@@ -69,6 +94,11 @@ namespace Jatify.UI
                 var tx = Kit.Text(b.rectTransform, "T", Kinds[i].name, Fonts.Medium, 13f, Theme.C(t.dim)); tx.alignment = TextAlignmentOptions.Center; tx.rectTransform.Fill();
                 var btn = b.gameObject.AddComponent<Button>(); btn.targetGraphic = f; btn.onClick.AddListener(() => { _kind = k; Fill(); });
                 _kindBtns.Add((f, tx));
+            }
+            {   // what has no piece to sit with: on the page these three always had
+                var cap = Kit.Text(_root, "Cap", "THE REST", Fonts.Mono, 9.5f, Theme.C(t.mute)); cap.characterSpacing = 8f; cap.rectTransform.At(16, 60 + Kinds.Length * 36 + 6, Left - 18, 14);
+                string[] rest = { "Keys", "Colours", "Server" };
+                for (int i = 0; i < rest.Length; i++) { string sec = rest[i]; Button(_root, sec, 12, 60 + Kinds.Length * 36 + 24 + i * 34, Left - 18, 28, () => Rest(sec)); }
             }
             var view = Kit.Node(_root, "View").At(Left + 14, 56, W - Left - 26, H - 56 - 58); view.gameObject.AddComponent<RectMask2D>(); view.gameObject.AddComponent<Image>().color = Color.clear;
             _content = Kit.Node(view, "Content"); _content.anchorMin = new Vector2(0f, 1f); _content.anchorMax = Vector2.one; _content.pivot = new Vector2(0.5f, 1f); _content.anchoredPosition = Vector2.zero;
@@ -82,7 +112,9 @@ namespace Jatify.UI
             float x = 12f;
             x = Button(_root, "Reset all pieces", x, H - 42, 150, 30, () => { LayoutPanel.Current?.ResetAll(); Fill(); }) + 8f;
             x = Button(_root, "Undo", x, H - 42, 80, 30, () => { if (LayoutStore.Undo()) { Layout.ReapplyAll(); Fill(); } }) + 8f;
-            Button(_root, "Close", W - 12 - 100, H - 42, 100, 30, Close);
+            x = Button(_root, "Arrange on screen", x, H - 42, 150, 30, () => { FromMenu = false; Close(); }) + 8f;
+            Button(_root, "What's new", x, H - 42, 100, 30, () => { LayoutMode.Exit(); WhatsNew.Show(); });
+            Button(_root, "Close", W - 12 - 100, H - 42, 100, 30, () => { if (FromMenu) LayoutMode.Exit(); else Close(); });
             Fill();
         }
 
@@ -125,7 +157,7 @@ namespace Jatify.UI
                 y = Head("Windows", y + 4f);
                 Kit.Text(_content, "Label", "Window style", Fonts.Medium, 13f, Theme.C(_t.dim)).rectTransform.At(14, y, 200, 30);
                 Button(_content, Cfg.Compact ? "Compact" : "Roomy", 220, y + 1, 200, 28, () => SetStyle(Cfg.Compact ? 1 : 0)); y += 34f;
-                y = Note("Compact: separate Bag, Character and Crafting windows that you place yourself, with the bars staying on screen. Roomy: one large panel with bigger slots, a wider crafting list and its filters; the bars are inside it.", y, w);
+                y = Note("Both have separate Bag, Character and Crafting windows that you place yourself. Compact: bag-sized slots and the small crafting window. Roomy: bigger slots and the wide crafting window with its filters.", y, w);
                 y = Head("Grid and snapping", y + 4f);
                 y = Check("Show the grid", y, d.grid, v => LayoutPanel.Current?.SetGrid(v, LayoutStore.Data.gridSize));
                 y = Slide("Grid size", y, 8f, 64f, d.gridSize, v => LayoutPanel.Current?.SetGrid(LayoutStore.Data.grid, Mathf.RoundToInt(v / 8f) * 8), v => (Mathf.RoundToInt(v / 8f) * 8).ToString());
@@ -135,13 +167,21 @@ namespace Jatify.UI
             }
             else
             {
-                int shown = 0;
+                int shown = 0; bool anyOpen = false;
+                foreach (var id in IdsOf(Kinds[_kind].name)) if (_opened.Contains(id)) anyOpen = true;
                 foreach (var id in IdsOf(Kinds[_kind].name))
                 {
                     LayoutPiece p = null; foreach (var q in Layout.Pieces) if (q.Id == id) { p = q; break; }
                     if (p == null || p.Rt == null) continue;
                     shown++; var s = LayoutStore.Get(id); string pid = id; var piece = p;
-                    y = Head(p.Label, y);
+                    if (!anyOpen) { _opened.Add(id); anyOpen = true; }
+                    bool open = _opened.Contains(id);
+                    y = Head((open ? "▾  " : "▸  ") + p.Label, y);
+                    {   // the whole heading line folds or unfolds its piece
+                        var hit = Kit.Img(_content, "Fold", null, new Color(0f, 0f, 0f, 0f)); hit.rectTransform.At(8, y - 32f, W - Left - 60f, 28); hit.raycastTarget = true;
+                        hit.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (!_opened.Remove(pid)) _opened.Add(pid); Fill(); });
+                    }
+                    if (!open) { y += 2f; continue; }
                     y = Check("Shown in play", y, !(s?.off ?? false), v => Change(piece, st => st.off = !v));
                     y = Slide("Size", y, 0.5f, 2f, s?.scale ?? 1f, v => Change(piece, st => st.scale = Mathf.Round(v * 20f) / 20f), v => Mathf.RoundToInt(Mathf.Round(v * 20f) / 20f * 100f) + "%");
                     y = Slide("Opacity", y, 0.1f, 1f, s?.alpha ?? 1f, v => Change(piece, st => st.alpha = Mathf.Round(v * 20f) / 20f), v => Mathf.RoundToInt(Mathf.Round(v * 20f) / 20f * 100f) + "%");
@@ -294,6 +334,6 @@ namespace Jatify.UI
             return x + w;
         }
 
-        internal void Close() { if (_root != null) UnityEngine.Object.Destroy(_root.gameObject); if (Current == this) Current = null; }
+        internal void Close() { if (_root != null) UnityEngine.Object.Destroy(_root.gameObject); if (Current == this) { Current = null; FromMenu = false; } }
     }
 }

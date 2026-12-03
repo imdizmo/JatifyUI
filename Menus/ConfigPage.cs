@@ -97,9 +97,12 @@ namespace Jatify.UI
                           .GroupBy(x => x.g).Select(g => (g.Key, g.Select(x => x.e).ToList())).ToList();
             if (_modsMode) { var s = src.FirstOrDefault(x => x.name == _sel); return s.cfg == null ? new List<(string, List<ConfigEntryBase>)>() : s.cfg.Entries().GroupBy(e => e.Definition.Section).Select(g => (g.Key, g.ToList())).ToList(); }
             var cfg = src[0].cfg;
-            return cfg.Entries().Where(e => _sel == null || e.Definition.Section == _sel).GroupBy(e => e.Definition.Section).Select(g => (g.Key, g.ToList())).ToList();
+            return cfg.Entries().Where(e => (_sel == null || e.Definition.Section == _sel) && Listed(e)).GroupBy(e => e.Definition.Section).Select(g => (g.Key, g.ToList())).ToList();
         }
 
+        // in a world the settings that belong with a piece of the HUD or a window are in the one settings window (LayoutOptions):
+        // listed here only what has no place there. At the title screen, everything, as before
+        private static bool Listed(ConfigEntryBase e) => !LayoutOptions.Unified || !LayoutOptions.HasHome(e);
         // key (as shown and as written), section and description
         private bool Matches(ConfigEntryBase e) =>
             Nice(e.Definition.Key).ToLowerInvariant().Contains(_q) || e.Definition.Key.ToLowerInvariant().Contains(_q) ||
@@ -111,7 +114,7 @@ namespace Jatify.UI
         private void BuildNav()
         {
             foreach (Transform c in _nav) UnityEngine.Object.Destroy(c.gameObject);
-            var items = _modsMode ? Sources().Select(s => s.name).ToList() : Plugin.Instance.Config.Entries().Select(e => e.Definition.Section).Distinct().ToList();
+            var items = _modsMode ? Sources().Select(s => s.name).ToList() : Plugin.Instance.Config.Entries().Where(Listed).Select(e => e.Definition.Section).Distinct().ToList();
             if (!_modsMode) items.Add(ColoursSection);   // not a config section: theme.json's colours (#40)
             if (_sel == null || !items.Contains(_sel)) _sel = items.FirstOrDefault();
             float y = 0f, size = _modsMode ? 20f : 26f, step = _modsMode ? 34f : 44f;
@@ -127,9 +130,9 @@ namespace Jatify.UI
             }
             if (!_modsMode)
             {   // Layout mode (arranges the Minimal look): closes this page and puts movers on every piece
-                var lm = Kit.Text(_nav, "LayoutMode", "Layout mode", Fonts.Bold, Cfg.Minimal ? 20f : 13f, Cfg.Minimal ? Theme.C(_t.accent) : Theme.C(_t.mute));
+                var lm = Kit.Text(_nav, "LayoutMode", LayoutOptions.Unified ? "All other settings" : "Layout mode", Fonts.Bold, Cfg.Minimal ? 20f : 13f, Cfg.Minimal ? Theme.C(_t.accent) : Theme.C(_t.mute));
                 lm.rectTransform.At(0, y + 18, 260, 30); lm.alignment = TextAlignmentOptions.MidlineLeft; lm.textWrappingMode = TextWrappingModes.Normal;
-                if (Cfg.Minimal) { lm.raycastTarget = true; lm.gameObject.AddComponent<Button>().onClick.AddListener(LayoutMode.Enter); }
+                if (Cfg.Minimal) { lm.raycastTarget = true; lm.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (LayoutOptions.Unified) LayoutOptions.OpenFromMenu(); else LayoutMode.Enter(); }); }
                 y += 44f;
             }
             var back = Kit.Text(_nav, "Back", "Back", Fonts.Bold, 20f, Theme.C(_t.dim)); back.rectTransform.At(0, y + 18, 80, 30); back.alignment = TextAlignmentOptions.MidlineLeft;
