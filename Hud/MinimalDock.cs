@@ -90,8 +90,6 @@ namespace Jatify.UI
                 Kit.Img(_power, "Line", Kit.Circle(), Theme.C(t.glassLine), false).rectTransform.At(14f, -5f, 44f, 44f);
                 Kit.Img(_power, "Fill", Kit.Circle(), Theme.C(t.glass), false).rectTransform.At(15f, -4f, 42f, 42f);
             }
-            var div = Kit.Img(_power, "Divider", null, new Color(1f, 1f, 1f, 0.18f)); div.rectTransform.At(0f, 8f, 1f, 30f);
-            div.enabled = !LayoutStore.Placed("power") && !Layout.On("power", "panel");   // it parts the power from the bar beside it: moved away or in its own panel, a stray line (user)
             _powerIcon = Kit.Img(_power, "Icon", null, Color.white, false); _powerIcon.rectTransform.At(19f, 0f, 34f, 34f); _powerIcon.preserveAspect = true;
             _powerCd = Kit.Img(_power, "Cooldown", Kit.Circle(), new Color(0f, 0f, 0f, 0.6f), false); _powerCd.rectTransform.At(19f, 0f, 34f, 34f);
             _powerCd.type = Image.Type.Filled; _powerCd.fillMethod = Image.FillMethod.Radial360; _powerCd.fillOrigin = (int)Image.Origin360.Top; _powerCd.fillClockwise = false;
