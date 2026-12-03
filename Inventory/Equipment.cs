@@ -361,7 +361,9 @@ namespace Jatify.UI
             if (ModsCount == 0 && _page == 3) _page = 0;
             if (_mods != null && _mods.gameObject.activeSelf != (_page == 3)) _mods.gameObject.SetActive(_page == 3);
             if (_doll.gameObject.activeSelf != (_page == 0)) _doll.gameObject.SetActive(_page == 0);
-            _skills.Down(Pov.Drives ? PovGemsH - PovGemsUp + 34f : 0f);
+            float skillsDy = Pov.Drives ? PovGemsH - PovGemsUp + 34f : -36f;   // without PoV's gem board: up into the room the old tab row left empty (user's screenshot)
+            _skills.Down(skillsDy);
+            _skills.Fit(InventoryStyle.CharHeight - 67f - 76f - skillsDy - 8f);   // the window's end, less this page's top (frame y 67) and the list's own (76)
             bool frozen = Pov.SkillsFrozen;
             _skills.Show(_onSkills && !frozen, p);
             if (Pov.Drives)

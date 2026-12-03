@@ -35,11 +35,17 @@ namespace Jatify.UI
 
         private readonly GameObject _sortBtn;
         // moved down by dy (Path of Valheiman's gem board sits above the list)
-        private float _dy = -1f;
+        private float _dy = -1f, _h = 344f;   // -1: not placed yet
+        // as tall as the Character window leaves under its top: the list ran out of the window's bottom, over its tabs (user)
+        internal void Fit(float h)
+        {
+            h = Mathf.Max(60f, h); if (Mathf.Approximately(h, _h)) return; _h = h;
+            _root.At(0, 76 + (_dy == -1f ? 0f : _dy), 240, _h);
+        }
         internal void Down(float dy)
         {
             if (dy == _dy) return; _dy = dy;
-            _root.At(0, 76 + dy, 240, 344); ((RectTransform)_sortBtn.transform).At(150, 44 + dy, 90, 26);
+            _root.At(0, 76 + dy, 240, _h); ((RectTransform)_sortBtn.transform).At(150, 44 + dy, 90, 26);
         }
         private static string Name(Skills.Skill s) => Localization.instance.Localize("$skill_" + s.m_info.m_skill.ToString().ToLower());
 
