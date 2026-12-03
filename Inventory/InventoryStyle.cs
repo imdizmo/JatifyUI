@@ -396,7 +396,7 @@ namespace Jatify.UI
         internal static Vector2 CellDesign(int x, int y)
         {
             if (y == 0) return new Vector2(x * Pitch, 0f);
-            if (y < SpecialRows.Start) return new Vector2(x * Pitch, (0f) + (y - 1) * Pitch);   // Minimal: the bag in the action bar's place
+            if (y < SpecialRows.Start) return new Vector2(x * Pitch, HotH + (y - 1) * Pitch);   // the bag rows, under the hotbar row
             int band = y - SpecialRows.Start;
             if (!SpecialRows.On && !Es.Drives) return new Vector2(x * Pitch, BeltTop - 123f + band * Pitch);   // AzuEPI's equipment / quick cells: rows under the grid, lined up with it
             if (BeltRows && Strip) return new Vector2(19f - 285f + StripX(band, x), BeltTop - 123f + BeltLabel);   // one strip across the panel: Tools, Food, Meads (user)
@@ -410,8 +410,11 @@ namespace Jatify.UI
         // three columns under the equipment once more rows would make them overlap it.
         private static int InvRows => SpecialRows.Start - 1;                                             // rows under the action bar
         private const float BagLift = 30f;   // the bag closer under the action bar (user: the gap was too wide)
-        private static float BagTop => 123f;   // Minimal: no action bar row in the window, the bag starts where it was
-        private static float BeltTop => Mathf.Max(240f - BagLift + InvRows * Pitch - 7f, Strip ? CharBottom : 0f) + (UnderBag ? 14f : 30f);
+        // the hotbar's eight slots are the window's first row, a little apart from the bag (user: on the HUD only, how items get
+        // onto it was not intuitive); the HUD's bar still takes drops
+        private static float HotH => Pitch + 14f;
+        private static float BagTop => 123f + HotH;   // the first bag row
+        private static float BeltTop => Mathf.Max(240f - BagLift + HotH + InvRows * Pitch - 7f, Strip ? CharBottom : 0f) + (UnderBag ? 14f : 30f);
         // the strip (user: the bottom was mostly empty): all twelve under both columns, 64 apart, a 15 px gap between the groups; only
         // with the gear column shown (narrow, it is too wide: the two rows under the grid instead)
         // the strip across both columns, unless Tools / Food / Meads fit under the bag beside a tall left column (ExtraSlots' rows
@@ -457,7 +460,7 @@ namespace Jatify.UI
             if (_frame == null || !Bags.Any || Time.unscaledTime < _bagsAt) return;
             _bagsAt = Time.unscaledTime + 0.25f;
             Bags.Worn(Player.m_localPlayer, _worn);
-            float lastRow = 240f - BagLift - 32f + (InvRows - 1) * Pitch;
+            float lastRow = 240f - BagLift + HotH - 32f + (InvRows - 1) * Pitch;
             for (int i = 0; i < Mathf.Max(_worn.Count, _bagTabs.Count); i++)
             {
                 if (i >= _bagTabs.Count)
@@ -835,7 +838,7 @@ namespace Jatify.UI
             if (_beltLine == null || _beltsLaid == key) return;
             _beltsLaid = key;
             for (int i = 0; i < _beltLabels.Count; i++) { var l = _beltLabels[i]; const bool on = false; if (l != null && l.gameObject.activeSelf != on) l.gameObject.SetActive(on); }   // ExtraSlots: its quick and food slots under Tools and Food, our meads beside them   // AzuEPI: its cells carry their own names
-            float lastRow = 240f - BagLift - 32f + (InvRows - 1) * Pitch;
+            float lastRow = 240f - BagLift + HotH - 32f + (InvRows - 1) * Pitch;
             if (MinTabs) { _trash?.MoveTo(BagX + BagW - 1f, 46f + 66f * 4); if (_keyTab != null) _keyTab.At(BagX + BagW - 1f, 46f + 66f * 3, 52, 60); }   // under PoV's three, down the Bag's edge
             else _trash?.MoveTo(285f + MinGridDx + 8f * Pitch - Gap - 60f, Azu.Drives ? PanelBottom - 32f - 8f : TrashTop - 32f);   // Minimal: under the grid, in the Bag window
             for (int i = 0; i < 2; i++)
@@ -1076,8 +1079,8 @@ namespace Jatify.UI
             foreach (Transform c in _for.m_playerGrid.m_gridRoot)
             {
                 var el = c.GetComponent<InventoryElement>(); var lk = c.Find("jatify-lock")?.GetComponent<Image>();
-                if (el != null && (el.Position.y == 0 || !azu && el.Position.y >= SpecialRows.Start && el.Position.y < SpecialRows.Start + SpecialRows.Count))
-                {   // Minimal: the action bar and Food / Tools / Meads are the HUD's bars (they take drops while the window is open)
+                if (el != null && !azu && el.Position.y >= SpecialRows.Start && el.Position.y < SpecialRows.Start + SpecialRows.Count)
+                {   // Food / Tools / Meads are the HUD's bars (they take drops while the window is open)
                     if (c.gameObject.activeSelf) c.gameObject.SetActive(false);
                     continue;
                 }
