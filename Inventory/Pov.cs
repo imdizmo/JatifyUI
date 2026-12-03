@@ -760,12 +760,17 @@ namespace Jatify.UI
             }
             if (have.gameObject.activeSelf != on) have.gameObject.SetActive(on);
         }
+        private static float _a2w(UnityEngine.RectTransform cell) { cell.GetWorldCorners(_a); return _a[2].x - _a[0].x; }
         private static void Label(UnityEngine.RectTransform cell, bool show)
         {
             int i = cell.GetSiblingIndex() + 1; if (i >= _sheet.childCount) return;
             var l = _sheet.GetChild(i) as UnityEngine.RectTransform; if (l == null || l.name != "Label" || !l.gameObject.activeSelf) return;
             var gr = l.GetComponent<UnityEngine.UI.Graphic>(); if (gr != null && gr.enabled != show) gr.enabled = show;
             if (!show) return;
+            // its key in the width of its slot: at full size the keys of neighbouring slots ran into one another (user's screenshot)
+            var tx = gr as TMPro.TMP_Text;
+            if (tx != null && !tx.enableAutoSizing) { tx.fontSizeMax = UnityEngine.Mathf.Min(tx.fontSize, 9f); tx.fontSizeMin = 4f; tx.enableAutoSizing = true; tx.textWrappingMode = TMPro.TextWrappingModes.NoWrap; }
+            { float wantW = (_a2w(cell)) / UnityEngine.Mathf.Max(0.0001f, l.lossyScale.x); if (UnityEngine.Mathf.Abs(l.sizeDelta.x - wantW) > 0.5f) l.sizeDelta = new UnityEngine.Vector2(wantW, l.sizeDelta.y); }
             // as faint as its cell (Over sets that from the window the cell sits on): the key labels stood alone over a hidden Bag (user)
             var from = cell.GetComponent<UnityEngine.CanvasGroup>(); float seen = from != null ? from.alpha : 1f;
             var cg = l.GetComponent<UnityEngine.CanvasGroup>() ?? l.gameObject.AddComponent<UnityEngine.CanvasGroup>(); if (cg.alpha != seen) cg.alpha = seen;

@@ -569,12 +569,20 @@ namespace Jatify.UI
         // switch its extra row (ammo, utility, keys) under the doll's small slots
         private static RectTransform PovSpot(string name) => null;   // the single panel had places for these; the windows show PoV's own tabs
         private static readonly Dictionary<int, RectTransform> _povCells = new Dictionary<int, RectTransform>();
+        // a cell PoV stopped showing (a slot locked again): its box goes a moment later
+        private static readonly Dictionary<int, float> _povCellAt = new Dictionary<int, float>();
+        internal static void PovCellsTidy() { foreach (var kv in _povCells) if (kv.Value != null && kv.Value.gameObject.activeSelf && (!_povCellAt.TryGetValue(kv.Key, out var at) || Time.unscaledTime - at > 1.5f)) kv.Value.gameObject.SetActive(false); }
         private static RectTransform PovCell(int row, int col)
         {
             if (_frame == null) return null;
             if (!_bagShown) return null;   // the Bag is hidden (Tab) while the Character window is up: its cells go with it (user: they stayed, floating)
             int key = row * 8 + col;
-            if (!_povCells.TryGetValue(key, out var rt) || rt == null) _povCells[key] = rt = Kit.Node(_frame, "pov-cell");
+            if (!_povCells.TryGetValue(key, out var rt) || rt == null)
+            {   // our slot's box under its cell: its own empty cells are all but unseen, and the other mods' rows are boxes (user: one look)
+                _povCells[key] = rt = Kit.Node(_frame, "pov-cell");
+                var box = Kit.Panel(rt, "Box", Theme.C(Plugin.Instance.ThemeData.raised), 9); box.rectTransform.Fill(); box.raycastTarget = false;
+            }
+            _povCellAt[key] = Time.unscaledTime; if (!rt.gameObject.activeSelf) rt.gameObject.SetActive(true);
             return rt.At(285f + (MinGridDx) + col * Pitch, GridBottom - 32f + 12f + PovLabel + row * (PovLabel + Slot), Slot, Slot);   // - 32: frame pixels, as the other mods' rows (CellDesign); they sat 32 lower and ran out of the window   // Minimal: in the Bag window, between the grid and its bottom row
         }
         // Minimal with Path of Valheiman: its food, potion and tool cells take two labelled rows under the grid, so the Bag
@@ -856,6 +864,7 @@ namespace Jatify.UI
                 FateWoven.Share(InventoryGui.instance);
                 bool open = FateWoven.Open; if (open != _fwLit) { _fwLit = open; Tint(_fwTab, open); }
             }
+            if (Pov.Drives) PovCellsTidy();
             int key = SpecialRows.Start * 4 + (Folded ? 1 : 0) + (Narrow ? 2 : 0) + Mathf.RoundToInt(EsBelow) * 1000 + (UnderBag ? 1 << 24 : 0) + EdgeFirst * (1 << 25);   // ExtraSlots adding a row under the doll moves the strip; a tab more on the Bag's edge moves the ones under it
             if (_beltLine == null || _beltsLaid == key) return;
             _beltsLaid = key;

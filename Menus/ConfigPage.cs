@@ -196,7 +196,7 @@ namespace Jatify.UI
         private const string ColoursSection = "Colours";
         // token, label, help, then swatches: Jatify's default first, then a few that suit the game; the wheel tile opens the
         // picker for any other colour.
-        private static readonly (string token, string label, string help, string[] swatches)[] ColourRows =
+        internal static readonly (string token, string label, string help, string[] swatches)[] ColourRows =
         {
             ("accent", "Accent", "Buttons, switches, highlights and the selection mark.", new[] { "#EC8219", "#22D67E", "#4DA3FF", "#E5484D", "#B57EDC", "#E8C547" }),
             ("glass", "Panels", "The see-through fill behind every window.", new[] { "#262323C5", "#141416EB", "#1E2A33D0", "#2B2118D8", "#000000E0", "#33333BC0" }),

@@ -259,6 +259,14 @@ namespace Jatify.UI
                     string tk = token, lb = label;
                     var btn = sw.gameObject.AddComponent<Button>(); btn.targetGraphic = swf;
                     btn.onClick.AddListener(() => ColourPicker.Show(_root, _t, tk, lb, tk == "glass", v => { Plugin.Instance.SetColour(tk, v); _t = Plugin.Instance.ThemeData; Fill(); }));
+                    {   // the ready-made ones, as the settings page had them: a click sets it
+                        float sx = 400f;
+                        foreach (var row in ConfigPage.ColourRows) if (row.token == token) foreach (var ready in row.swatches)
+                        {
+                            string rv = ready; var (rs, rf) = Kit.Box(_content, "Ready", Theme.C(ready), Theme.C(_t.line2), 6); rs.rectTransform.At(sx, y + 5, 20, 20); rs.raycastTarget = true; sx += 26f;
+                            rs.gameObject.AddComponent<Button>().onClick.AddListener(() => { Plugin.Instance.SetColour(tk, rv); _t = Plugin.Instance.ThemeData; Fill(); });
+                        }
+                    }
                     y += 34f;
                 }
                 y = Note("The whole UI uses these: there is one accent, one panel fill and one text colour, not one per kind of piece.", y, w);
