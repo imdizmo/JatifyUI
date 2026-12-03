@@ -18,32 +18,35 @@ namespace Jatify.UI
         private static void FreePictures() { foreach (var sp in _pictures) if (sp != null) { Object.Destroy(sp.texture); Object.Destroy(sp); } _pictures.Clear(); }
 
         private const string Notes =
-@"<b>Colours</b>
-- Press Esc, then Jatify UI, then Colours: the accent, panels, text, health, stamina and eitr, each with a few ready colours and a hex field.
-[colours]
-- The colour wheel on each row opens a picker for any other colour, with a slice of the UI drawn in it.
-- In a world, the picker's Preview closes the menu and opens your inventory: the real UI takes the colour each time you let go of the mouse. Apply keeps it; Cancel, or closing the inventory, puts the old one back.
-- This is a first look: the colours get a bigger rework in the next update.
+@"<b>Arrange it yourself</b>
+- Press Esc, then Jatify UI, then the orange Layout mode button. Every part of the HUD and every window is a piece: drag it, resize it, hide it or reset it.
+[layout]
+- Click a piece for its options: bar length and thickness, slot size and columns, the minimap, compass, buffs and nameplates.
+- Minimal and Classic are now two ready-made layouts of the same UI. Start from either, copy one from another character, or copy and paste one as text.
+- Each character keeps its own layout.
+
+<b>Settings</b>
+- Esc, then Jatify UI opens one settings window: General, each kind of piece, Keys, Colours and Server.
+[settings]
+- Changing a key works again.
+
+<b>Inventory</b>
+- Three windows: Bag, Character and Crafting. Tab opens the Bag and Crafting, K the Character window.
+[bag]
+- The hotbar's eight slots are the Bag's first row.
+- Compact or Roomy sets the size of all three windows.
+- The key pouch, the trash and other mods' slots are tabs on the Bag's edge.
 
 <b>HUD</b>
-- The key hints at the bottom right stack at the screen's right edge, no longer above the action bar.
-[hints]
-- Looking at a chest, its card opens up and right from the crosshair.
-- The building card sits above the right-hand slots, clear of the key hints.
-- Pause screens also hide what other mods add to Valheim's HUD.
-
-<b>Windows</b>
-- Split stack and Valheim's yes / no popups are Jatify cards now, and so are other mods' that use them (Fate Woven's tips, Quick Stack Store's trash prompt).
-[split]
-
-<b>Menus</b>
-- Continue lights up on hover like the other entries, and the lists on the Jatify UI and Mods pages slide and light up the same way.
+- Health, stamina and eitr as thick bars with the name and number inside. A switch gives slim bars.
+- Food buffs can show the time left as a number.
 
 <b>Other mods</b>
-{FateWoven}Fate Woven: a tab on the inventory's left edge opens its panel. Its panel and a chest take turns in crafting's spot. Its ability bar sits above the health bars and stays there while you build, repair or open the inventory.
-{p0kahontazz.advancedbackpacks}Advanced_Backpacks: crafting and the character panel stay while you wear one of its backpacks. Crafting from chests never takes one of its backpacks, and the trash won't destroy one that still holds items.
-{org.bepinex.plugins.backpacks}Backpacks: your pack waits for its tab instead of opening with the inventory; the tab closes it again. A line joins a bag's tab to its open panel; Backpacks' and RustyBags' bags show their icon and a close button there.
-- Mod authors get more ways to fit in with Jatify: see For mod authors in the README.
+{treextr.pathofvalheiman}Path of Valheiman: its slots, skill gems, character sheet, Salvage and Enchant sit inside our windows, and its food, potions, arrows and tools in our HUD bars.
+{FateWoven}Fate Woven: its tab is on the Bag's edge. It works together with Path of Valheiman.
+{shudnal.ExtraSlots}ExtraSlots: its quick and food rows sit inside the Bag window, with the key above each slot.
+{Azumatt.AzuExtendedPlayerInventory}AzuExtendedPlayerInventory: its quick slots are a row in the Bag window like the other mods'.
+- Mod authors can add their own action bars: see For mod authors in the README.
 
 These notes are always there: press Esc, What's new! on the world card.
 

@@ -32,6 +32,10 @@ set up in *Layout mode* (see *Make it your own*). Two ready-made layouts come wi
 screen, one hotbar, your tools on Alt) and *Classic* (the look up to 0.4.0). Each character keeps its own layout, and
 the first time a character loads you choose where to start. The pictures below show Classic where the two differ.
 
+![The Minimal layout: thick bars, one hotbar, food and meads beside it](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/hud-minimal.webp)
+
+![Minimal's Bag and Crafting windows](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/inventory-minimal.webp)
+
 ![The inventory and crafting panel](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/inventory.webp)
 
 ---
@@ -297,7 +301,7 @@ Seven tabs beside your inventory:
   settings* opens a searchable page with the rest.
 - **Mods:** a searchable page for every other mod's settings.
 
-![The Jatify UI settings page](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/settings.webp)
+![The Jatify UI settings window](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/settings.webp)
 
 ### 9. Writing
 
@@ -343,6 +347,9 @@ Most of these can be changed under *Keys* in the Jatify UI settings window; Ctrl
     - *Compact* or *Roomy* sets the size of the Bag, Character and Crafting windows.
     - Start again from the *Minimal* or *Classic* preset at any time, copy a layout from another character, or copy
       and paste one as text to share it. *Reset all* asks twice.
+
+![Layout mode: every piece a named box, with the hotbar's options open](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/layout.webp)
+
 - **Settings** are saved in `BepInEx/config/jatify.ui.cfg`. Change them in the *Jatify UI* window in the pause menu,
   in a BepInEx configuration manager, or in the file.
 - **Typeface and text size** for the whole UI are under *General* in that window.
