@@ -81,6 +81,7 @@ namespace Jatify.UI
         private static bool HeaderCopied { get { if (!_copied) { var p = InventoryGui.instance != null ? InventoryGui.instance.transform.Find("root/WildcardFateWovenPanel/JatifyHeader") : null; _copied = p != null; } return _copied; } }
         private static void Release()
         {
+            if (_grown && InventoryGui.instance != null && InventoryGui.instance.m_crafting != null) { InventoryGui.instance.m_crafting.sizeDelta = _small; _grown = false; }   // its own size back before anything of ours measures or restyles it
             foreach (var kv in _held) if (kv.Key != null && kv.Key.localScale.sqrMagnitude < 0.0001f) kv.Key.localScale = kv.Value;
             _held.Clear();
         }
@@ -98,10 +99,20 @@ namespace Jatify.UI
             if (_cg != null && _hid) { _cg.alpha = 1f; _cg.blocksRaycasts = true; _cg.interactable = true; }
             _hid = false; _shown = null;
         }
+        private static bool _grown; private static Vector2 _small;
         internal static void Share(InventoryGui g)
         {
             if (g == null) return;
             if (Open) Hold(g, false); else { if (_held.Count > 0) Release(); Title(g); }
+            // its panel was laid out for the wide crafting window; in the small one its Runes tab wrapped and overlapped (user). While
+            // its panel is open the window's frame, which it docks to, is the wide one's size (670 x 818 against 540 x 520)
+            // (it measures the crafting window itself, so that is what grows; everything in it is out of sight meanwhile)
+            if (g.m_crafting != null)
+            {
+                bool wide = Open && Cfg.Compact;
+                if (wide && !_grown) { _small = g.m_crafting.sizeDelta; _grown = true; }
+                if (_grown) { var want = wide ? new Vector2(642f, 790f) : _small; if (g.m_crafting.sizeDelta != want) g.m_crafting.sizeDelta = want; if (!wide) _grown = false; }
+            }
             if (g.m_container == null) return;
             bool up = g.m_container.gameObject.activeInHierarchy;
             object now = !up ? null : (object)Cur(g) ?? Grid(g)?.GetInventory();

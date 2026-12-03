@@ -314,19 +314,19 @@ namespace Jatify.UI
             }
             n += _modUp.Count;
             // slim bars in the health block (Vitals), the game's gauges first, then other mods' bars
-            _minKs.Clear(); _minTints.Clear(); int i = 0;
+            _minKs.Clear(); _minTints.Clear(); _minNames.Clear(); _minVals.Clear(); int i = 0;
             foreach (var g in _gaugeSrc)
             {
                 if (!up(g) || i >= MaxGauges) continue;
-                float k;
-                if (g.label == "ADRENALINE") { float max = pl.GetMaxAdrenaline(); k = max > 0f ? pl.GetAdrenaline() / max : 0f; }   // from the player: Valheim's bar is off at 0
+                float k; int shown = -1;   // the number in the bar (thick bars): what the gauge holds; a mod's panel gives none
+                if (g.label == "ADRENALINE") { float max = pl.GetMaxAdrenaline(); k = max > 0f ? pl.GetAdrenaline() / max : 0f; shown = Mathf.CeilToInt(pl.GetAdrenaline()); }   // from the player: Valheim's bar is off at 0
                 else { var bar = g.bar.transform.Find("bar") as RectTransform; var area = (RectTransform)g.bar.transform; k = bar != null && area.rect.width > 0f ? bar.rect.width / area.rect.width : 0f; }
-                _minKs.Add(k); _minTints.Add(_emberC); i++;
+                _minKs.Add(k); _minTints.Add(_emberC); _minNames.Add(g.label); _minVals.Add(shown); i++;
             }
-            foreach (var (mb, v, mx) in _modUp) { _minKs.Add(Mathf.Clamp01(v / mx)); _minTints.Add(mb.Colour); }
-            _min.Gauges(_minKs, _minTints);
+            foreach (var (mb, v, mx) in _modUp) { _minKs.Add(Mathf.Clamp01(v / mx)); _minTints.Add(mb.Colour); _minNames.Add(mb.Label); _minVals.Add(Mathf.CeilToInt(v)); }
+            _min.Gauges(_minKs, _minTints, _minNames, _minVals);
         }
-        private readonly List<float> _minKs = new List<float>(); private readonly List<Color> _minTints = new List<Color>(); private const int MaxGauges = 3;   // what the health block has room for
+        private readonly List<float> _minKs = new List<float>(); private readonly List<Color> _minTints = new List<Color>(); private readonly List<string> _minNames = new List<string>(); private readonly List<int> _minVals = new List<int>(); private const int MaxGauges = 3;   // what the health block has room for
 
         // EpicLoot's set-ability keys (Shield Throw T, ...): it adds them to Valheim's combat hints, which we hide, only
         // while the ability can be used; shown here as keycaps above the right-hand hints, read every half second

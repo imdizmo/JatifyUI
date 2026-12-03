@@ -367,6 +367,11 @@ namespace Jatify.UI
                 if (wide && col == 1) { y += rh + 2f; col = 0; }   // a wide pair starts its own row
                 float cx = x + col * (half + 12f), cw = wide ? w : half;
                 a.rectTransform.At(cx, y, cw, rh); v.rectTransform.At(cx, y, cw, rh);
+                if (wide && Kit.W(a) + Kit.W(v) + 10f > w)
+                {   // a sentence, not a number (a set's bonus): under its label, wrapped across the card, instead of running out of its left side (user)
+                    v.font = Fonts.Medium; v.fontSize = fs - 1f; v.color = Theme.C(_t.text); v.alignment = TextAlignmentOptions.TopLeft; v.textWrappingMode = TextWrappingModes.Normal;
+                    float h = v.GetPreferredValues(v.text, w, 0f).y; v.rectTransform.At(cx, y + rh, w, h); y += h;
+                }
                 var sep = Kit.Img(_root, "Line", null, new Color(1f, 1f, 1f, 0.05f)); sep.rectTransform.At(cx, y + rh + 1, cw, 1);
                 if (wide || col == 1) { y += rh + 2f; col = 0; } else col = 1;
             }

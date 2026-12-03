@@ -130,7 +130,7 @@ namespace Jatify.UI
         private static void Active(RectTransform rt, bool on) { if (rt != null && rt.gameObject.activeSelf != on) rt.gameObject.SetActive(on); }
 
         // the fill of each gauge that is up, in order: they share eitr's row (together), or their own piece's
-        internal void Gauges(List<float> ks, List<Color> tints)
+        internal void Gauges(List<float> ks, List<Color> tints, List<string> names, List<int> vals)
         {
             bool eitr = _together && _ei.Shown; int cells = ks.Count + (eitr ? 1 : 0);
             float gap = 6f, total = _rowShape.Vertical ? _lastRow.height : _lastRow.width, each = cells > 0 ? (total - gap * (cells - 1)) / cells : total; int c = 0;
@@ -138,7 +138,7 @@ namespace Jatify.UI
             for (int i = 0; i < _gauge.Length; i++)
             {
                 bool on = i < ks.Count; _gauge[i].Show(on);
-                if (on) { _gauge[i].Place(Cell(c++ * (each + gap), each)); _gauge[i].Set(ks[i]); _gauge[i].Tint(tints[i]); }
+                if (on) { _gauge[i].Place(Cell(c++ * (each + gap), each)); _gauge[i].Set(ks[i]); _gauge[i].Tint(tints[i]); _gauge[i].Gauge(names[i], vals[i]); }
             }
         }
         private Rect Cell(float at, float len) => _rowShape.Vertical ? new Rect(_lastRow.x, _lastRow.y + at, _lastRow.width, len) : new Rect(_lastRow.x + at, _lastRow.y, len, _lastRow.height);
@@ -165,12 +165,11 @@ namespace Jatify.UI
                 {   // the old Classic HUD's bar (user): an outline, the name at the left and the number at the right, inside it
                     var ring = Kit.Img(_track, "Line", Kit.Ring(Mathf.RoundToInt(r.height / 2f)), Theme.C(Plugin.Instance.ThemeData.glassLine), false); ring.type = Image.Type.Sliced; ring.rectTransform.Fill();
                     float fs = Mathf.Min(s.Text, Mathf.Max(7f, r.height - 4f));
-                    if (name != "Gauge")
-                    {
-                        _label = Kit.Text(_track, "Label", name == "Health" ? "HP" : name == "Stamina" ? "ST" : "EITR", Fonts.Mono, fs - 1f, new Color(1f, 1f, 1f, 0.75f)); _label.characterSpacing = 6f;
-                        _label.alignment = TextAlignmentOptions.MidlineLeft; Inside(_label.rectTransform, 0f, 9f, 80f);
+                    {   // a gauge's name comes with its value (Gauge)
+                        _label = Kit.Text(_track, "Label", name == "Health" ? "HP" : name == "Stamina" ? "ST" : name == "Eitr" ? "EITR" : "", Fonts.Mono, fs - 1f, new Color(1f, 1f, 1f, 0.75f)); _label.characterSpacing = 6f;
+                        _label.alignment = TextAlignmentOptions.MidlineLeft; _label.textWrappingMode = TextWrappingModes.NoWrap; _label.overflowMode = TextOverflowModes.Ellipsis; Inside(_label.rectTransform, 0f, 9f, name == "Gauge" ? 110f : 80f);
                     }
-                    if (number && s.Numbers)
+                    if ((number || name == "Gauge") && s.Numbers)
                     {
                         _num = Kit.Text(_track, "Number", "", Fonts.Mono, fs, Color.white); _num.richText = true; _num.textWrappingMode = TextWrappingModes.NoWrap;
                         _num.alignment = TextAlignmentOptions.MidlineRight; Inside(_num.rectTransform, 1f, -8f, 120f);
@@ -190,6 +189,14 @@ namespace Jatify.UI
             private readonly bool _inside;
             // a text inside the bar, held to one end of it (the bar's length changes: gauges share a row)
             private static void Inside(RectTransform rt, float end, float x, float w) { rt.anchorMin = new Vector2(end, 0f); rt.anchorMax = new Vector2(end, 1f); rt.pivot = new Vector2(end, 0.5f); rt.anchoredPosition = new Vector2(x, 0f); rt.sizeDelta = new Vector2(w, 0f); }
+            // a gauge's name and what it holds, inside the bar (thick bars): adrenaline, a mod's shield
+            private string _gName; private int _gVal = int.MinValue;
+            internal void Gauge(string name, int val)
+            {
+                if (!_inside) return;
+                if (_label != null && !ReferenceEquals(name, _gName)) { _gName = name; _label.text = name ?? ""; }
+                if (_num != null && val != _gVal) { _gVal = val; _num.text = val < 0 ? "" : val.ToString(); }
+            }
             internal void Tint(Color c) { if (_fill.color != c) _fill.color = c; }
             private Image _res; private float _resK;
             internal void Reserve(float k)
