@@ -253,7 +253,15 @@ namespace Jatify.UI
                 if (en != null)
                 {
                     Sprite enIcon = null; var eim = en.transform.Find("Image")?.GetComponent<Image>(); if (eim != null) enIcon = eim.sprite;
-                    _enchant = Pill(c, en, enIcon, "Enchant", new Vector2(-110f, -46f), 108f).line;
+                    var enPill = Pill(c, en, enIcon, "Enchant", m ? _repairAt + new Vector2(0f, -66f) : new Vector2(-110f, -46f), 108f); _enchant = enPill.line;
+                    if (m)
+                    {   // the small window: a tab on its left edge under Repair's (user: it lay over the item's card)
+                        var et = (RectTransform)en.transform;
+                        _l.Rect(et, r => { r.anchorMin = r.anchorMax = r.pivot = new Vector2(0f, 1f); r.anchoredPosition = _repairAt + new Vector2(0f, -66f); r.sizeDelta = new Vector2(52f, 60f); });
+                        var eclip = Kit.Node(et, "Clip").Fill(); _l.Own(eclip); eclip.gameObject.AddComponent<RectMask2D>();
+                        var ef = enPill.line.rectTransform; ef.SetParent(eclip, false); ef.anchorMin = Vector2.zero; ef.anchorMax = Vector2.one; ef.offsetMin = Vector2.zero; ef.offsetMax = new Vector2(12f, 0f);
+                        enPill.icon.rectTransform.At(14, 18, 24, 24); enPill.text.gameObject.SetActive(false);
+                    }
                     if (g.m_repairPanel != null) foreach (Transform sib in g.m_repairPanel.parent) if (sib.name == g.m_repairPanel.name + "(Clone)") foreach (var gr in sib.GetComponentsInChildren<Graphic>(true)) _l.Off(gr);
                     Ves.ScrollTip(g.m_playerGrid.m_elementPrefab.GetComponent<UITooltip>()?.m_tooltipPrefab, _l);   // its scroll slot: our item tooltip
                     // its info panel's list scrolls at our speed (it's at 15 a wheel step: a crawl)
@@ -350,11 +358,13 @@ namespace Jatify.UI
                 _repair.text.color = can ? Color.white : Theme.C(_t.mute);
             }
             if (_repair.line != null) OnTop(_repair.line.transform.parent.GetComponent<Canvas>());   // Unity drops it while the pill is hidden
-            if (_enchant != null) OnTop(_enchant.transform.parent.GetComponent<Canvas>());
+            if (_enchant != null) OnTop(_enchant.GetComponentInParent<Canvas>());
             if (_enchant != null && _for.m_repairButton != null)
-            {
-                var er = (RectTransform)_enchant.transform.parent; float x = _for.m_repairButton.gameObject.activeSelf ? -110f : -4f;
-                if (er.anchoredPosition.x != x) er.anchoredPosition = new Vector2(x, -46f);
+            {   // beside Repair in the large window's header; under Repair's tab on the small window's edge, in its place while Repair is away
+                bool rep = _for.m_repairButton.gameObject.activeSelf, tab = _enchant.transform.parent.name == "Clip";
+                var er = (RectTransform)(tab ? _enchant.transform.parent.parent : _enchant.transform.parent);
+                var want = tab ? _repairAt + new Vector2(0f, rep ? -66f : 0f) : new Vector2(rep ? -110f : -4f, -46f);
+                if (er.anchoredPosition != want) er.anchoredPosition = want;
             }
             if (Pov.Drives) PovSalvage();
             Plugin.Timed("crafting.card", () => _card?.Tick());

@@ -378,7 +378,7 @@ namespace Jatify.UI
                 if (_gemNote.gameObject.activeSelf != frozen) _gemNote.gameObject.SetActive(frozen);
             }
             bool lips = _lips.Count > 0;
-            if (_modsLip != null && _modsLip.activeSelf != ModsCount > 0) _modsLip.SetActive(ModsCount > 0);
+            if (_modsLip != null && _modsLip.activeSelf) _modsLip.SetActive(false);   // its tab is on the Bag's edge now (InventoryStyle)
             if (lips)
             {   // Minimal: the open lip in the window's glass, the others darker; no underline
                 var open = Theme.C(_t.glass); var shut = new Color(open.r * 0.6f, open.g * 0.6f, open.b * 0.6f, open.a * 0.8f);   // the closed ones: the same glass, dimmer

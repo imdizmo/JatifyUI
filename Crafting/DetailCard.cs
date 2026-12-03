@@ -245,17 +245,26 @@ namespace Jatify.UI
             }
             if (scrolls.Count > 0)
             {   // the req chips' look: icon, name, how many you have
-                var l = Kit.Text(_root, "Label", "ENCHANT WITH", Fonts.Mono, 12.5f, Theme.C(_t.mute)); l.characterSpacing = 8f; l.rectTransform.At(18, y, 300, 16);
-                y += 22f;
+                var l = Kit.Text(_root, "Label", "ENCHANT WITH", Fonts.Mono, 12.5f, Theme.C(_t.mute)); l.characterSpacing = 8f; l.rectTransform.At(M ? 12 : 18, y, 300, 16); if (M) l.fontSize = 10f;
+                y += M ? 18f : 22f;
                 for (int i = 0; i < scrolls.Count && i < 2; i++)
                 {
                     var d = scrolls[i].GetComponent<ItemDrop>().m_itemData; int have = Ves.Count(scrolls[i]);
-                    var (chip, _) = Kit.Box(_root, "Scroll", Theme.C(_t.raised), Theme.C(_t.glassLine), 9); chip.rectTransform.At(18 + i * 183, y, 175, 45);
+                    var (chip, _) = Kit.Box(_root, "Scroll", Theme.C(_t.raised), Theme.C(_t.glassLine), 9);
+                    if (M)
+                    {   // the small card: the materials' chips (138 x 28: icon, name, how many you have at the right); the large ones ran out of the panel (user)
+                        chip.rectTransform.At(12 + i * 142, y, 138, 28);
+                        var mi = Kit.Img(chip.rectTransform, "I", d.GetIcon(), Color.white, false); mi.rectTransform.At(5, 4, 20, 20); mi.preserveAspect = true;
+                        var mn = Kit.Text(chip.rectTransform, "N", Localization.instance.Localize(d.m_shared.m_name), Fonts.Medium, 11.5f, Theme.C(_t.text)); mn.rectTransform.At(29, 0, 80, 28); mn.alignment = TextAlignmentOptions.MidlineLeft; mn.overflowMode = TextOverflowModes.Ellipsis; mn.textWrappingMode = TextWrappingModes.NoWrap;
+                        var mh = Kit.Text(chip.rectTransform, "H", have.ToString(), Fonts.Mono, 10.5f, have > 0 ? Theme.C(_t.accent) : Theme.SoftEmber(_t)); mh.alignment = TextAlignmentOptions.MidlineRight; mh.rectTransform.At(108, 0, 24, 28);
+                        continue;
+                    }
+                    chip.rectTransform.At(18 + i * 183, y, 175, 45);
                     var ic = Kit.Img(chip.rectTransform, "I", d.GetIcon(), Color.white, false); ic.rectTransform.At(8, 9.5f, 26, 26); ic.preserveAspect = true;
                     var nm = Kit.Text(chip.rectTransform, "N", Localization.instance.Localize(d.m_shared.m_name), Fonts.Medium, 15f, Theme.C(_t.text)); nm.rectTransform.At(42, 4, 127, 20); nm.overflowMode = TextOverflowModes.Ellipsis;
                     var hv = Kit.Text(chip.rectTransform, "H", $"have {have}", Fonts.Mono, 13f, have > 0 ? Theme.C(_t.mute) : Theme.SoftEmber(_t)); hv.rectTransform.At(42, 24, 127, 18);
                 }
-                y += 45f + 16f;
+                y += (M ? 28f : 45f) + (M ? 10f : 16f);
             }
             y = Table("DAMAGE & DEFENCE", damage, y);
             y = Table("STATS", stats, y + 6f);
