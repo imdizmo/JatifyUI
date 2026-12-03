@@ -20,7 +20,11 @@ namespace Jatify.UI
             + "|quiver,-1,0,0,1,1,0,0,tile=1,hideempty=0|pov-arrows,-1,0,0,1,1,0,0,tile=1,hideempty=0"
             + "|minimap,-1,0,0,1,1,0,0,size=174,coords=1,clock=1,wind=1|nameplates,-1,0,0,1,1,0,0,framed=1"
             + "|vitals,-1,0,0,1,1,0,0,labels=1|held,-1,0,0,1,1,0,0,show=1|hints-left,-1,0,0,1,1,0,0,show=1|hints-right,-1,0,0,1,1,0,0,show=1|key-bar,-1,0,0,1,1,0,0,show=1";
-        private const string Minimal = "v2|1|16|1|style:0";
+        // The default layout (the user's own arrangement, 2026-12-03): the health block just over the hotbar, the held item's
+        // name over it, the food icons at its left. A new character starts with it; Reset all and a piece's Reset go back to it.
+        internal const string Default = "v2|1|16|1|style:0"
+            + "|hints-left,6,16,-93,1,1,0,0|vitals,7,0,-80,1,1,0,0|held,7,0,-174,1,1,0,0|key-bar,7,0,-232,1,1,0,0|food-pips,7,-273.42,-176,1,1,0,0,size=36.71";
+        private const string Minimal = Default;
 
         // Once per character, when the update that made Classic a preset first loads it (data: its save's custom data, already
         // loaded into LayoutStore). A Classic character gets the Classic preset; a layout it saved while trying the Minimal

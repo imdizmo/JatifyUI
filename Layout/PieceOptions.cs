@@ -45,6 +45,7 @@ namespace Jatify.UI
             return s != null && s.opts.TryGetValue(key, out var v) ? o.Fit(v) : o.Def;
         }
         internal static bool On(string id, string key) => Opt(id, key) != 0f;
+        internal static bool Has(string id, string key) { var o = OptionsOf(id); for (int i = 0; i < o.Count; i++) if (o[i].Key == key) return true; return false; }
 
         internal static void SetOpt(string id, string key, float value)
         {

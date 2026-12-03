@@ -157,7 +157,7 @@ namespace Jatify.UI
                         }
                         y += 6f;
                     }
-                    Button(_content, "Reset this piece", 14, y, 150, 28, () => { LayoutMode.Step(); LayoutStore.Remove(pid); Layout.Reapply(pid); Layout.Changed(); Fill(); });
+                    Button(_content, "Reset this piece", 14, y, 150, 28, () => { LayoutMode.Step(); LayoutStore.Revert(pid); Layout.Reapply(pid); Layout.Changed(); Fill(); });
                     Button(_content, "Pick on screen", 172, y, 140, 28, () => LayoutMode.Select(pid)); y += 44f;
                 }
             }

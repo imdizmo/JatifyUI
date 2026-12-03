@@ -17,7 +17,7 @@ namespace Jatify.UI
 
         internal static void Load(Dictionary<string, string> data)
         {
-            _into = data; _undo.Clear(); Data = new LayoutData();
+            _into = data; _undo.Clear(); Data = Fresh();
             if (data == null || !data.TryGetValue(Key, out var json) || string.IsNullOrEmpty(json)) return;
             var d = LayoutData.Read(json);
             if (d != null) Data = d; else Log.Info("layout: unreadable, using defaults");
@@ -32,8 +32,12 @@ namespace Jatify.UI
         internal static void Set(PieceState s) { Remove(s.id); Data.pieces.Add(s); }
         internal static void Remove(string id) => Data.pieces.RemoveAll(s => s.id == id);
         internal static void Clear() => Data.pieces.Clear();
+        // the default layout (Presets.Default): a copy each time, its states are changed in place
+        private static LayoutData Fresh() => LayoutData.Read(Presets.Default) ?? new LayoutData();
+        // a piece back to its default: its state in the default layout, or none (where its owner puts it)
+        internal static void Revert(string id) { Remove(id); foreach (var s in Fresh().pieces) if (s.id == id) Data.pieces.Add(s); }
         // everything back to the defaults: places and options. Saved, and the UI built again: options only show after a rebuild (user)
-        internal static void Reset() { Push(); Clear(); Save(); Layout.Changed(); }
+        internal static void Reset() { Push(); Clear(); Data.pieces.AddRange(Fresh().pieces); Save(); Layout.Changed(); }
 
         // one undo step: the layout as it is now
         internal static void Push()

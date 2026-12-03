@@ -19,8 +19,9 @@ namespace Jatify.UI
 
         private struct Shape
         {
-            internal float Len, Thick, Text; internal bool Vertical, Flip, Numbers, Labels;
-            internal static Shape Of(string id) => new Shape { Len = Layout.Opt(id, "len"), Thick = Layout.Opt(id, "thick"), Text = Layout.Opt(id, "text"), Vertical = Layout.On(id, "vertical"), Flip = Layout.On(id, "flip"), Numbers = Layout.On(id, "numbers"), Labels = Layout.On(id, "labels") };
+            internal float Len, Thick, Text; internal bool Vertical, Flip, Numbers, Labels, Inside;
+            internal bool Pill => Inside && !Vertical;   // thick, the name and the number inside: the old Classic HUD's bars
+            internal static Shape Of(string id) => new Shape { Len = Layout.Opt(id, "len"), Thick = Layout.Opt(id, "thick"), Text = Layout.Opt(id, "text"), Vertical = Layout.On(id, "vertical"), Flip = Layout.On(id, "flip"), Numbers = Layout.On(id, "numbers"), Labels = Layout.On(id, "labels"), Inside = Layout.On(id, "inside") };
         }
         private static PieceOption[] ShapeOptions(bool block)
         {
@@ -29,6 +30,7 @@ namespace Jatify.UI
                 PieceOption.Slide("len", "Length", 400f, 160f, 800f), PieceOption.Slide("thick", "Thickness", 1f, 0.5f, 4f), PieceOption.Switch("vertical", "Vertical", false),
                 PieceOption.Switch("flip", "Fill from the other end", false), PieceOption.Switch("numbers", "Numbers", true), PieceOption.Slide("text", "Text size", 11.5f, 8f, 20f),
                 PieceOption.Switch("labels", "Names beside the bars (HP, ST)", false),
+                PieceOption.Switch("inside", "Thick bars, name and number inside", true),
             };
             if (block) { l.Add(PieceOption.Switch("together", "Keep the bars together", true)); l.Add(PieceOption.Switch("hideinv", "Hide with the inventory open", true)); }
             return l.ToArray();
@@ -36,19 +38,19 @@ namespace Jatify.UI
 
         // each meter's rect inside the block (health first, 6 px thick; the others 4), and the block's size.
         // Horizontal: stacked, under a 34 px strip for the number and the food icons. Vertical: side by side, the number on top.
-        internal static Rect[] Rects(int meters, float len, float thick, bool vertical, bool numbers, out Vector2 size)
+        internal static Rect[] Rects(int meters, float len, float thick, bool vertical, bool numbers, out Vector2 size, bool pill = false)
         {
-            var r = new Rect[Mathf.Max(0, meters)]; float at = 0f, gap = 6f;
+            var r = new Rect[Mathf.Max(0, meters)]; float at = 0f, gap = 6f, first = pill ? 18f : 6f, rest = pill ? 14f : 4f;
             if (!vertical)
             {
                 at = numbers ? 34f : 0f;
-                for (int i = 0; i < r.Length; i++) { float h = (i == 0 ? 6f : 4f) * thick; r[i] = new Rect(0f, at, len, h); at += h + gap; }
+                for (int i = 0; i < r.Length; i++) { float h = (i == 0 ? first : rest) * thick; r[i] = new Rect(0f, at, len, h); at += h + gap; }
                 size = new Vector2(len, r.Length == 0 ? 0f : at - gap + 2f);
             }
             else
             {
                 float top = numbers ? 20f : 0f;
-                for (int i = 0; i < r.Length; i++) { float w = (i == 0 ? 6f : 4f) * thick; r[i] = new Rect(at, top, w, len); at += w + gap; }
+                for (int i = 0; i < r.Length; i++) { float w = (i == 0 ? first : rest) * thick; r[i] = new Rect(at, top, w, len); at += w + gap; }
                 size = new Vector2(Mathf.Max(numbers ? 60f : 0f, r.Length == 0 ? 0f : at - gap), len + top);
             }
             return r;
@@ -65,8 +67,8 @@ namespace Jatify.UI
             if (_together)
             {
                 Layout.Forget("stamina"); Layout.Forget("eitr"); Layout.Forget("gauges");   // joined: those pieces are gone
-                var r = Rects(3, s.Len, s.Thick, s.Vertical, s.Numbers, out var size); Root.sizeDelta = size;
-                _hp = new Meter(Root, "Health", r[0], hpC, s, true); _st = new Meter(Root, "Stamina", r[1], stC, s, false); _ei = new Meter(Root, "Eitr", r[2], Theme.C(t.eitr), s, false);
+                var r = Rects(3, s.Len, s.Thick, s.Vertical, s.Numbers, out var size, s.Pill); Root.sizeDelta = size;
+                _hp = new Meter(Root, "Health", r[0], hpC, s, true); _st = new Meter(Root, "Stamina", r[1], stC, s, s.Pill); _ei = new Meter(Root, "Eitr", r[2], Theme.C(t.eitr), s, s.Pill);
                 for (int i = 0; i < _gauge.Length; i++) _gauge[i] = new Meter(Root, "Gauge", r[2], Theme.C(t.ember), s, false);
                 _lastRow = r[2]; _rowShape = s;
             }
@@ -78,7 +80,7 @@ namespace Jatify.UI
                 _stRoot = Kit.Node(parent, "Vitals-stamina"); _st = Single(_stRoot, "Stamina", stC, Shape.Of("stamina"), 4f, true);
                 _eiRoot = Kit.Node(parent, "Vitals-eitr"); _ei = Single(_eiRoot, "Eitr", Theme.C(t.eitr), Shape.Of("eitr"), 4f, true);
                 _gaugeRoot = Kit.Node(parent, "Vitals-gauges"); var gs = Shape.Of("gauges"); gs.Numbers = false;
-                var gr = Rects(1, gs.Len, gs.Thick * 4f / 6f, gs.Vertical, false, out var gsize); _gaugeRoot.sizeDelta = gsize; _lastRow = gr[0]; _rowShape = gs;
+                var gr = Rects(1, gs.Len, gs.Thick * 4f / 6f, gs.Vertical, false, out var gsize, gs.Pill); _gaugeRoot.sizeDelta = gsize; _lastRow = gr[0]; _rowShape = gs;
                 for (int i = 0; i < _gauge.Length; i++) _gauge[i] = new Meter(_gaugeRoot, "Gauge", gr[0], Theme.C(t.ember), gs, false);
             }
             if (_together) Layout.Name("vitals", "Health and stamina");
@@ -89,7 +91,7 @@ namespace Jatify.UI
         // a piece that is one meter: its root sized for it
         private static Meter Single(RectTransform root, string name, Color c, Shape s, float px, bool number)
         {
-            var r = Rects(1, s.Len, s.Thick * px / 6f, s.Vertical, s.Numbers, out var size); root.sizeDelta = size;
+            var r = Rects(1, s.Len, s.Thick * px / 6f, s.Vertical, s.Numbers, out var size, s.Pill); root.sizeDelta = size;
             return new Meter(root, name, r[0], c, s, number);
         }
 
@@ -116,8 +118,7 @@ namespace Jatify.UI
             _hp.Reserve(Look.Reserve("health") / maxH); _st.Reserve(Look.Reserve("stamina") / maxS); _ei.Reserve(maxE > 0f ? Look.Reserve("eitr") / maxE : 0f);
             int hp = Mathf.CeilToInt(p.GetHealth()), hpMax = Mathf.CeilToInt(p.GetMaxHealth());
             if (hp != _shownHp || hpMax != _shownMax) { _shownHp = hp; _shownMax = hpMax; _hp.Number($"{hp} <color=#FFFFFFB3>/ {hpMax}</color>"); }
-            if (!_together)
-            {
+            {   // shown where those bars carry a number: each its own piece, or thick bars
                 int st = Mathf.CeilToInt(p.GetStamina()), ei = Mathf.CeilToInt(p.GetEitr());
                 if (st != _shownSt) { _shownSt = st; _st.Number(st.ToString()); }
                 if (ei != _shownEi) { _shownEi = ei; _ei.Number(ei.ToString()); }
@@ -158,6 +159,22 @@ namespace Jatify.UI
                 _vertical = s.Vertical; _flip = s.Flip;
                 var track = Kit.Panel(parent, name, new Color(0f, 0f, 0f, 0.42f), Mathf.Min(r.width, r.height) / 2f); _track = track.rectTransform; _track.At(r.x, r.y, r.width, r.height);
                 _fill = Kit.Panel(_track, "Value", color, Mathf.Min(r.width, r.height) / 2f); var f = _fill.rectTransform; f.anchorMin = Vector2.zero; f.anchorMax = Vector2.one; f.offsetMin = f.offsetMax = Vector2.zero;
+                if (s.Pill)
+                {   // the old Classic HUD's bar (user): an outline, the name at the left and the number at the right, inside it
+                    var ring = Kit.Img(_track, "Line", Kit.Ring(Mathf.RoundToInt(r.height / 2f)), Theme.C(Plugin.Instance.ThemeData.glassLine), false); ring.type = Image.Type.Sliced; ring.rectTransform.Fill();
+                    float fs = Mathf.Min(s.Text, Mathf.Max(7f, r.height - 4f));
+                    if (name != "Gauge")
+                    {
+                        _label = Kit.Text(_track, "Label", name == "Health" ? "HP" : name == "Stamina" ? "ST" : "EITR", Fonts.Mono, fs - 1f, new Color(1f, 1f, 1f, 0.75f)); _label.characterSpacing = 6f;
+                        _label.alignment = TextAlignmentOptions.MidlineLeft; Inside(_label.rectTransform, 0f, 9f, 80f);
+                    }
+                    if (number && s.Numbers)
+                    {
+                        _num = Kit.Text(_track, "Number", "", Fonts.Mono, fs, Color.white); _num.richText = true; _num.textWrappingMode = TextWrappingModes.NoWrap;
+                        _num.alignment = TextAlignmentOptions.MidlineRight; Inside(_num.rectTransform, 1f, -8f, 120f);
+                    }
+                    _inside = true; return;
+                }
                 if (s.Labels && !s.Vertical && name != "Gauge")
                 {   // the Classic HUD's bar names, left of each bar
                     _label = Kit.Text(parent, name + "Label", name == "Health" ? "HP" : name == "Stamina" ? "ST" : "EITR", Fonts.Mono, Mathf.Min(s.Text, 11f), new Color(1f, 1f, 1f, 0.8f));
@@ -168,6 +185,9 @@ namespace Jatify.UI
                 if (s.Vertical) { float pw = Mathf.Max(parent.sizeDelta.x, r.xMax); _num.alignment = TextAlignmentOptions.Center; _num.rectTransform.At(0f, 0f, pw, 18f); _num.enableAutoSizing = true; _num.fontSizeMin = 6f; _num.fontSizeMax = s.Text; }   // inside the piece, shrinking to fit
                 else { _num.alignment = TextAlignmentOptions.MidlineRight; _num.rectTransform.At(r.xMax - 160f, r.y - 26f, 160f, 18f); }
             }
+            private readonly bool _inside;
+            // a text inside the bar, held to one end of it (the bar's length changes: gauges share a row)
+            private static void Inside(RectTransform rt, float end, float x, float w) { rt.anchorMin = new Vector2(end, 0f); rt.anchorMax = new Vector2(end, 1f); rt.pivot = new Vector2(end, 0.5f); rt.anchoredPosition = new Vector2(x, 0f); rt.sizeDelta = new Vector2(w, 0f); }
             internal void Tint(Color c) { if (_fill.color != c) _fill.color = c; }
             private Image _res; private float _resK;
             internal void Reserve(float k)
@@ -179,7 +199,7 @@ namespace Jatify.UI
                 else { r.anchorMin = new Vector2(far ? 1f - k : 0f, 0f); r.anchorMax = new Vector2(far ? 1f : k, 1f); }
                 if (_res.gameObject.activeSelf != k > 0f) _res.gameObject.SetActive(k > 0f);
             }
-            internal void Place(Rect r) { _track.At(r.x, r.y, r.width, r.height); if (_label != null) _label.rectTransform.At(r.x - 48f, r.y + r.height / 2f - 9f, 42f, 18f); }
+            internal void Place(Rect r) { _track.At(r.x, r.y, r.width, r.height); if (_label != null && !_inside) _label.rectTransform.At(r.x - 48f, r.y + r.height / 2f - 9f, 42f, 18f); }
             internal void Show(bool on) { if (_track.gameObject.activeSelf != on) _track.gameObject.SetActive(on); if (_num != null && _num.gameObject.activeSelf != on) _num.gameObject.SetActive(on); if (_label != null && _label.gameObject.activeSelf != on) _label.gameObject.SetActive(on); }
             internal void Number(string text) { if (_num != null) _num.text = text; }
             internal void Set(float k)
