@@ -3,7 +3,7 @@
 ### One UI that you arrange yourself
 
 - **Layout mode:** press Esc, Jatify UI, then the orange Layout mode button. Every part of the HUD and every window is a piece you can drag, resize, hide or reset. Pieces snap to a grid, to each other and to the screen's centre lines, and there is undo.
-- **Options per piece:** click a piece for its card. Bars have length, thickness, direction and numbers. Slot rows have slot size, spacing, columns and keys. The minimap, compass, buffs, food icons and nameplates have their own switches and sizes.
+- **Options per piece:** click a piece for its card. Bars have length, thickness, direction and numbers. Slot rows have slot size, spacing, columns and a back panel. The minimap, compass, buffs, food icons and nameplates have their own switches and sizes.
 - **Presets:** Minimal (the new default) and Classic (the look up to 0.4.0) are now two starting layouts of the same UI, no longer two separate UIs. Start from either and change what you like.
 - **Per character:** each character keeps its own layout. You can copy a layout from another character, or copy and paste one as text to share it.
 - **First load after updating:** a short window asks each character once: keep your UI (Classic), switch to Minimal, or set up your own (opens Layout mode).
@@ -18,21 +18,21 @@
 
 ### Inventory and crafting
 
-- **Three windows:** Bag, Character and Crafting. Tab opens the Bag and Crafting, K the Character window (rebindable).
+- **Three windows:** Bag, Character and Crafting. Tab (Valheim's inventory key) opens the Bag and Crafting, K the Character window (K can be changed).
 - **Compact or Roomy:** one switch sets the size of all windows and is saved with the layout.
 - **Hotbar in the Bag:** the hotbar's eight slots are the Bag's first row, so you can see and fill them there.
 - **Edge tabs:** the key pouch (opens to the right), trash and other mods' slots are tabs on the Bag's edge. Repair is a tab on the crafting window's edge.
 - **Character window:** Stats and Skills tabs; the skills list scrolls inside the window and can be sorted A to Z.
 - **Pages:** Achievements, Trophies, Texts, New Recipes, Compendium and Automation open in their own window in Crafting's place.
 - **Crafting:** stats in two columns, folding groups, a message when a search finds nothing, and a long stat sentence wraps under its label.
-- **Fewer reserved slots in Minimal:** 3 food, 4 tool and 3 mead slots. Anything in a slot it hides moves to your bag, or, if the bag is full, to the hold (it comes back as room appears). Only with no room anywhere does it drop at your feet. Nothing is deleted.
+- **Fewer reserved slots in Minimal:** a character that chooses Minimal on its first load has 3 food, 4 tool and 3 mead slots. Anything in a slot it hides moves to your bag, or, if the bag is full, is kept aside and comes back as room appears. Only with no room anywhere does it drop at your feet. Nothing is deleted.
 
 ### Settings
 
-- **One window:** Esc, Jatify UI opens a single settings window with General, each kind of piece, Keys, Colours and Server. The old settings page keeps only the rarely used settings ("All other settings").
+- **One window:** Esc, Jatify UI opens a single settings window with General, each kind of piece, Keys, Colours and Server. The few settings without a place in it stay on the old page, behind the Settings tab above the inventory.
 - **Keys:** every key is changed in that window. Changing a key works again: the "press a key" window used to close without taking a key and leave Settings locked (#43).
 - **Typeface and text size** for the whole UI.
-- **Reset all** asks twice and also resets the pieces' options.
+- **Reset all** needs a second click and also resets the pieces' options.
 
 ### Other mods
 
@@ -41,12 +41,12 @@
 - **ExtraSlots and AzuExtendedPlayerInventory:** their quick and food rows sit inside the Bag window in one shared arrangement (key above each slot, bag-sized slots), and a "More slots" tab opens their equipment slots.
 - **Valheim Enchantment System:** Enchant is a tab under Repair, and its scrolls show as chips like the materials.
 - **EpicLoot:** its ability circles sit after the Forsaken power in Minimal.
-- **Mod authors:** `Look.AddBar` registers an action bar the player can place, and `Look.SetReserve` marks a reserved part of health. See For mod authors in the README.
+- **Mod authors:** `Look.AddBar` registers an action bar the player can place (API version 3). See For mod authors in the README.
 
 ### Fixes
 
 - The UI follows Valheim's own scaling on screens that are not 16:9 (windows were about 11% too large at 16:10).
-- A game window moved to another monitor by the desktop takes clicks again: the first click outside the screen has the window placed again.
+- Linux: a game window that the desktop moved to another monitor stopped taking clicks. The first click now puts the window right.
 - Menus: every entry has a hover state.
 - Campfire screens: Esc goes one step back, and achievements take only the icon Steam delivered.
 - The crafting list does far less work each frame (2.0 to 0.19 ms with 177 recipes).

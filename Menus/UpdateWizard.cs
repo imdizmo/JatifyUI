@@ -64,7 +64,7 @@ namespace Jatify.UI
             var (card, _) = Kit.Box(_root, "Card", new Color(0.059f, 0.063f, 0.067f, 0.94f), Theme.C(t.glassLine), 16);
             var c = card.rectTransform; c.anchorMin = c.anchorMax = c.pivot = new Vector2(0.5f, 0.5f); c.anchoredPosition = Vector2.zero; c.sizeDelta = new Vector2(720f, 250f);
             var title = Kit.Text(c, "Title", "Jatify UI has a new look", Fonts.Norse, 30f, new Color(0.957f, 0.937f, 0.902f)); title.rectTransform.At(38f, 32f, 644f, 36f);
-            var body = Kit.Text(c, "Body", "Keep my UI gives you the Classic preset. Minimal keeps the screen clear: one hotbar, food and meads beside it, tools on Alt, slimmer bars. Change either piece by piece in Layout mode. Items in a slot Minimal hides move to your bag.",
+            var body = Kit.Text(c, "Body", "Keep my UI gives you the Classic preset. Minimal keeps the screen clear: one hotbar, food and meads beside it, tools on Alt. Change either piece by piece in Layout mode. Items in a slot Minimal hides move to your bag.",
                 Fonts.Medium, 15f, Theme.C(t.dim));
             body.textWrappingMode = TextWrappingModes.Normal; body.rectTransform.At(38f, 80f, 644f, 70f);
             Buttons(c, t);

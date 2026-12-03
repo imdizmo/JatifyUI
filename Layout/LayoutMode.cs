@@ -63,7 +63,7 @@ namespace Jatify.UI
             var cv = _overlay.gameObject.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = 30600;   // over the banners and the build menu (30500)
             _overlay.gameObject.AddComponent<GraphicRaycaster>();
             // the screen's centre lines, always there (user); the lines a dragged piece lines up on are drawn while it moves (Guides)
-            var ac = new Color(0.9f, 0.2f, 0.2f, 0.75f);   // red, as in ElvUI's mover grid (user)
+            var ac = new Color(0.9f, 0.2f, 0.2f, 0.75f);   // red centre lines (user)
             var cvs = Layout.Canvas;
             var vl = Kit.Img(_overlay, "centre-v", null, ac); vl.raycastTarget = false; vl.rectTransform.At(cvs.x / 2f - 0.5f, 0f, 1f, cvs.y);
             var hl = Kit.Img(_overlay, "centre-h", null, ac); hl.raycastTarget = false; hl.rectTransform.At(0f, cvs.y / 2f - 0.5f, cvs.x, 1f);
@@ -158,7 +158,7 @@ namespace Jatify.UI
         }
         private static (Image, TextMeshProUGUI) Mover(LayoutPiece p, ThemeData t)
         {
-            // a named, darkened box over every piece, there or not (user: as ElvUI's movers): the name is always in its middle
+            // a named, darkened box over every piece, there or not (user): the name is always in its middle
             if (_boxes == null) { _boxes = Kit.Node(_overlay, "boxes").Fill(); _names = Kit.Node(_overlay, "names").Fill(); }   // names after boxes: on top of all of them
             var (line, fill) = Kit.Box(_boxes, "mover-" + p.Id, new Color(0.03f, 0.04f, 0.05f, 0.38f), Theme.C(t.glassLine), 4);
             line.raycastTarget = true;
@@ -233,7 +233,7 @@ namespace Jatify.UI
             {
                 if (e.dragging) return;
                 if (e.button == PointerEventData.InputButton.Right)
-                {   // as ElvUI: Shift + right-click hides the mover for now, Ctrl + right-click puts the piece back where it starts
+                {   // Shift + right-click hides the mover for now, Ctrl + right-click puts the piece back where it starts
                     bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift), ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
                     if (shift) LayoutPanel.Current?.Toggle(Id);
                     else if (ctrl) { Step(); LayoutStore.Remove(Id); Layout.Reapply(Id); if (Selected == Id) Select(Id); }

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace Jatify.UI
 {
-    // Layout mode's options window (user: a settings menu for it, as ElvUI has): kinds of pieces down the left, and for the
+    // Layout mode's options window (user: a settings menu for it): kinds of pieces down the left, and for the
     // picked kind every piece of it on the right with its switches and sliders: shown in play or not, size, opacity, reset.
     // The same state the movers and the piece card change (LayoutStore); nothing here is its own setting.
     // ponytail: size, opacity and on / off only, the things every piece already has. Per-kind options (slot size, spacing, fonts,
@@ -113,7 +113,7 @@ namespace Jatify.UI
             var thumb = Kit.Panel(bar, "Handle", Theme.C(t.line2), 2); thumb.rectTransform.Fill();
             var sb = bar.gameObject.AddComponent<Scrollbar>(); sb.direction = Scrollbar.Direction.BottomToTop; sb.handleRect = thumb.rectTransform; sb.targetGraphic = thumb;
             sr.verticalScrollbar = sb; sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
-            // the bottom row, as ElvUI's: what applies to the whole layout
+            // the bottom row: what applies to the whole layout
             Kit.Img(_root, "Foot", null, Theme.C(t.glassLine)).rectTransform.At(0, H - 52, W, 1);
             float x = 12f;
             x = Button(_root, "Reset all pieces", x, H - 42, 150, 30, () => { if (!Sure("Reset all pieces")) { _said = "This puts every piece back to the default. Click Reset all pieces again to go ahead."; _kind = 0; Fill(); return; } if (LayoutPanel.Current != null) LayoutPanel.Current.ResetAll(); else { LayoutStore.Reset(); Layout.ReapplyAll(); } Fill(); }) + 8f;

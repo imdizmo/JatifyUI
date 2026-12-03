@@ -297,8 +297,8 @@ Seven tabs beside your inventory:
 ![The pause menu: the world card, with What's new! on it](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/menu.webp)
 
 - **Jatify UI:** one settings window: General, each kind of HUD piece and window, Keys, Colours and Server. Changes
-  apply at once. Its orange *Layout mode* button lets you arrange the screen (see *Make it your own*); *All other
-  settings* opens a searchable page with the rest.
+  apply at once. Its orange *Layout mode* button lets you arrange the screen (see *Make it your own*). The few settings
+  without a place in it are on a searchable page behind the *Settings* tab above the inventory.
 - **Mods:** a searchable page for every other mod's settings.
 
 ![The Jatify UI settings window](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/settings.webp)
@@ -317,11 +317,11 @@ Seven tabs beside your inventory:
 
 | Does | Key |
 |---|---|
-| Open the Bag and Crafting (Minimal) | Tab |
+| Open the Bag and Crafting (Minimal) | Tab (Valheim's inventory key) |
 | Open the Character window (Minimal) | K |
 | Food slots 1–3 | Z, X, C (Minimal: Shift + Z, X, C) |
 | Mead slots 1–3 | Shift + Z, X, C (Minimal: Z, X, C) |
-| Tool slots 1–6 | Alt + Z, X, C, V, B, N (Minimal: 1–4, shown while you hold Alt) |
+| Tool slots 1–6 | Alt + Z, X, C, V, B, N (Minimal: four slots, Alt + Z, X, C, V, shown while you hold Alt) |
 | Put things into nearby chests | P |
 | Top up your stacks from nearby chests | L |
 | Open chest: put in what it already holds | Ctrl + Q |
@@ -333,20 +333,22 @@ Seven tabs beside your inventory:
 | Open a station's Auto card | hold Left Shift while using it |
 | Fold the achievement tracker | U |
 
-Most of these can be changed under *Keys* in the Jatify UI settings window; Ctrl + Q, Ctrl + E, Ctrl + F and Alt + click are fixed. `Merge`, `Sort` and the chest buttons are free to bind.
+The number of slots and their keys follow the choice each character made on its first load (Classic or Minimal), not the
+layout loaded later. Most of these can be changed under *Keys* in the Jatify UI settings window; Ctrl + Q, Ctrl + E, Ctrl + F and Alt + click are fixed. `Merge`, `Sort` and the chest buttons are free to bind.
 
 ---
 
 ## Make it your own
 
 - **Layout mode:** press Esc, *Jatify UI*, then the orange *Layout mode* button.
-    - Every HUD part and window shows as a named box: drag it, resize it, or right-click it to hide or reset it. Boxes
+    - Every HUD part and window shows as a named box: drag it, and click it for a card to resize, fade, hide or reset
+      it (Ctrl + right-click also resets it). Boxes
       snap to a grid, to each other and to the screen's centre lines, and there's undo.
     - Click a piece for its card: bars have length, thickness, direction and numbers; slot rows have slot size,
-      spacing, columns and keys; the minimap, compass, buffs, food icons and nameplates have their own options.
+      spacing, columns and a back panel; the minimap, compass, buffs, food icons and nameplates have their own options.
     - *Compact* or *Roomy* sets the size of the Bag, Character and Crafting windows.
     - Start again from the *Minimal* or *Classic* preset at any time, copy a layout from another character, or copy
-      and paste one as text to share it. *Reset all* asks twice.
+      and paste one as text to share it. *Reset all* needs a second click.
 
 ![Layout mode: every piece a named box, with the hotbar's options open](https://raw.githubusercontent.com/imdizmo/JatifyUI/main/docs/img/layout.webp)
 

@@ -112,7 +112,9 @@ namespace Jatify.UI
                 var v = kv.Value.BoxedValue; string s = null;
                 if (v is BepInEx.Configuration.KeyboardShortcut k && k.MainKey != KeyCode.None) s = k.ToString();
                 else if (v is KeyCode c && c != KeyCode.None) s = c.ToString();
-                if (s != null) d[kv.Key.Key] = s;
+                // the slot keys exist twice ("Keys" and "Keys (Minimal)"): the set this character uses is the one reported
+                bool minimalSet = kv.Key.Section == "Keys (Minimal)";
+                if (s != null && (!d.ContainsKey(kv.Key.Key) || minimalSet == Cfg.MinimalSlots)) d[kv.Key.Key] = s;
             }
             return d;
         }
