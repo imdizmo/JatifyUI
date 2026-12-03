@@ -53,6 +53,7 @@ namespace Jatify.UI
         {
             if (On || !Cfg.Minimal || Root.Canvas == null) return;
             ConfigPage.Open?.Close();
+            if (Menu.IsVisible() && Menu.instance != null) Menu.instance.Hide();   // opened from the pause menu: that goes away, the screen being arranged is the game's (user)
             On = true; Selected = null;   // undo steps come from what is done in it (drags, the card, resets), not from opening it
             // every window is shown while it is on, whatever was open (user): the inventory with its Character, Bag and Crafting
             // windows and the tab row; closed again on the way out if it was closed before
