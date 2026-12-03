@@ -88,7 +88,7 @@ namespace Jatify.UI
             var title = Kit.Text(head, "Title", min ? "Bag" : "Inventory", Fonts.Norse, 22f, Theme.C(t.text)); title.alignment = TextAlignmentOptions.MidlineLeft; title.rectTransform.At(18, 0, 90, 52);
             // weight chip (with its mini bar) and armour chip, right-aligned (design: 668 / 791, 30 tall)
             // Weight stays in the header (user: clearer than Carry in the card); Armour lives in the stats card
-            var wChip = Chip(head, 13f, Azu.Drives ? 156f : 202f, "Weight", t, out _weight);   // AzuEPI: three more buttons in the row, so no room for the little bar (they lay over it)
+            var wChip = Chip(head, 13f, Azu.Drives ? 100f : 202f, "Weight", t, out _weight); if (Azu.Drives) { var wl = wChip.Find("Label"); if (wl != null) wl.gameObject.SetActive(false); }   // AzuEPI: three more buttons in the row, so no room for the little bar (they lay over it)
             var bar = Kit.Panel(wChip, "Bar", new Color(1f, 1f, 1f, 0.1f), 2); bar.rectTransform.anchorMin = bar.rectTransform.anchorMax = new Vector2(0f, 0.5f);
             bar.rectTransform.pivot = new Vector2(0f, 0.5f); bar.rectTransform.anchoredPosition = new Vector2(82f, 0f); bar.rectTransform.sizeDelta = new Vector2(46f, 4f); if (Azu.Drives) bar.gameObject.SetActive(false);
             _weightFill = Kit.Panel(bar.rectTransform, "Value", Theme.C(t.stamina), 2); var fr = _weightFill.rectTransform; fr.anchorMin = Vector2.zero; fr.anchorMax = new Vector2(0.5f, 1f); fr.offsetMin = fr.offsetMax = Vector2.zero;
