@@ -27,13 +27,18 @@ namespace Jatify.UI
             ("Bags and windows", new[] { "inventory", "character", "crafting", "tabs", "pages", "chest", "build" }, new[] { "Inventory.CharacterWindow", "Inventory.CharacterView", "Inventory.CharacterIdle", "Inventory.ExtraRows", "Inventory.GearCollapsed", "Inventory.PickupOrder", "Inventory.InstantEquip", "Inventory.UtilityTogether", "Inventory.ConfirmDelete", "Inventory.TooltipKeys", "Inventory.ChestRange", "Inventory.CraftFromChests", "Inventory.BuildFromChests", "Inventory.LighterCoins", "Inventory.CoinWeight", "Crafting.CraftQueue", "Compendium.ShowUndiscovered" }),
             ("Messages", new[] { "notices", "banners", "tracker", "raid", "save", "hover" }, new[] { "HUD.Messages", "HUD.SkillBanner", "HUD.AchievementBanners", "HUD.AchievementTracker", "HUD.TrackerCollapsed", "HUD.PickupFloat", "HUD.UnlockNotices", "HUD.Timers" }),
             ("Other", new[] { "flags", "piece-health", "action", "ship", "hints-left", "hints-right", "key-bar" }, new[] { "Automation.Smelters", "Automation.AreaPickup", "Automation.AreaRadius", "Automation.AreaSameOnly", "Grave.ReequipGear", "Grave.ReequipWhat", "Grave.CompassMarker", "Grave.PickupOnTouch", "Compendium.DeveloperInfo" }),
+            // "the rest": what has no piece to sit with. Drawn in this window too (user: the old page over this one was a mix of two looks)
+            ("Keys", new string[0], new string[0]),
+            ("Colours", new string[0], new string[0]),
+            ("Server", new string[0], new[] { "Server.LockConfiguration" }),
         };
         // settings the piece HUD replaced with a piece's own options (or that only the old Classic HUD reads): not listed with it
         // settings of the single inventory panel, which is gone: not listed, and not counted as "became an option"
         private static readonly string[] Gone = { "Inventory.GearCollapsed", "Inventory.BarsCollapsed" };
         private static readonly string[] ClassicOnly = { "HUD.PowerPanel", "HUD.CompassMinimal", "HUD.KeyHints", "HUD.BuffFrames", "HUD.ActionBarPanels", "HUD.MinimapPanel", "HUD.NameplateScale", "HUD.NameplateOrnaments", "HUD.NameplateNumbers" };
         private static readonly (string token, string label)[] General = { ("accent", "Accent"), ("glass", "Panels"), ("text", "Text") },
-            Vitals = { ("health", "Health"), ("stamina", "Stamina"), ("eitr", "Eitr") };
+            Vitals = { ("health", "Health"), ("stamina", "Stamina"), ("eitr", "Eitr") },
+            All = { ("accent", "Accent"), ("glass", "Panels"), ("text", "Text"), ("health", "Health"), ("stamina", "Stamina"), ("eitr", "Eitr") };
         // the pieces of a kind; the action bars also those that exist only with another mod, and the bars other mods added
         internal static List<string> IdsOf(string kind)
         {
@@ -42,6 +47,7 @@ namespace Jatify.UI
             return l;
         }
         private const float W = 840f, H = 560f, Left = 190f;
+        private static float NavY(int i) => 58f + i * 33f + (i >= Kinds.Length - 3 ? 22f : 0f);   // the last three under their own caption
         private readonly RectTransform _root, _content; private ThemeData _t;
         private readonly List<(Image fill, TextMeshProUGUI text)> _kindBtns = new List<(Image, TextMeshProUGUI)>();
         private int _kind = 1;
@@ -55,7 +61,7 @@ namespace Jatify.UI
         internal static bool HasHome(BepInEx.Configuration.ConfigEntryBase e)
         {
             if (_homes == null) { _homes = new HashSet<string>(); foreach (var k in Kinds) foreach (var c in k.cfg) _homes.Add(c); _homes.Add("Panels.WhatsNewSeen"); _homes.Add("Notices.TakenOverSeen"); }   // the last two: what the mod remembers, not settings
-            return _homes.Contains(e.Definition.Section + "." + e.Definition.Key);
+            return e.Definition.Section.StartsWith("Keys") || _homes.Contains(e.Definition.Section + "." + e.Definition.Key);
         }
         internal static bool Unified => Cfg.Minimal && Player.m_localPlayer != null && Root.Canvas != null;
         internal static void OpenFromMenu()
@@ -71,11 +77,7 @@ namespace Jatify.UI
         {
             if (Current == null || LayoutMode.On) return;
             if (Player.m_localPlayer == null) { Current.Close(); return; }
-            if (ZInput.GetKeyDown(KeyCode.Escape)) { LayoutMode.ExitFrame = Time.frameCount; Current.Close(); }
-        }
-        private static void Rest(string section)
-        {   // the old page, at one of the sections it keeps
-            LayoutMode.Exit(); ConfigPage.Show(Root.Canvas.transform, Plugin.Instance.ThemeData, false); ConfigPage.Open?.DevSection(section);
+            if (!Binding && LayoutMode.ExitFrame != Time.frameCount && ZInput.GetKeyDown(KeyCode.Escape)) { LayoutMode.ExitFrame = Time.frameCount; Current.Close(); }
         }
         // a kind's pieces fold: the first is open, the others a line each until clicked (user: too much at once)
         private static readonly HashSet<string> _opened = new HashSet<string>();
@@ -98,16 +100,12 @@ namespace Jatify.UI
             for (int i = 0; i < Kinds.Length; i++)
             {
                 int k = i;
-                var (b, f) = Kit.Box(_root, "Kind", Theme.C(t.raised), Theme.C(t.glassLine), 8); b.rectTransform.At(12, 60 + i * 36, Left - 18, 30); b.raycastTarget = true;
+                var (b, f) = Kit.Box(_root, "Kind", Theme.C(t.raised), Theme.C(t.glassLine), 8); b.rectTransform.At(12, NavY(i), Left - 18, 28); b.raycastTarget = true;
                 var tx = Kit.Text(b.rectTransform, "T", Kinds[i].name, Fonts.Medium, 13f, Theme.C(t.dim)); tx.alignment = TextAlignmentOptions.Center; tx.rectTransform.Fill();
                 var btn = b.gameObject.AddComponent<Button>(); btn.targetGraphic = f; btn.onClick.AddListener(() => { _kind = k; Fill(); });
                 _kindBtns.Add((f, tx));
             }
-            {   // what has no piece to sit with: on the page these three always had
-                var cap = Kit.Text(_root, "Cap", "THE REST", Fonts.Mono, 9.5f, Theme.C(t.mute)); cap.characterSpacing = 8f; cap.rectTransform.At(16, 60 + Kinds.Length * 36 + 6, Left - 18, 14);
-                string[] rest = { "Keys", "Colours", "Server" };
-                for (int i = 0; i < rest.Length; i++) { string sec = rest[i]; Button(_root, sec, 12, 60 + Kinds.Length * 36 + 24 + i * 34, Left - 18, 28, () => Rest(sec)); }
-            }
+            { var cap = Kit.Text(_root, "Cap", "THE REST", Fonts.Mono, 9.5f, Theme.C(t.mute)); cap.characterSpacing = 8f; cap.rectTransform.At(16, NavY(Kinds.Length - 3) - 16, Left - 18, 14); }
             var view = Kit.Node(_root, "View").At(Left + 14, 56, W - Left - 26, H - 56 - 58); view.gameObject.AddComponent<RectMask2D>(); view.gameObject.AddComponent<Image>().color = Color.clear;
             _content = Kit.Node(view, "Content"); _content.anchorMin = new Vector2(0f, 1f); _content.anchorMax = Vector2.one; _content.pivot = new Vector2(0.5f, 1f); _content.anchoredPosition = Vector2.zero;
             var sr = view.gameObject.AddComponent<ScrollRect>(); sr.content = _content; sr.horizontal = false; sr.scrollSensitivity = Kit.ScrollSpeed; sr.movementType = ScrollRect.MovementType.Clamped;
@@ -246,7 +244,9 @@ namespace Jatify.UI
             }
             if (classicOnly > 0) y = Note(classicOnly == 1 ? "One more setting here became an option of the pieces above." : classicOnly + " more settings here became options of the pieces above.", y + 4f, w);
             // the colours that belong with this kind (user), as the settings page's Colours has them: a swatch that opens the picker
-            var cols = _kind == 0 ? General : Kinds[_kind].name == "Health and food" ? Vitals : null;
+            if (Kinds[_kind].name == "Keys") y = Keys(y, w);
+            if (Kinds[_kind].name == "Server") y = Note("What the server holds wins over your own settings while you are on it. Locking is for admins.", y + 4f, w);
+            var cols = _kind == 0 ? General : Kinds[_kind].name == "Health and food" ? Vitals : Kinds[_kind].name == "Colours" ? All : null;
             if (cols != null)
             {
                 y = Head("Colours", y + (y > 10f ? 8f : 0f));
@@ -265,6 +265,48 @@ namespace Jatify.UI
             }
             if (_content.childCount == 0) y = Note("Nothing to set here yet: none of these pieces has been on screen in this session.", y, w);
             _content.sizeDelta = new Vector2(0f, y + 8f);
+        }
+
+        // The keys: each a row with its shortcut on a button. Click it, then press the new key (with Ctrl, Shift or Alt held if
+        // wanted); Esc leaves it as it was, Backspace clears it. The slot keys listed are the set this character's rows use.
+        private static BepInEx.Configuration.ConfigEntryBase _binding;
+        internal static bool Binding => _binding != null;
+        private float Keys(float y, float w)
+        {
+            string slots = Cfg.MinimalSlots ? "Keys (Minimal)" : "Keys";
+            foreach (var sec in new[] { "Keys", "Keys (Minimal)" })
+            {
+                bool head = false;
+                foreach (var e in Plugin.Instance.Config.Entries())
+                {
+                    if (e.Definition.Section != sec || e.SettingType != typeof(BepInEx.Configuration.KeyboardShortcut)) continue;
+                    var k = e.Definition.Key; bool slot = k.StartsWith("FoodSlot") || k.StartsWith("ToolSlot") || k.StartsWith("MeadSlot");
+                    if (slot ? sec != slots : sec != "Keys") continue;
+                    if (!head) { y = Head(sec == "Keys" ? "Keys" : "Slot keys", y + (y > 10f ? 8f : 0f)); head = true; }
+                    var l = Kit.Text(_content, "Label", Words(k), Fonts.Medium, 13f, Theme.C(_t.dim)); l.rectTransform.At(14, y, 260, 30); l.alignment = TextAlignmentOptions.MidlineLeft;
+                    var entry = e; var sc = (BepInEx.Configuration.KeyboardShortcut)e.BoxedValue;
+                    string shown = _binding == e ? "Press a key…" : sc.MainKey == KeyCode.None ? "none" : HudView.Short(sc).Replace(" ", " + ");
+                    Button(_content, shown, 280, y + 1, 200, 28, () => { _binding = _binding == entry ? null : entry; Fill(); }); y += 32f;
+                }
+            }
+            return Note("Click a key, then press the new one. Esc keeps the old key, Backspace clears it.", y + 4f, w);
+        }
+        private static readonly KeyCode[] Mods = { KeyCode.LeftControl, KeyCode.RightControl, KeyCode.LeftShift, KeyCode.RightShift, KeyCode.LeftAlt, KeyCode.RightAlt };
+        private static KeyCode[] _allKeys;
+        // every frame while a key is being picked: the first key that goes down, with the modifiers held
+        internal static void TickKeys()
+        {
+            if (_binding == null) return;
+            if (Current == null) { _binding = null; return; }
+            if (Input.GetKeyDown(KeyCode.Escape)) { _binding = null; LayoutMode.ExitFrame = Time.frameCount; Current.Fill(); return; }
+            if (Input.GetKeyDown(KeyCode.Backspace)) { _binding.BoxedValue = new BepInEx.Configuration.KeyboardShortcut(KeyCode.None); _binding = null; Current.Fill(); return; }
+            if (_allKeys == null) _allKeys = (KeyCode[])Enum.GetValues(typeof(KeyCode));
+            foreach (var k in _allKeys)
+            {
+                if (k == KeyCode.None || k == KeyCode.Mouse0 || Array.IndexOf(Mods, k) >= 0 || !Input.GetKeyDown(k)) continue;
+                var held = new List<KeyCode>(); foreach (var m in new[] { KeyCode.LeftControl, KeyCode.LeftShift, KeyCode.LeftAlt }) if (Input.GetKey(m) || Input.GetKey(m - 1)) held.Add(m);   // the right-hand key is the code before the left one
+                _binding.BoxedValue = new BepInEx.Configuration.KeyboardShortcut(k, held.ToArray()); _binding = null; Current.Fill(); return;
+            }
         }
 
         private static BepInEx.Configuration.ConfigEntryBase Entry(string path)
@@ -347,6 +389,6 @@ namespace Jatify.UI
             return x + w;
         }
 
-        internal void Close() { if (_root != null) UnityEngine.Object.Destroy(_root.gameObject); if (Current == this) { Current = null; FromMenu = false; } }
+        internal void Close() { if (_root != null) UnityEngine.Object.Destroy(_root.gameObject); if (Current == this) { Current = null; FromMenu = false; _binding = null; } }
     }
 }

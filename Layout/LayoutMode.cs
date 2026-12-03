@@ -113,7 +113,7 @@ namespace Jatify.UI
         internal static void Tick()
         {
             if (!On) return;
-            if (Input.GetKeyDown(KeyCode.Escape)) { Esc(); return; }
+            if (Input.GetKeyDown(KeyCode.Escape) && !LayoutOptions.Binding) { Esc(); return; }   // a key being picked in the settings window: its Esc
             var card = PieceCard.Current;
             if (Selected != null && (card == null || !card.IsFor(Selected))) { card?.Close(); var sp = Find(Selected); if (sp != null) new PieceCard(_overlay, sp, Plugin.Instance.ThemeData); }
             card = PieceCard.Current; card?.Tick(); LayoutPanel.Current?.Tick(); Layout.TickRebuild(); Presets.Tick();
