@@ -575,7 +575,7 @@ namespace Jatify.UI
             if (!_bagShown) return null;   // the Bag is hidden (Tab) while the Character window is up: its cells go with it (user: they stayed, floating)
             int key = row * 8 + col;
             if (!_povCells.TryGetValue(key, out var rt) || rt == null) _povCells[key] = rt = Kit.Node(_frame, "pov-cell");
-            return rt.At(285f + (MinGridDx) + col * Pitch, GridBottom + 12f + PovLabel + row * (PovLabel + Slot), Slot, Slot);   // Minimal: in the Bag window, between the grid and its bottom row
+            return rt.At(285f + (MinGridDx) + col * Pitch, GridBottom - 32f + 12f + PovLabel + row * (PovLabel + Slot), Slot, Slot);   // - 32: frame pixels, as the other mods' rows (CellDesign); they sat 32 lower and ran out of the window   // Minimal: in the Bag window, between the grid and its bottom row
         }
         // Minimal with Path of Valheiman: its food, potion and tool cells take two labelled rows under the grid, so the Bag
         // window's bottom row (key pouch, trash) and its end move down by that much
