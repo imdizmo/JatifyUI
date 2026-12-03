@@ -38,6 +38,8 @@ namespace Jatify.UI
 
         internal readonly RectTransform Root;
         private readonly ThemeData _t;
+        // the food icons sit in the strip over slim bars; thick bars have no strip, so the icons go just above the block
+        private float PipsUp => Layout.On("vitals", "inside") && !Layout.On("vitals", "vertical") ? 30f * _pipK + 4f : 0f;
         private readonly RectTransform _power, _pipsRoot; private readonly Vitals _vit; internal RectTransform VitalBar(int i) => _vit.Bar(i);
         internal readonly RectTransform Abilities;   // EpicLoot's ability circles, after the power (EpicAbilities builds into it)
         private readonly Image _powerIcon, _powerCd;
@@ -74,7 +76,7 @@ namespace Jatify.UI
             _vit = new Vitals(Root, t, HotX, VitDown);
             // the food you have eaten: its own block over the bars, so Layout mode can move it and switch it off by itself (user)
             Layout.Options("food-pips", PieceOption.Slide("size", "Icon size", 24f, 16f, 48f)); _pipK = Layout.Opt("food-pips", "size") / 24f;
-            _pipsRoot = Kit.Node(Root, "FoodPips").At(HotX, VitDown, 96f * _pipK, 30f * _pipK);
+            _pipsRoot = Kit.Node(Root, "FoodPips").At(HotX, VitDown - PipsUp, 96f * _pipK, 30f * _pipK);
             for (int i = 0; i < 3; i++) _pips[i] = new Pip(_pipsRoot, i * 32f * _pipK, _pipK);
             // the held item's name over the bars (the Classic HUD's), its own piece; off unless switched on
             Layout.Options("held", PieceOption.Switch("show", "Show", false), PieceOption.Slide("text", "Text size", 13f, 9f, 24f));
@@ -245,7 +247,7 @@ namespace Jatify.UI
             }
             // the health bars make room for a tools bar shown above the hotbar, while neither has been placed by the player
             bool up = !Pov.Drives && tools != null && tools.Visible && (alt || invOpen || !Layout.On("tools", "heldonly")) && !LayoutStore.Placed("tools") && !LayoutStore.Placed("vitals");
-            if (up != _up) { _up = up; _vit.Home(HotX, up ? VitUp : VitDown); _pipsRoot.At(HotX, up ? VitUp : VitDown, 96f * _pipK, 30f * _pipK); Layout.Apply("food-pips", _pipsRoot); _heldRoot.At(HotX, (up ? VitUp : VitDown) - 24f, 400f, 20f); Layout.Apply("held", _heldRoot, always: true); }
+            if (up != _up) { _up = up; _vit.Home(HotX, up ? VitUp : VitDown); _pipsRoot.At(HotX, (up ? VitUp : VitDown) - PipsUp, 96f * _pipK, 30f * _pipK); Layout.Apply("food-pips", _pipsRoot); _heldRoot.At(HotX, (up ? VitUp : VitDown) - 24f, 400f, 20f); Layout.Apply("held", _heldRoot, always: true); }
         }
 
         private readonly Es.Slot?[][] _es = { new Es.Slot?[8], new Es.Slot?[8], new Es.Slot?[8] };   // ExtraSlots: quick, food, ammo

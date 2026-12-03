@@ -43,7 +43,7 @@ namespace Jatify.UI
             var r = new Rect[Mathf.Max(0, meters)]; float at = 0f, gap = 6f, first = pill ? 18f : 6f, rest = pill ? 14f : 4f;
             if (!vertical)
             {
-                at = numbers ? 34f : 0f;
+                at = numbers && !pill ? 34f : 0f;   // thick bars carry their numbers: no strip above them
                 for (int i = 0; i < r.Length; i++) { float h = (i == 0 ? first : rest) * thick; r[i] = new Rect(0f, at, len, h); at += h + gap; }
                 size = new Vector2(len, r.Length == 0 ? 0f : at - gap + 2f);
             }
