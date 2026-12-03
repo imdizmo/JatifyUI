@@ -15,6 +15,8 @@ namespace Jatify.UI
         private static bool? _present;
         private static PropertyInfo _on, _cells; private static MethodInfo _gridPos; private static PropertyInfo _cellId;
 
+        // installed at all (its equipment system on or not): whose chest crafting applies
+        internal static bool Installed => BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey(Guid);
         private static bool Present
         {
             get
@@ -76,7 +78,21 @@ namespace Jatify.UI
             var f = e.ConfigFile; bool save = f.SaveOnConfigSet;
             f.SaveOnConfigSet = false; e.Value = value; f.SaveOnConfigSet = save;
         }
-        internal static void Restore() { Look.RemoveStatusBar("pov-shield"); _shieldAsked = false; _qsAsked = false; foreach (var e in _wasOn) Quiet(e, true); _wasOn.Clear(); if (_levelCg != null) _levelCg.alpha = 1f; if (_stripCg != null) _stripCg.alpha = 1f; if (_hudOwn != null) { _hudOwn.alpha = 1f; _hudOwn.blocksRaycasts = true; } if (_pageBack != null) UnityEngine.Object.Destroy(_pageBack.gameObject); }
+        // PoV's config file is written whenever one of its settings changes, and that wrote our two "off for now" values with
+        // it: they then stayed off for good, with Jatify UI removed too. After each such write the file is written once more
+        // with the player's own values. A change the player makes to one of the two is theirs from then on.
+        private static BepInEx.Configuration.ConfigFile _povFile; private static bool _keeping;
+        private static void KeepOn(object sender, BepInEx.Configuration.SettingChangedEventArgs a)
+        {
+            if (_keeping || _povFile == null) return;
+            _wasOn.RemoveAll(e => ReferenceEquals(e, a.ChangedSetting));
+            if (_wasOn.Count == 0 || !_povFile.SaveOnConfigSet) return;
+            _keeping = true;
+            try { foreach (var e in _wasOn) Quiet(e, true); _povFile.Save(); foreach (var e in _wasOn) Quiet(e, false); }
+            catch (Exception e) { Log.Warn("PoV settings: " + e.Message); }
+            finally { _keeping = false; }
+        }
+        internal static void Restore() { if (_povFile != null) { _povFile.SettingChanged -= KeepOn; _povFile = null; } Look.RemoveStatusBar("pov-shield"); _shieldAsked = false; _qsAsked = false; foreach (var e in _wasOn) Quiet(e, true); _wasOn.Clear(); if (_levelCg != null) _levelCg.alpha = 1f; if (_stripCg != null) _stripCg.alpha = 1f; if (_hudOwn != null) { _hudOwn.alpha = 1f; _hudOwn.blocksRaycasts = true; } if (_pageBack != null) UnityEngine.Object.Destroy(_pageBack.gameObject); }
         internal static void Hook(Harmony h)
         {
             if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(Guid, out var info) || info.Instance == null) return;
@@ -101,6 +117,7 @@ namespace Jatify.UI
                 if (e == null || !e.Value) continue;
                 Quiet(e, false); _wasOn.Add(e);
             }
+            if (_wasOn.Count > 0) { _povFile = _wasOn[0].ConfigFile; _povFile.SettingChanged += KeepOn; }
         }
 
         private static readonly System.Collections.Generic.Dictionary<UnityEngine.RectTransform, bool> _tabOpen = new System.Collections.Generic.Dictionary<UnityEngine.RectTransform, bool>();
@@ -170,8 +187,12 @@ namespace Jatify.UI
         internal struct HudCell { internal string Kind; internal int Index; internal ItemDrop.ItemData Item; internal string Key; internal bool Open; internal Vector2i Pos; }   // Pos: its cell in the player inventory (-1, -1 unknown)
         private static MethodInfo _itemIn, _isOpen, _keyLabel; private static PropertyInfo _cellKind, _cellIndex; private static bool _hudBound;
         private static readonly System.Collections.Generic.List<HudCell> _hud = new System.Collections.Generic.List<HudCell>();
+        private static Player _hudFor; private static float _hudUntil;
         internal static System.Collections.Generic.List<HudCell> HudCells(Player p)
         {
+            // asked five times a second, not every frame: each answer is a dozen reflection calls and strings per cell
+            if (p == _hudFor && UnityEngine.Time.unscaledTime < _hudUntil) return _hud;
+            _hudFor = p; _hudUntil = UnityEngine.Time.unscaledTime + 0.2f;
             _hud.Clear(); if (p == null || !Drives || _cells == null) return _hud;
             try
             {

@@ -357,7 +357,7 @@ namespace Jatify.UI
                 _repair.icon.color = new Color(1f, 1f, 1f, can ? 1f : 0.45f);   // Valheim's own colours, faded when there is nothing to repair
                 _repair.text.color = can ? Color.white : Theme.C(_t.mute);
             }
-            if (_repair.line != null) OnTop(_repair.line.transform.parent.GetComponent<Canvas>());   // Unity drops it while the pill is hidden
+            if (_repair.line != null) OnTop(_repair.line.GetComponentInParent<Canvas>());   // Unity drops it while the pill is hidden
             if (_enchant != null) OnTop(_enchant.GetComponentInParent<Canvas>());
             if (_enchant != null && _for.m_repairButton != null)
             {   // beside Repair in the large window's header; under Repair's tab on the small window's edge, in its place while Repair is away

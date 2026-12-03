@@ -21,7 +21,7 @@ namespace Jatify.UI
             ("General", new string[0], new[] { "Panels.Knotwork", "HUD.JatifyCursor", "HUD.CursorSize", "HUD.KeyHints", "HUD.TitleScreen", "Start Screen.TitleMenu", "Start Screen.CharacterScreen", "Start Screen.TitleParty", "Start Screen.LoadingScreen" }),
             ("Action bars", new[] { "hotbar", "tools", "food", "meads", "power", "abilities", "held" }, new[] { "HUD.ActionBarPanels", "HUD.PowerPanel", "Inventory.BarsCollapsed" }),
             ("Health and food", new[] { "vitals", "stamina", "eitr", "gauges", "food-pips", "stagger" }, new[] { "HUD.AlertFlash" }),
-            ("Buffs and debuffs", new[] { "buffs", "debuffs" }, new[] { "HUD.FoodTimersAsBuffs", "HUD.BuffFrames" }),
+            ("Buffs and debuffs", new[] { "buffs", "debuffs" }, new[] { "HUD.BuffFrames" }),
             ("Maps", new[] { "minimap", "compass", "pov-level" }, new[] { "HUD.MinimapPanel", "HUD.CompassMinimal", "HUD.RealClock", "Compass.ShowPins", "Compass.ShowNames", "Compass.PinRange", "Map.PinScale", "Map.NameScale", "Map.ZoomIn", "Map.HideOverlapNames", "Map.OreDetect", "Map.DungeonDetect", "Map.OreRadius" }),
             ("Nameplates", new[] { "nameplates", "boss", "mount" }, new[] { "HUD.Nameplates", "HUD.NameplateScale", "HUD.NameplateOrnaments", "HUD.NameplateNumbers", "HUD.BossIcon", "HUD.TargetHealth", "HUD.DamageNumbers", "HUD.PlayerPvpColors" }),
             ("Bags and windows", new[] { "inventory", "character", "crafting", "tabs", "pages", "chest", "build" }, new[] { "Inventory.CharacterWindow", "Inventory.CharacterView", "Inventory.CharacterIdle", "Inventory.ExtraRows", "Inventory.GearCollapsed", "Inventory.PickupOrder", "Inventory.InstantEquip", "Inventory.UtilityTogether", "Inventory.ConfirmDelete", "Inventory.TooltipKeys", "Inventory.ChestRange", "Inventory.CraftFromChests", "Inventory.BuildFromChests", "Inventory.LighterCoins", "Inventory.CoinWeight", "Crafting.CraftQueue", "Compendium.ShowUndiscovered" }),
@@ -34,8 +34,8 @@ namespace Jatify.UI
         };
         // settings the piece HUD replaced with a piece's own options (or that only the old Classic HUD reads): not listed with it
         // settings of the single inventory panel, which is gone: not listed, and not counted as "became an option"
-        private static readonly string[] Gone = { "Inventory.GearCollapsed", "Inventory.BarsCollapsed" };
-        private static readonly string[] ClassicOnly = { "HUD.PowerPanel", "HUD.CompassMinimal", "HUD.KeyHints", "HUD.BuffFrames", "HUD.ActionBarPanels", "HUD.MinimapPanel", "HUD.NameplateScale", "HUD.NameplateOrnaments", "HUD.NameplateNumbers" };
+        private static readonly string[] Gone = { "Inventory.GearCollapsed", "Inventory.BarsCollapsed", "HUD.FoodTimersAsBuffs" };
+        private static readonly string[] ClassicOnly = { "HUD.PowerPanel", "HUD.CompassMinimal", "HUD.BuffFrames", "HUD.ActionBarPanels", "HUD.MinimapPanel", "HUD.NameplateScale", "HUD.NameplateOrnaments", "HUD.NameplateNumbers" };
         private static readonly (string token, string label)[] General = { ("accent", "Accent"), ("glass", "Panels"), ("text", "Text") },
             Vitals = { ("health", "Health"), ("stamina", "Stamina"), ("eitr", "Eitr") },
             All = { ("accent", "Accent"), ("glass", "Panels"), ("text", "Text"), ("health", "Health"), ("stamina", "Stamina"), ("eitr", "Eitr") };
@@ -117,7 +117,7 @@ namespace Jatify.UI
             Kit.Img(_root, "Foot", null, Theme.C(t.glassLine)).rectTransform.At(0, H - 52, W, 1);
             float x = 12f;
             x = Button(_root, "Reset all pieces", x, H - 42, 150, 30, () => { if (!Sure("Reset all pieces")) { _said = "This puts every piece back to the default. Click Reset all pieces again to go ahead."; _kind = 0; Fill(); return; } if (LayoutPanel.Current != null) LayoutPanel.Current.ResetAll(); else { LayoutStore.Reset(); Layout.ReapplyAll(); } Fill(); }) + 8f;
-            x = Button(_root, "Undo", x, H - 42, 80, 30, () => { if (LayoutStore.Undo()) { Layout.ReapplyAll(); Fill(); } }) + 8f;
+            x = Button(_root, "Undo", x, H - 42, 80, 30, () => { if (LayoutStore.Undo()) { LayoutStore.Save(); Layout.ReapplyAll(); Fill(); } }) + 8f;
             x = Button(_root, "What's new", x, H - 42, 100, 30, () => { LayoutMode.Exit(); Close(); WhatsNew.Show(); }) + 8f;
             {   // Layout mode: the one orange button (user). In that mode already, it just gives the screen back
                 var (lb, lf) = Kit.Box(_root, "LayoutMode", Theme.C(t.accent), Theme.C(t.accent), 8); lb.rectTransform.At(W - 12 - 100 - 8 - 130, H - 42, 130, 30); lb.raycastTarget = true;
@@ -208,7 +208,7 @@ namespace Jatify.UI
                         }
                         y += 6f;
                     }
-                    Button(_content, "Reset this piece", 14, y, 150, 28, () => { LayoutMode.Step(); LayoutStore.Revert(pid); Layout.Reapply(pid); Layout.Changed(); Fill(); });
+                    Button(_content, "Reset this piece", 14, y, 150, 28, () => { LayoutMode.Step(); LayoutStore.Revert(pid); LayoutStore.Save(); Layout.Reapply(pid); Layout.Changed(); Fill(); });
                     Button(_content, "Pick on screen", 172, y, 140, 28, () => { if (!LayoutMode.On) { Close(); LayoutMode.Enter(); } LayoutMode.Select(pid); }); y += 44f;
                 }
             }
@@ -351,6 +351,7 @@ namespace Jatify.UI
             LayoutMode.Step();
             var s = LayoutStore.Get(p.Id) ?? new PieceState { id = p.Id, anchor = -1 };
             edit(s); LayoutStore.Set(s); Layout.Reapply(p.Id);
+            LayoutStore.Save();   // the window also opens outside Layout mode, whose exit was the only save
         }
 
         // ---- widgets ----

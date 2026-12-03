@@ -100,6 +100,14 @@ namespace Jatify.UI
         // Layout mode: every piece shows at least faintly, hidden or not, so it can always be found
         private static float Ghost(float a) => LayoutMode.On ? Mathf.Max(a, 0.35f) : a;
 
+        // a placed piece's root is done with: its holder goes with it (each skill and biome banner left an empty one behind)
+        internal static void Drop(RectTransform rt)
+        {
+            if (rt == null) return;
+            var h = rt.parent;
+            UnityEngine.Object.Destroy(h != null && h.name == "jatify-place-" + rt.name ? h.gameObject : rt.gameObject);
+        }
+
         private static RectTransform Wrap(RectTransform rt)
         {
             var h = Kit.Node(rt.parent, "jatify-place-" + rt.name);

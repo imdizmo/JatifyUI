@@ -276,7 +276,9 @@ namespace Jatify.UI
             var p = Player.m_localPlayer; if (p == null || Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + 0.5f;
             Park(p);
-            if (Ready(p)) SpecialRows.EvictClosed(p);
+            // not while the first-run choice is still open: the look is only a guess until then, and a Classic character's
+            // tools in slots 5 and 6 were moved out before the player chose to keep Classic
+            if (Ready(p) && !UpdateWizard.Pending) SpecialRows.EvictClosed(p);
             if (Ready(p) && ExtraRows.Rescue(p.GetInventory()) > 0) Changed(p.GetInventory());   // items a reserved row does not take go to the bag as soon as there is room
         }
     }

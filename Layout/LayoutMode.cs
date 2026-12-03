@@ -51,7 +51,7 @@ namespace Jatify.UI
 
         internal static void Enter()
         {
-            if (On || !Cfg.Minimal || Root.Canvas == null) return;
+            if (On || !Cfg.Minimal || Root.Canvas == null || Player.m_localPlayer == null) return;   // only with a character in a world: a layout is a character's
             ConfigPage.Open?.Close();
             if (Menu.IsVisible() && Menu.instance != null) Menu.instance.Hide();   // opened from the pause menu: that goes away, the screen being arranged is the game's (user)
             On = true; Selected = null;   // undo steps come from what is done in it (drags, the card, resets), not from opening it
@@ -73,13 +73,14 @@ namespace Jatify.UI
             Log.Info("layout mode: on");
         }
 
-        internal static void Exit()
+        internal static void Exit(bool save = true)
         {
             if (!On) return;
             On = false; Selected = null; Hidden.Clear(); ExitFrame = Time.frameCount; PieceCard.Current?.Close(); LayoutOptions.Current?.Close(); LayoutPanel.Current?.Close();
             if (_openedInv && InventoryGui.instance != null && InventoryGui.IsVisible()) InventoryGui.instance.Hide(); _openedInv = false;
             Layout.Samples(false); NameplatePreview.Show(false);
-            LayoutStore.Save(); Layout.ReapplyAll();   // ghosts back to their real opacity
+            if (save) LayoutStore.Save();
+            Layout.ReapplyAll();   // ghosts back to their real opacity
             if (_overlay != null) Object.Destroy(_overlay.gameObject);
             _overlay = null; _boxes = _names = null; _movers.Clear(); _guides.Clear();
             Log.Info("layout mode: off");
@@ -112,11 +113,15 @@ namespace Jatify.UI
 
         internal static void Tick()
         {
+            // a changed option rebuilds the UI a moment later, in this mode or from the settings window on its own
+            Layout.TickRebuild();
             if (!On) return;
+            // the character is gone (death, disconnect, logout): nothing left to arrange, and its layout is no longer loaded
+            if (Player.m_localPlayer == null) { Exit(false); return; }
             if (Input.GetKeyDown(KeyCode.Escape) && !LayoutOptions.Binding) { Esc(); return; }   // a key being picked in the settings window: its Esc
             var card = PieceCard.Current;
             if (Selected != null && (card == null || !card.IsFor(Selected))) { card?.Close(); var sp = Find(Selected); if (sp != null) new PieceCard(_overlay, sp, Plugin.Instance.ThemeData); }
-            card = PieceCard.Current; card?.Tick(); LayoutPanel.Current?.Tick(); Layout.TickRebuild(); Presets.Tick();
+            card = PieceCard.Current; card?.Tick(); LayoutPanel.Current?.Tick(); Presets.Tick();
             if (Selected != null && !(card != null && card.Typing))
             {   // arrow keys: 1 px, Shift 10 px, no snapping
                 float k = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? 10f : 1f;

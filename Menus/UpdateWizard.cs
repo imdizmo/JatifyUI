@@ -15,6 +15,7 @@ namespace Jatify.UI
         internal const string Key = "jatify.look";
         private static RectTransform _root;
         private static string _builtFor;   // the character and layout the UI was last rebuilt for
+        internal static bool Pending => _pending;
         private static Player _for; private static bool _pending;   // the loaded character, and whether it has no look yet
         internal static bool Visible => _root != null;
 
@@ -24,7 +25,8 @@ namespace Jatify.UI
             var p = Player.m_localPlayer;
             if (p == _for) return;
             _for = p; _pending = false; Close();
-            if (p == null) { LayoutStore.Load((System.Collections.Generic.Dictionary<string, string>)null); return; }   // back at the menus: nobody's layout
+            // _builtFor too: the next world has a new HUD, and Valheim's own parts in it are placed only when ours is built
+            if (p == null) { _builtFor = null; LayoutStore.Load((System.Collections.Generic.Dictionary<string, string>)null); return; }   // back at the menus: nobody's layout
             LayoutStore.Load(p);   // the character's own layout (Layout mode)
             if (p.m_customData.TryGetValue(Key, out var v) && System.Enum.TryParse(v, out Cfg.LookKind k))
             {

@@ -176,7 +176,7 @@ namespace Jatify.UI
         internal static int InChests(Player p, string name)
         {
             if (p == null) return 0;
-            if (Pov.Drives) return PovCount(p, name);
+            if (Pov.Installed) return PovCount(p, name);   // installed, not only "its equipment is on": its chest crafting is its own either way
             if (Other) return OtherCount(p, name);   // the other mod pays: count what it would take, by its own rules
             if (!On) return 0;
             Near(p); return _totals.TryGetValue(name, out var n) ? n : 0;

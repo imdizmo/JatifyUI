@@ -13,8 +13,8 @@ namespace Jatify.UI
     public static class Look
     {
         // 1: Color, Font, Rounded, Ring, Icon. 2: header buttons, WindowRect + LayoutChanged, status bars, SetReserve,
-        // ThemeChanged, Keys.
-        public const int Version = 2;
+        // ThemeChanged, Keys. 3: AddBar, RemoveBar, BarSlot.
+        public const int Version = 3;
 
         // the theme's colours by token name: glass, glassLine, line2, raised, raised2, text, dim, mute, accent, accentSoft,
         // ember, emberSoft, health, stamina, eitr; clear when unknown

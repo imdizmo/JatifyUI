@@ -31,7 +31,7 @@ namespace Jatify.UI
             Btn("Undo", ref x, 64, () => { if (LayoutStore.Undo()) { Layout.ReapplyAll(); if (LayoutMode.Selected != null) LayoutMode.Select(LayoutMode.Selected); } });
             _reset = Btn("Reset all", ref x, 132, () => { if (Time.unscaledTime - _resetAsk < 3f) { ResetAll(); _resetAsk = -10f; } else _resetAsk = Time.unscaledTime; });
             Btn("Options", ref x, 84, () => LayoutOptions.Toggle(overlay));
-            Btn("Done", ref x, 64, LayoutMode.Exit, true);
+            Btn("Done", ref x, 64, () => LayoutMode.Exit(), true);
             var cv = Layout.Canvas; _bar.At((cv.x - x - 4f) / 2f, 80f, x + 4f, 64f);   // under the compass
             var hint = Kit.Text(_bar, "Hint", "Drag to move · click for size and opacity · Shift + right-click hides for now · Ctrl + right-click resets", Fonts.Medium, 10.5f, Theme.C(t.mute));
             hint.alignment = TextAlignmentOptions.Center; hint.raycastTarget = false; hint.rectTransform.At(0, 42, x + 4f, 16);

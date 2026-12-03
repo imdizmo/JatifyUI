@@ -13,15 +13,19 @@ namespace Jatify.UI
         // that lands outside the game's own screen while it has the focus is the proof; Unity then places the window on another
         // monitor itself, after which it knows where it is. With more than two monitors that may not be the one it was on:
         // the display layout gives no positions to pick by.
+        private static int _moves;
         private static float _movedAt = -10f; private static readonly System.Collections.Generic.List<DisplayInfo> _displays = new System.Collections.Generic.List<DisplayInfo>();
         internal static bool Outside(Vector2 p, int w, int h) => p.x < -2f || p.y < -2f || p.x > w + 2f || p.y > h + 2f;
         private static void Moved()
         {
+            // Linux only (the fault is Unity's there), and three times a session at most: a window rule that pins the window
+            // would otherwise have every outside click move it again
+            if (Application.platform != RuntimePlatform.LinuxPlayer || _moves >= 3) return;
             if (!Input.GetMouseButtonDown(0) || !Application.isFocused || Time.unscaledTime - _movedAt < 5f || !Outside(Input.mousePosition, Screen.width, Screen.height)) return;
             _movedAt = Time.unscaledTime; Screen.GetDisplayLayout(_displays); if (_displays.Count < 2) return;
             var now = Screen.mainWindowDisplayInfo; int i = _displays.FindIndex(d => d.name == now.name); var to = _displays[(i + 1) % _displays.Count];
             Log.Warn($"a click at {Input.mousePosition} outside the {Screen.width}x{Screen.height} screen: the window was moved to another monitor; placing it on {to.name}");
-            Screen.MoveMainWindowTo(to, Vector2Int.zero);
+            _moves++; Screen.MoveMainWindowTo(to, Vector2Int.zero);
         }
 
         internal static void Tick()

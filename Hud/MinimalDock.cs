@@ -128,6 +128,7 @@ namespace Jatify.UI
 
         // Layout mode (user: everything shown as filled): a stand-in item in every empty slot of the bars, so each bar is seen
         // at its full size while it is placed. Icons only: nothing is added to the bag, and nothing shows outside Layout mode.
+        private static readonly string[] Digits = { "1", "2", "3", "4", "5", "6", "7", "8" };   // the hotbar's key texts, not built each frame
         private static readonly string[] HotSamples = { "SwordIron", "ShieldBanded", "Bow", "AxeIron", "PickaxeIron", "Torch", "KnifeFlint", "SpearBronze" },
             ToolSamples = { "Hammer", "Hoe", "Cultivator", "AxeStone", "PickaxeAntler", "FishingRod", "Torch", "PickaxeBronze" },
             FoodSamples = { "CookedMeat", "QueensJam", "CarrotSoup" }, MeadSamples = { "MeadHealthMinor", "MeadStaminaMinor", "MeadPoisonResist" },
@@ -158,7 +159,7 @@ namespace Jatify.UI
         {
             const float Small = 46f;
             var hot = Ensure("hotbar", "Hotbar", 8, false, true, Hot, true, false, b => new Vector2(960f - b.Size.x / 2f, HotY));
-            for (int i = 0; i < 8; i++) { hot.Fill(i, inv.GetItemAt(i, 0) ?? Sample(HotSamples, i), (i + 1).ToString(), invOpen); var px = hot.Proxy(i); px.X = i; px.Y = 0; }
+            for (int i = 0; i < 8; i++) { hot.Fill(i, inv.GetItemAt(i, 0) ?? Sample(HotSamples, i), Digits[i], invOpen); var px = hot.Proxy(i); px.X = i; px.Y = 0; }
             hot.Tick(false, invOpen);
             float left = 960f - hot.Size.x / 2f, right = left + hot.Size.x, after;
             bool alt = AltHeld || ZInput.GetKey(KeyCode.LeftAlt, false) || ZInput.GetKey(KeyCode.RightAlt, false);

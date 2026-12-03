@@ -83,6 +83,15 @@ namespace Jatify.UI
                 catch (Exception e) { Log.Warn("mod slots: the saved slots could not be read, left as they are: " + e.Message); _inv = null; _for = null; return null; }
             }
             if (!Es.Drives) for (int x = 0; x < W; x++) { var m = _inv.GetItemAt(x, MeadRow); if (m != null && p.GetInventory().AddItem(m)) _inv.RemoveItem(m); }   // meads kept while ExtraSlots ran: back to the bag (full: they wait here)
+            // another mod has the Wishbone / Wisplight / ring slots now (ExtraSlots, Path of Valheiman): what sat in ours goes back
+            // to the bag, where that mod's own slots take it from. It was kept but unseen and not worn. With Path of Valheiman the
+            // keys too: its key cells lie over our pouch. A full bag: they wait here, as the meads above.
+            if (Es.Drives || Pov.Drives)
+                for (int y = 0; y < MeadRow; y++)
+                {
+                    if (y > 0 && !Pov.Drives) break;
+                    for (int x = 0; x < W; x++) { var m = _inv.GetItemAt(x, y); if (m != null && p.GetInventory().AddItem(m)) _inv.RemoveItem(m); }
+                }
             _inv.m_onChanged = (Action)Delegate.Combine(_inv.m_onChanged, (Action)(() => Sync(_for)));   // vanilla drags items out too
             Sync(p);
             return _inv;
@@ -188,7 +197,7 @@ namespace Jatify.UI
         // so a key you drag out of the pouch stays where you put it.
         internal static void Collect(Player p, string name)
         {
-            var inv = For(p); if (inv == null || name == null) return;
+            var inv = For(p); if (inv == null || name == null || Pov.Drives) return;   // Path of Valheiman has key cells of its own
             foreach (var it in p.GetInventory().GetAllItems().ToArray())
             {
                 if (it.m_shared.m_name != name || !IsKey(it) || p.IsItemEquiped(it)) continue;
