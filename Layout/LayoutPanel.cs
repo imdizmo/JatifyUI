@@ -106,7 +106,7 @@ namespace Jatify.UI
             Layout.Reapply(id); Paint();
         }
 
-        internal void ResetAll() { LayoutStore.Push(); LayoutStore.Clear(); Layout.ReapplyAll(); Paint(); if (LayoutMode.Selected != null) LayoutMode.Select(LayoutMode.Selected); }
+        internal void ResetAll() { LayoutStore.Reset(); Layout.ReapplyAll(); Paint(); if (LayoutMode.Selected != null) LayoutMode.Select(LayoutMode.Selected); }
 
         internal void SetGrid(bool on, int size)
         {

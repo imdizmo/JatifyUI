@@ -766,6 +766,9 @@ namespace Jatify.UI
             var l = _sheet.GetChild(i) as UnityEngine.RectTransform; if (l == null || l.name != "Label" || !l.gameObject.activeSelf) return;
             var gr = l.GetComponent<UnityEngine.UI.Graphic>(); if (gr != null && gr.enabled != show) gr.enabled = show;
             if (!show) return;
+            // as faint as its cell (Over sets that from the window the cell sits on): the key labels stood alone over a hidden Bag (user)
+            var from = cell.GetComponent<UnityEngine.CanvasGroup>(); float seen = from != null ? from.alpha : 1f;
+            var cg = l.GetComponent<UnityEngine.CanvasGroup>() ?? l.gameObject.AddComponent<UnityEngine.CanvasGroup>(); if (cg.alpha != seen) cg.alpha = seen;
             cell.GetWorldCorners(_a); l.GetWorldCorners(_b);
             var d = new UnityEngine.Vector3((_a[1].x + _a[2].x) * 0.5f - (_b[0].x + _b[3].x) * 0.5f, _a[1].y - _b[0].y + (_a[1].y - _a[0].y) * 0.04f, 0f);
             if (d.sqrMagnitude > 0.0001f) l.position += d;

@@ -32,6 +32,8 @@ namespace Jatify.UI
         internal static void Set(PieceState s) { Remove(s.id); Data.pieces.Add(s); }
         internal static void Remove(string id) => Data.pieces.RemoveAll(s => s.id == id);
         internal static void Clear() => Data.pieces.Clear();
+        // everything back to the defaults: places and options. Saved, and the UI built again: options only show after a rebuild (user)
+        internal static void Reset() { Push(); Clear(); Save(); Layout.Changed(); }
 
         // one undo step: the layout as it is now
         internal static void Push()
