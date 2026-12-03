@@ -34,6 +34,8 @@ namespace Jatify.UI
             var g = t.Assembly.GetType("ValheimWildcard.UI.WildcardBoard")?.GetProperty("AnyOpen", BindingFlags.Public | BindingFlags.Static)?.GetGetMethod();
             if (g != null && g.ReturnType == typeof(bool)) _open = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), g);
             _on = true;
+            // before it opens, however it is opened (our tab, its own key): see Hold
+            try { Plugin.Instance.Harmony.Patch(m, prefix: new HarmonyMethod(typeof(FateWoven), nameof(BeforeToggle))); } catch (Exception e) { Log.Warn("Fate Woven: its Toggle can't be watched: " + e.Message); }
             Log.Info("Fate Woven found: its panel opens from a tab on the inventory's left edge" + (_open == null ? " (no open state: the tab isn't lit)" : ""));
         }
 
@@ -57,14 +59,39 @@ namespace Jatify.UI
         private static object _shown; private static CanvasGroup _cg; private static bool _hid;
         internal static bool Covers => _hid;   // the chest panel is hidden under its panel
         // our inventory look going (a restyle, or the part switched off): the chest panel shows again
+        // Its panel takes our crafting window's place. It hides the parts of that window that are there as it opens, and builds
+        // its header from a copy of whatever sits in our title's row. Since the title shares its row with the Craft / Upgrade
+        // tabs and the station chip, it copied those in (a stray underline and padlock, user: "looks broken"), and anything we
+        // built later (a changed option rebuilds the window) showed through its panel. So while its panel is open, or about
+        // to open, every part of the crafting window but the frame is ours to keep out of sight (scale 0, as it does itself:
+        // a part at scale 0 is neither copied nor touched by it). The title stays for its copy; it hides that one.
+        private static readonly System.Collections.Generic.Dictionary<Transform, Vector3> _held = new System.Collections.Generic.Dictionary<Transform, Vector3>();
+        private static void BeforeToggle() { try { if (!Open && InventoryGui.instance != null) Hold(InventoryGui.instance, true); } catch (Exception e) { Log.Warn("Fate Woven: " + e.Message); } }
+        private static void Hold(InventoryGui g, bool keepTitle)
+        {
+            if (g.m_crafting == null) return;
+            foreach (Transform c in g.m_crafting)
+            {
+                if (c.name == "jatify-panel" || keepTitle && c.name == "topic" || c.localScale.sqrMagnitude < 0.0001f) continue;
+                _held[c] = c.localScale; c.localScale = Vector3.zero;
+            }
+        }
+        private static void Release()
+        {
+            foreach (var kv in _held) if (kv.Key != null && kv.Key.localScale.sqrMagnitude < 0.0001f) kv.Key.localScale = kv.Value;
+            _held.Clear();
+        }
         internal static void Unhide()
         {
+            Release();
             if (_cg != null && _hid) { _cg.alpha = 1f; _cg.blocksRaycasts = true; _cg.interactable = true; }
             _hid = false; _shown = null;
         }
         internal static void Share(InventoryGui g)
         {
-            if (g == null || g.m_container == null) return;
+            if (g == null) return;
+            if (Open) Hold(g, false); else if (_held.Count > 0) Release();
+            if (g.m_container == null) return;
             bool up = g.m_container.gameObject.activeInHierarchy;
             object now = !up ? null : (object)Cur(g) ?? Grid(g)?.GetInventory();
             bool open = Open;

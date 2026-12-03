@@ -38,7 +38,7 @@ namespace Jatify.UI
 
         internal readonly RectTransform Root;
         private readonly ThemeData _t;
-        private readonly RectTransform _power, _pipsRoot; private readonly Vitals _vit;
+        private readonly RectTransform _power, _pipsRoot; private readonly Vitals _vit; internal RectTransform VitalBar(int i) => _vit.Bar(i);
         internal readonly RectTransform Abilities;   // EpicLoot's ability circles, after the power (EpicAbilities builds into it)
         private readonly Image _powerIcon, _powerCd;
         private readonly Pip[] _pips = new Pip[3]; private readonly float _pipK;

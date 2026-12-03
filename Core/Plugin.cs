@@ -21,7 +21,7 @@ namespace Jatify.UI
     {
         public const string Guid = "jatify.ui", Version = "0.4.0";
         internal static Plugin Instance;
-        private Harmony _harmony;
+        private Harmony _harmony; internal Harmony Harmony => _harmony;
         private Theme _theme;
         internal ThemeData ThemeData => _theme.D;
         internal void SetColour(string token, string hex) => _theme.Set(token, hex);

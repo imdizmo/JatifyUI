@@ -143,6 +143,8 @@ namespace Jatify.UI
         }
         private Rect Cell(float at, float len) => _rowShape.Vertical ? new Rect(_lastRow.x, _lastRow.y + at, _lastRow.width, len) : new Rect(_lastRow.x + at, _lastRow.y, len, _lastRow.height);
 
+        // health, stamina, eitr: the bars themselves (HudView's stand-ins for mods that look the old dock's bars up by path)
+        internal RectTransform Bar(int i) => (i == 0 ? _hp : i == 1 ? _st : _ei).Rt;
         internal void Destroy()
         {
             foreach (var rt in new[] { Root, _stRoot, _eiRoot, _gaugeRoot }) if (rt != null) Object.Destroy(rt.gameObject);
@@ -153,7 +155,7 @@ namespace Jatify.UI
         {
             private readonly RectTransform _track; private readonly Image _fill; private readonly TextMeshProUGUI _num, _label;
             private readonly bool _vertical, _flip; private float _k = -1f;
-            internal bool Shown => _track.gameObject.activeSelf;
+            internal bool Shown => _track.gameObject.activeSelf; internal RectTransform Rt => _track;
             internal Meter(RectTransform parent, string name, Rect r, Color color, Shape s, bool number)
             {
                 _vertical = s.Vertical; _flip = s.Flip;

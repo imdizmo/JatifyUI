@@ -29,6 +29,21 @@ namespace Jatify.UI
         private readonly MinimalDock _min;   // the Minimal look: its own bottom of the screen instead of the dock and side bars
         private readonly RectTransform _invKeys;
         private RectTransform _hintsL, _hintsR, _hintsPlace, _chestKeys, _setHints;
+        private readonly RectTransform[] _standIn = new RectTransform[3]; private static readonly Vector3[] _c4 = new Vector3[4];
+        private void DockStandIns()
+        {
+            if (_min == null) return;
+            for (int i = 0; i < 3; i++)
+            {
+                var bar = _min.VitalBar(i); var s = _standIn[i]; bool on = bar != null && bar.gameObject.activeInHierarchy;
+                if (s.gameObject.activeSelf != on) s.gameObject.SetActive(on);
+                if (!on) continue;
+                bar.GetWorldCorners(_c4); float k = Mathf.Max(0.0001f, s.lossyScale.x);
+                var size = new Vector2((_c4[2].x - _c4[0].x) / k, (_c4[2].y - _c4[0].y) / k);
+                if (s.position != _c4[0]) s.position = _c4[0];
+                if (s.sizeDelta != size) s.sizeDelta = size;
+            }
+        }
         private string _setKey = ""; private float _setNext;
         internal readonly Deeds.AchHud Ach;
         // for Look.WindowRect: the bars of the health column, and the 1-8 bar with the bars beside it
@@ -91,6 +106,11 @@ namespace Jatify.UI
             }
             _chestKeys = KeyBar(_root, t, ("LMB", "Move stack"), ("Shift+LMB", "Split stack"), ("Alt+LMB", "Lock slot"), ("Ctrl Q", "Put similar"), ("Ctrl E", "Take everything"), ("Esc", "Close"));   // design: chest open
             // the corner key hints and the inventory's key bar: pieces, shown by their own switch (the Classic preset turns them on)
+            // Fate Woven (0.2.1957) looks our health, stamina and eitr bars up by the old dock's paths (Hud/Dock/HP, ST, EITR) to
+            // draw its shield and reserved health on them and to keep its frames clear of them. The dock is gone: empty
+            // stand-ins under those names, kept exactly over the bars (DockStandIns)
+            var dockOld = Kit.Node(_root, "Dock"); dockOld.anchorMin = dockOld.anchorMax = dockOld.pivot = Vector2.zero; dockOld.anchoredPosition = Vector2.zero; dockOld.sizeDelta = Vector2.zero;
+            for (int i = 0; i < 3; i++) { _standIn[i] = Kit.Node(dockOld, i == 0 ? "HP" : i == 1 ? "ST" : "EITR"); _standIn[i].anchorMin = _standIn[i].anchorMax = _standIn[i].pivot = Vector2.zero; }
             foreach (var id in new[] { "hints-left", "hints-right", "key-bar" }) Layout.Options(id, PieceOption.Switch("show", "Show", false));
             Layout.Apply("hints-left", _hintsL, always: true); Layout.Apply("hints-right", _hintsR, always: true); _hintsPlace.SetParent(_hintsR.parent, false);
             // the key bars: between the windows and the action bars (the bars stay up with the inventory open)
@@ -134,6 +154,7 @@ namespace Jatify.UI
             Ach.Tick();
             bool invOpen = InventoryGui.IsVisible();
             bool chestOpen = invOpen && ChestPanel.Open != null;
+            DockStandIns();
             HintRows.Tick(); bool hintsL = Layout.On("hints-left", "show"), hints = Layout.On("hints-right", "show"), keyBar = Layout.On("key-bar", "show");
             if (_invKeys.gameObject.activeSelf != (keyBar && invOpen && !chestOpen)) _invKeys.gameObject.SetActive(keyBar && invOpen && !chestOpen);
             if (_chestKeys.gameObject.activeSelf != (keyBar && chestOpen)) _chestKeys.gameObject.SetActive(keyBar && chestOpen);
