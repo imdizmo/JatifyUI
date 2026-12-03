@@ -144,15 +144,14 @@ namespace Jatify.UI
             // Fate Woven's panel: a tab off the left edge (FateWoven.cs); its icon is Fate Woven's own, taken once it shows
             if (FateWoven.On)
             {
-                _fwTab = EdgeTab("jatify-fatewoven-tab", true, "box", "Fate Woven", "Opens or closes Fate Woven: abilities, runes, mastery and blessings.", FateWoven.Toggle, t, g);
+                _fwTab = EdgeTab("jatify-fatewoven-tab", false, "box", "Fate Woven", "Opens or closes Fate Woven: abilities, runes, mastery and blessings.", FateWoven.Toggle, t, g);
                 var fic = _fwTab.Find("Clip/Tab/Icon")?.GetComponent<Image>(); if (fic != null) fic.enabled = false;
             }
             // the trash sits under the grid (design position); the item detail box beside it was removed (user)
             StyleInfo(g.m_info, t);
             _trash = new Trash(_frame, t);
             // the key pouch: a tab like the trash's, just above it (user)
-            if (Pov.Drives)
-            {   // Minimal: the pouch is in the Bag window (PlacePouch); with Path of Valheiman's tabs on the Bag's edge, a tab there as well (user)
+            {   // the key pouch: a tab on the Bag's right edge, over the trash's (user: one look with or without a slot mod; with Path of Valheiman, under its three)
                 _keyTab = Kit.Node(_frame, "jatify-keys-tab").At(849, 0, 52, 60);
                 var kclip = Kit.Node(_keyTab, "Clip").Fill(); kclip.gameObject.AddComponent<RectMask2D>();   // under the canvas, so the tooltip isn't clipped
                 var kc = _keyTab.gameObject.AddComponent<Canvas>(); kc.overrideSorting = true; kc.sortingOrder = (_frame.GetComponentInParent<Canvas>()?.rootCanvas.sortingOrder ?? 600) + 1; _keyTab.gameObject.AddComponent<GraphicRaycaster>();
@@ -398,6 +397,8 @@ namespace Jatify.UI
             if (y == 0) return new Vector2(x * Pitch, 0f);
             if (y < SpecialRows.Start) return new Vector2(x * Pitch, HotH + (y - 1) * Pitch);   // the bag rows, under the hotbar row
             int band = y - SpecialRows.Start;
+            if (!SpecialRows.On && Es.Drives)   // ExtraSlots: the two rows Path of Valheiman's cells take (PovCell): food and meads, then the tools
+                return new Vector2((band == 2 ? 8 - SpecialRows.ShortWidth + x : x) * Pitch, GridBottom + 12f + PovLabel + (band == 1 ? 1 : 0) * (PovLabel + Slot) - 123f);
             if (!SpecialRows.On && !Es.Drives) return new Vector2(x * Pitch, BeltTop - 123f + band * Pitch);   // AzuEPI's equipment / quick cells: rows under the grid, lined up with it
             if (BeltRows && Strip) return new Vector2(19f - 285f + StripX(band, x), BeltTop - 123f + BeltLabel);   // one strip across the panel: Tools, Food, Meads (user)
             if (BeltRows) return band == 1 ? new Vector2(x * RowPitch, BeltTop - 123f + RowLabel)             // narrow: Tools first, a row under the grid, its label over its first slot (user)
@@ -474,7 +475,7 @@ namespace Jatify.UI
                 if (tab.gameObject.activeSelf != on) tab.gameObject.SetActive(on);
                 if (!on) { _bagFor[i] = null; continue; }
                 var cv = tab.GetComponent<Canvas>(); if (cv != null && !cv.overrideSorting) { cv.overrideSorting = true; cv.sortingOrder = (_frame.GetComponentInParent<Canvas>()?.rootCanvas.sortingOrder ?? 600) + 1; }   // dropped while hidden
-                tab.At(850f - 1f, lastRow - 66f * (i + 2 + (Pov.Drives ? 2 : 0)), 52, 60);   // up from the key pouch's tab (and PoV's two)
+                tab.At(850f - 1f, 46f + 66f * (EdgeFirst + 2 + i), 52, 60);   // up from the key pouch's tab (and PoV's two)
                 var it = _worn[i];
                 if (_bagFor[i] != it)
                 {
@@ -575,11 +576,15 @@ namespace Jatify.UI
         // Minimal with Path of Valheiman: its food, potion and tool cells take two labelled rows under the grid, so the Bag
         // window's bottom row (key pouch, trash) and its end move down by that much
         // ... and the trash and the key pouch are tabs on the Bag's edge with PoV's own (user), so that bottom row is gone
-        internal static bool MinTabs => Pov.Drives;
-        private static float MinPov => MinTabs ? 2f * (PovLabel + Slot) + 10f - 44f : 0f;
+        internal static bool MinTabs => true;
+        private static int EdgeFirst => (Pov.Drives ? 3 : 0) + (FateWoven.On ? 1 : 0);   // the first free place down the Bag's right edge: under PoV's three tabs and Fate Woven's
+        // two labelled rows under the grid, the same for Path of Valheiman's cells and ExtraSlots' (user: one look for both):
+        // food left and potions right, then the tools, each slot the bag's size under its key
+        private static bool TwoRows => Pov.Drives || Es.Drives && !SpecialRows.On;
+        private static float MinPov => (TwoRows ? 2f * (PovLabel + Slot) + 10f : 0f) - 72f;   // - 72: no bottom row in the window (its buttons are edge tabs); it ends 18 px under its last row
         // another mod's quick and food slots (ExtraSlots, AzuEPI) are rows under the grid: they belong inside the Bag window, so
         // its bottom row (key pouch, trash) and its end move down under them (user: the rows floated below the window)
-        private static bool ModRows => !SpecialRows.On && !Pov.Drives && (Es.Drives || Azu.Drives) && BeltRows;
+        private static bool ModRows => !SpecialRows.On && !Pov.Drives && !Es.Drives && Azu.Drives && BeltRows;   // AzuEPI's rows keep their own lines
         private static float TrashTop => (ModRows ? BeltTop + BeltH - 7f - 16f : GridBottom) + 30f + MinPov;                                              // just under the separator line
         // the stats card sits under the hands row (y 505) whenever Food / Tools / Meads are under the grid
         private const float StatsTop = 505f;
@@ -664,7 +669,7 @@ namespace Jatify.UI
                 var d = CellDesign(q >= 0 ? q : f, SpecialRows.Start + (q >= 0 ? 1 : 0)); var pos = origin + new Vector2(d.x, -d.y);
                 if (rt.localScale != Vector3.one) rt.localScale = Vector3.one;
                 if (rt.anchoredPosition != pos) rt.anchoredPosition = pos;
-                if (rt.sizeDelta != new Vector2(BeltSlot, BeltSlot)) rt.sizeDelta = new Vector2(BeltSlot, BeltSlot);
+                if (rt.sizeDelta != new Vector2(Slot, Slot)) rt.sizeDelta = new Vector2(Slot, Slot);
             }
             else
             {   // over our doll cell or placeholder, in screen space (they live in another panel)
@@ -674,14 +679,14 @@ namespace Jatify.UI
                 if (rt.sizeDelta != over.rect.size) rt.sizeDelta = over.rect.size;
                 var wp = over.TransformPoint(over.rect.center); if ((rt.position - wp).sqrMagnitude > 0.01f) rt.position = wp;
             }
-            EsBind(c, sl);
+            EsBind(c, sl, strip);
         }
 
         // ExtraSlots resets its labels (size, wrapping) on its own updates, not always with auto-sizing back on: checked every frame,
         // put back to our small top line whenever it moved (user: the names stood one letter per line)
         // our own small top line with the slot's name (its key on quick, food and ammo slots), from ExtraSlots' slot: its own
         // label it rewrites on its updates (sometimes off, sometimes one letter a line), so it stays off (user)
-        private static void EsBind(Transform cell, Es.Slot sl)
+        private static void EsBind(Transform cell, Es.Slot sl, bool above = false)
         {
             var b = cell.Find("binding")?.GetComponent<TMP_Text>(); if (b != null && b.gameObject.activeSelf) b.gameObject.SetActive(false);
             var nm = cell.Find("jatify-esname")?.GetComponent<TMP_Text>();
@@ -694,6 +699,8 @@ namespace Jatify.UI
             bool keyed = Es.Quick(sl.Id) >= 0 || Es.Food(sl.Id) >= 0 || Es.Ammo(sl.Id) >= 0;
             var want = keyed ? sl.Key : sl.Name; if (nm.text != want) nm.text = want;
             nm.transform.SetAsLastSibling();
+            // in the rows under the grid the key stands over its slot, as Path of Valheiman's does
+            var at = above ? new Vector2(0f, 15f) : new Vector2(0f, -4f); if (nm.rectTransform.anchoredPosition != at) nm.rectTransform.anchoredPosition = at;
         }
 
         // its slot name / key label (it sets it big, wrapped and auto-sized over the whole cell): our small top line
@@ -833,7 +840,7 @@ namespace Jatify.UI
             TickBagTabs();
             if (_fwTab != null)
             {
-                _fwTab.At((_charShown ? 0f : BagX) - 52f + 1f, 123f - 32f + 66f, 52, 60);   // off the left edge of the window that is leftmost
+                _fwTab.At(BagX + BagW - 1f, 46f + 66f * (Pov.Drives ? 3 : 0), 52, 60);   // on the Bag's right edge, over the key pouch's tab (user)
                 FateWoven.Park(_fwTab);
                 FateWoven.Share(InventoryGui.instance);
                 bool open = FateWoven.Open; if (open != _fwLit) { _fwLit = open; Tint(_fwTab, open); }
@@ -843,8 +850,9 @@ namespace Jatify.UI
             _beltsLaid = key;
             for (int i = 0; i < _beltLabels.Count; i++) { var l = _beltLabels[i]; const bool on = false; if (l != null && l.gameObject.activeSelf != on) l.gameObject.SetActive(on); }   // ExtraSlots: its quick and food slots under Tools and Food, our meads beside them   // AzuEPI: its cells carry their own names
             float lastRow = 240f - BagLift - 32f + (InvRows - 1) * Pitch;
-            if (MinTabs) { _trash?.MoveTo(BagX + BagW - 1f, 46f + 66f * 4); if (_keyTab != null) _keyTab.At(BagX + BagW - 1f, 46f + 66f * 3, 52, 60); }   // under PoV's three, down the Bag's edge
-            else _trash?.MoveTo(285f + MinGridDx + 8f * Pitch - Gap - 60f, TrashTop - 32f);   // Minimal: under the grid, in the Bag window
+            // the key pouch and the trash: tabs down the Bag's right edge (under PoV's three), whatever slot mod is there
+            _trash?.MoveTo(BagX + BagW - 1f, 46f + 66f * (EdgeFirst + 1)); if (_keyTab != null) _keyTab.At(BagX + BagW - 1f, 46f + 66f * EdgeFirst, 52, 60);
+            //   // Minimal: under the grid, in the Bag window
             for (int i = 0; i < 2; i++)
             {   // PoV's two tabs above it, each pouch beside its tab
                 // "!= null", not "?.": after a respawn the panel is rebuilt, and the old tab is a destroyed object that "?." still calls into
@@ -1078,7 +1086,7 @@ namespace Jatify.UI
             // PoV: its equipment rows stay hidden in the grid (it draws them on its own sheet), so nothing of ours lays them out
             Vector2 origin = default; bool azu = !SpecialRows.On && !Pov.Drives; RectTransform c00 = null;
             if (azu && Es.Drives) { EsPanels(_for); foreach (Transform c in _for.m_playerGrid.m_gridRoot) { var e0 = c.GetComponent<InventoryElement>(); if (e0 != null && e0.Position.x == 0 && e0.Position.y == 0) { c00 = (RectTransform)c; origin = c00.anchoredPosition; break; } } }
-            if (Es.Drives) _eq?.TickMeads(p, c00, origin, BeltSlot, !Folded);   // our meads beside its food slots
+            if (Es.Drives) _eq?.TickMeads(p, c00, origin, Slot, !Folded);   // our meads beside its food slots
             else if (azu) { AzuPanels(_for); foreach (Transform c in _for.m_playerGrid.m_gridRoot) { var e0 = c.GetComponent<InventoryElement>(); if (e0 != null && e0.Position.x == 0 && e0.Position.y == 0) { origin = ((RectTransform)c).anchoredPosition; break; } } }
             foreach (Transform c in _for.m_playerGrid.m_gridRoot)
             {
@@ -1225,7 +1233,7 @@ namespace Jatify.UI
             {
                 _charPanel.At(0f, 0f, CharW, CharH);
                 _eq?.PlaceLips(CharH - 1f - 67f);   // from the window's bottom line, as the Bag's tabs hang from its side
-                if (!MinTabs) _eq?.PlacePouch(_frame, 285f + MinGridDx, TrashTop - 32f + 7f);   // the key pouch: the Bag window's bottom left, level with the trash   // the tabs hang from its bottom edge, flush (equipment root: frame y 67)
+                //   // the key pouch: the Bag window's bottom left, level with the trash   // the tabs hang from its bottom edge, flush (equipment root: frame y 67)
                 var p = Player.m_localPlayer; if (_charTitle != null && p != null && _charTitle.text.Length == 0) _charTitle.text = p.GetPlayerName();
             }
             if (_bagPanel != null) _bagPanel.At(BagX, 0f, BagW, TrashTop + 60f - 32f);   // the Bag window ends under the trash
