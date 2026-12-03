@@ -88,9 +88,9 @@ namespace Jatify.UI
             var title = Kit.Text(head, "Title", min ? "Bag" : "Inventory", Fonts.Norse, 22f, Theme.C(t.text)); title.alignment = TextAlignmentOptions.MidlineLeft; title.rectTransform.At(18, 0, 90, 52);
             // weight chip (with its mini bar) and armour chip, right-aligned (design: 668 / 791, 30 tall)
             // Weight stays in the header (user: clearer than Carry in the card); Armour lives in the stats card
-            var wChip = Chip(head, 13f, 202f, "Weight", t, out _weight);
+            var wChip = Chip(head, 13f, Azu.Drives ? 156f : 202f, "Weight", t, out _weight);   // AzuEPI: three more buttons in the row, so no room for the little bar (they lay over it)
             var bar = Kit.Panel(wChip, "Bar", new Color(1f, 1f, 1f, 0.1f), 2); bar.rectTransform.anchorMin = bar.rectTransform.anchorMax = new Vector2(0f, 0.5f);
-            bar.rectTransform.pivot = new Vector2(0f, 0.5f); bar.rectTransform.anchoredPosition = new Vector2(82f, 0f); bar.rectTransform.sizeDelta = new Vector2(46f, 4f);
+            bar.rectTransform.pivot = new Vector2(0f, 0.5f); bar.rectTransform.anchoredPosition = new Vector2(82f, 0f); bar.rectTransform.sizeDelta = new Vector2(46f, 4f); if (Azu.Drives) bar.gameObject.SetActive(false);
             _weightFill = Kit.Panel(bar.rectTransform, "Value", Theme.C(t.stamina), 2); var fr = _weightFill.rectTransform; fr.anchorMin = Vector2.zero; fr.anchorMax = new Vector2(0.5f, 1f); fr.offsetMin = fr.offsetMax = Vector2.zero;
             _wShown = _wMaxShown = -1;
             // actions (design: To chests / Restock / Merge / Sort from x 105, 4 apart)
@@ -402,7 +402,8 @@ namespace Jatify.UI
             int band = y - SpecialRows.Start;
             if (!SpecialRows.On && Es.Drives)   // ExtraSlots: the two rows Path of Valheiman's cells take (PovCell): food and meads, then the tools
                 return new Vector2((band == 2 ? 8 - SpecialRows.ShortWidth + x : x) * Pitch, GridBottom + 12f + PovLabel + (band == 1 ? 1 : 0) * (PovLabel + Slot) - 123f);
-            if (!SpecialRows.On && !Es.Drives) return new Vector2(x * Pitch, BeltTop - 123f + band * Pitch);   // AzuEPI's equipment / quick cells: rows under the grid, lined up with it
+            if (!SpecialRows.On && !Es.Drives)   // AzuEPI's quick slots: rows of the same kind (bag-sized, a line for the key over each)
+                return new Vector2(x * Pitch, GridBottom + 12f + PovLabel + band * (PovLabel + Slot) - 123f);
             if (BeltRows && Strip) return new Vector2(19f - 285f + StripX(band, x), BeltTop - 123f + BeltLabel);   // one strip across the panel: Tools, Food, Meads (user)
             if (BeltRows) return band == 1 ? new Vector2(x * RowPitch, BeltTop - 123f + RowLabel)             // narrow: Tools first, a row under the grid, its label over its first slot (user)
                 : new Vector2((band == 2 ? MeadsX : 0f) + x * RowPitch, BeltTop - 123f + 2f * RowLabel + RowPitch);   // then Food and Meads side by side
@@ -583,12 +584,11 @@ namespace Jatify.UI
         private static int EdgeFirst => (Pov.Drives ? 3 : 0) + (FateWoven.On ? 1 : 0) + (Equipment.ModsCount > 0 ? 1 : 0);   // the first free place down the Bag's right edge: under PoV's three tabs and Fate Woven's
         // two labelled rows under the grid, the same for Path of Valheiman's cells and ExtraSlots' (user: one look for both):
         // food left and potions right, then the tools, each slot the bag's size under its key
-        private static bool TwoRows => Pov.Drives || Es.Drives && !SpecialRows.On;
-        private static float MinPov => (TwoRows ? 2f * (PovLabel + Slot) + 10f : 0f) - 72f;   // - 72: no bottom row in the window (its buttons are edge tabs); it ends 18 px under its last row
+        private static int ModRowCount => Pov.Drives || Es.Drives && !SpecialRows.On ? 2 : Azu.Drives && !SpecialRows.On ? Mathf.Max(1, (_azuQuick.Count + 7) / 8) : 0;
+        private static float MinPov => (ModRowCount > 0 ? ModRowCount * (PovLabel + Slot) + 10f : 0f) - 72f;   // - 72: no bottom row in the window (its buttons are edge tabs); it ends 18 px under its last row
         // another mod's quick and food slots (ExtraSlots, AzuEPI) are rows under the grid: they belong inside the Bag window, so
         // its bottom row (key pouch, trash) and its end move down under them (user: the rows floated below the window)
-        private static bool ModRows => !SpecialRows.On && !Pov.Drives && !Es.Drives && Azu.Drives && BeltRows;   // AzuEPI's rows keep their own lines
-        private static float TrashTop => (ModRows ? BeltTop + BeltH - 7f - 16f : GridBottom) + 30f + MinPov;                                              // just under the separator line
+        private static float TrashTop => GridBottom + 30f + MinPov;                                              // just under the separator line
         // the stats card sits under the hands row (y 505) whenever Food / Tools / Meads are under the grid
         private const float StatsTop = 505f;
         private static bool BeltColumns => !BeltRows && !BeltBlocks;
@@ -707,10 +707,13 @@ namespace Jatify.UI
         }
 
         // its slot name / key label (it sets it big, wrapped and auto-sized over the whole cell): our small top line
-        private static void AzuBind(Transform cell)
+        private static void AzuBind(Transform cell, bool above = false)
         {
-            var b = cell.Find("binding")?.GetComponent<TMP_Text>(); if (b == null || !b.enableAutoSizing) return;
-            Label(b, Fonts.Mono, 8.5f, new Color(1f, 1f, 1f, 0.45f), TextAlignmentOptions.Top, new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(Slot - 8f, 12f));
+            var b = cell.Find("binding")?.GetComponent<TMP_Text>(); if (b == null) return;
+            // in the rows under the grid the key stands over its slot, as in the other mods' rows
+            var want = above ? new Vector2(0f, 15f) : new Vector2(0f, -4f);
+            if (!b.enableAutoSizing) { if (b.rectTransform.anchoredPosition != want) b.rectTransform.anchoredPosition = want; return; }
+            Label(b, Fonts.Mono, 8.5f, new Color(1f, 1f, 1f, 0.45f), TextAlignmentOptions.Top, new Vector2(0.5f, 1f), want, new Vector2(Slot - 8f, 12f));
             b.textWrappingMode = TextWrappingModes.NoWrap; b.overflowMode = TextOverflowModes.Ellipsis;
         }
 
@@ -747,7 +750,7 @@ namespace Jatify.UI
             if (rt.sizeDelta != size) rt.sizeDelta = size;
             var at = over != null ? over.TransformPoint(over.rect.center) : cell00.position + root.TransformVector(new Vector3(d.x, -d.y, 0f));
             if ((rt.position - at).sqrMagnitude > 0.01f) rt.position = at;
-            AzuBind(rt);
+            AzuBind(rt, quick >= 0);
         }
 
         // AzuEPI's own inventory screen (its wood panel, character page and preview, tab buttons, side panels): ours draws
