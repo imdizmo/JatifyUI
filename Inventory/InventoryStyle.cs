@@ -414,7 +414,8 @@ namespace Jatify.UI
         // onto it was not intuitive); the HUD's bar still takes drops
         private static float HotH => Pitch + 14f;
         private static float BagTop => 123f + HotH;   // the first bag row
-        private static float BeltTop => Mathf.Max(240f - BagLift + HotH + InvRows * Pitch - 7f, Strip ? CharBottom : 0f) + (UnderBag ? 14f : 30f);
+        // (the 240 - BagLift here is the hotbar row and its gap: about HotH, as it was when the hotbar had its own labelled row)
+        private static float BeltTop => Mathf.Max(240f - BagLift + InvRows * Pitch - 7f, Strip ? CharBottom : 0f) + (UnderBag ? 14f : 30f);
         // the strip (user: the bottom was mostly empty): all twelve under both columns, 64 apart, a 15 px gap between the groups; only
         // with the gear column shown (narrow, it is too wide: the two rows under the grid instead)
         // the strip across both columns, unless Tools / Food / Meads fit under the bag beside a tall left column (ExtraSlots' rows
@@ -460,7 +461,7 @@ namespace Jatify.UI
             if (_frame == null || !Bags.Any || Time.unscaledTime < _bagsAt) return;
             _bagsAt = Time.unscaledTime + 0.25f;
             Bags.Worn(Player.m_localPlayer, _worn);
-            float lastRow = 240f - BagLift + HotH - 32f + (InvRows - 1) * Pitch;
+            float lastRow = 240f - BagLift - 32f + (InvRows - 1) * Pitch;
             for (int i = 0; i < Mathf.Max(_worn.Count, _bagTabs.Count); i++)
             {
                 if (i >= _bagTabs.Count)
@@ -576,7 +577,10 @@ namespace Jatify.UI
         // ... and the trash and the key pouch are tabs on the Bag's edge with PoV's own (user), so that bottom row is gone
         internal static bool MinTabs => Pov.Drives;
         private static float MinPov => MinTabs ? 2f * (PovLabel + Slot) + 10f - 44f : 0f;
-        private static float TrashTop => GridBottom + 30f + MinPov;                                              // just under the separator line
+        // another mod's quick and food slots (ExtraSlots, AzuEPI) are rows under the grid: they belong inside the Bag window, so
+        // its bottom row (key pouch, trash) and its end move down under them (user: the rows floated below the window)
+        private static bool ModRows => !SpecialRows.On && !Pov.Drives && (Es.Drives || Azu.Drives) && BeltRows;
+        private static float TrashTop => (ModRows ? BeltTop + BeltH - 7f - 16f : GridBottom) + 30f + MinPov;                                              // just under the separator line
         // the stats card sits under the hands row (y 505) whenever Food / Tools / Meads are under the grid
         private const float StatsTop = 505f;
         private static bool BeltColumns => !BeltRows && !BeltBlocks;
@@ -585,7 +589,7 @@ namespace Jatify.UI
         private const float StatsTabTop = 67f + 44f + 32f;
         private static float LeftBottom => Narrow ? 0f : _eq != null && _eq.OnStats ? StatsTabTop + StatsH : _eq != null && _eq.OnSkills && Pov.Drives ? (Pov.SkillsFrozen ? 67f + 44f + Equipment.PovGemsH - Equipment.PovGemsUp + 6f + 70f + 32f : 67f + 420f + 32f + Equipment.PovGemsH - Equipment.PovGemsUp + 34f) : 67f + 420f + 32f - Equipment.Lift + Equipment.ExtraRowsBelow(ExtraCount) + EsBelow;
         private static float PanelBottom => PanelBottomOwn;
-        private static float PanelBottomOwn => Mathf.Max(TrashTop + 60f, StatsTop + StatsH);
+        private static float PanelBottomOwn => TrashTop + 60f;   // the Bag window; the stats card is in the Character window, which has its own height
         private static StatsCard _stats;
         internal static float FrameH => PanelBottom + 18f - 32f;
 
@@ -838,9 +842,9 @@ namespace Jatify.UI
             if (_beltLine == null || _beltsLaid == key) return;
             _beltsLaid = key;
             for (int i = 0; i < _beltLabels.Count; i++) { var l = _beltLabels[i]; const bool on = false; if (l != null && l.gameObject.activeSelf != on) l.gameObject.SetActive(on); }   // ExtraSlots: its quick and food slots under Tools and Food, our meads beside them   // AzuEPI: its cells carry their own names
-            float lastRow = 240f - BagLift + HotH - 32f + (InvRows - 1) * Pitch;
+            float lastRow = 240f - BagLift - 32f + (InvRows - 1) * Pitch;
             if (MinTabs) { _trash?.MoveTo(BagX + BagW - 1f, 46f + 66f * 4); if (_keyTab != null) _keyTab.At(BagX + BagW - 1f, 46f + 66f * 3, 52, 60); }   // under PoV's three, down the Bag's edge
-            else _trash?.MoveTo(285f + MinGridDx + 8f * Pitch - Gap - 60f, Azu.Drives ? PanelBottom - 32f - 8f : TrashTop - 32f);   // Minimal: under the grid, in the Bag window
+            else _trash?.MoveTo(285f + MinGridDx + 8f * Pitch - Gap - 60f, TrashTop - 32f);   // Minimal: under the grid, in the Bag window
             for (int i = 0; i < 2; i++)
             {   // PoV's two tabs above it, each pouch beside its tab
                 // "!= null", not "?.": after a respawn the panel is rebuilt, and the old tab is a destroyed object that "?." still calls into
@@ -1293,6 +1297,7 @@ namespace Jatify.UI
                 if (g.m_crafting != null) g.m_crafting.anchoredPosition = _craftWas;
                 if (g.m_info != null) g.m_info.anchoredPosition = _infoWas;
             }
+            FateWoven.Unhide();   // before our changes are taken back: they are what was there before its panel hid them
             foreach (var gr in _off) if (gr != null) gr.enabled = true;
             _l.Undo();
             foreach (var go in _ours) if (go != null) Object.Destroy(go);

@@ -111,6 +111,7 @@ namespace Jatify.UI
         internal static RectTransform Panel => _for != null && _for.m_crafting != null ? _for.m_crafting.Find("jatify-panel") as RectTransform : null;
         internal static void Apply(ThemeData t)
         {
+            FateWoven.Unhide();   // what its panel hides is put back first: else "hidden" is taken for how the window was
             var g = InventoryGui.instance;
             if (g == null || g.m_crafting == null) return;
             Restore();
@@ -393,6 +394,7 @@ namespace Jatify.UI
 
         internal static void Restore()
         {
+            FateWoven.Unhide();   // what its panel hides is put back first: else "hidden" is taken for how the window was
             for (int k = 0; k < 2; k++) { _povTabs[k] = null; _povTabText[k] = null; _povTabOwn[k] = null; } Salvaging = false; if (_craftType != null) _craftType.alpha = 1f; _craftType = null;
             _tabs.Clear(); _view = null; _card = null; _craftFace = null; _craftText = null; _progress = null; _repair = default; _enchant = null; _station = null; _stationIcon = null; _stationChip = null; _knotL = _knotR = null; _upLocked = null;
             CraftFilter.Destroy(); Pages.Destroy();

@@ -66,7 +66,7 @@ namespace Jatify.UI
         // to open, every part of the crafting window but the frame is ours to keep out of sight (scale 0, as it does itself:
         // a part at scale 0 is neither copied nor touched by it). The title stays for its copy; it hides that one.
         private static readonly System.Collections.Generic.Dictionary<Transform, Vector3> _held = new System.Collections.Generic.Dictionary<Transform, Vector3>();
-        private static void BeforeToggle() { try { if (!Open && InventoryGui.instance != null) Hold(InventoryGui.instance, true); } catch (Exception e) { Log.Warn("Fate Woven: " + e.Message); } }
+        private static void BeforeToggle() { try { if (!Open && InventoryGui.instance != null) Hold(InventoryGui.instance, !HeaderCopied); } catch (Exception e) { Log.Warn("Fate Woven: " + e.Message); } }
         private static void Hold(InventoryGui g, bool keepTitle)
         {
             if (g.m_crafting == null) return;
@@ -76,10 +76,21 @@ namespace Jatify.UI
                 _held[c] = c.localScale; c.localScale = Vector3.zero;
             }
         }
+        // it copies our header once a session (its "JatifyHeader"); until then the title stays out for the copy
+        private static bool _copied;
+        private static bool HeaderCopied { get { if (!_copied) { var p = InventoryGui.instance != null ? InventoryGui.instance.transform.Find("root/WildcardFateWovenPanel/JatifyHeader") : null; _copied = p != null; } return _copied; } }
         private static void Release()
         {
             foreach (var kv in _held) if (kv.Key != null && kv.Key.localScale.sqrMagnitude < 0.0001f) kv.Key.localScale = kv.Value;
             _held.Clear();
+        }
+        // the title it hid itself on that first opening is its to put back; a restyle of ours in between can take "hidden" for how
+        // the title was and leave it so. With its panel closed the title always shows
+        private static Transform _topic;
+        private static void Title(InventoryGui g)
+        {
+            if (_topic == null) { if (g.m_crafting == null) return; _topic = g.m_crafting.Find("topic"); if (_topic == null) return; }
+            if (_topic.localScale.sqrMagnitude < 0.0001f) _topic.localScale = Vector3.one;
         }
         internal static void Unhide()
         {
@@ -90,7 +101,7 @@ namespace Jatify.UI
         internal static void Share(InventoryGui g)
         {
             if (g == null) return;
-            if (Open) Hold(g, false); else if (_held.Count > 0) Release();
+            if (Open) Hold(g, false); else { if (_held.Count > 0) Release(); Title(g); }
             if (g.m_container == null) return;
             bool up = g.m_container.gameObject.activeInHierarchy;
             object now = !up ? null : (object)Cur(g) ?? Grid(g)?.GetInventory();
