@@ -41,9 +41,15 @@ namespace Jatify.UI
         }
 
         // our UtilityTogether drives its One Utility Item At A Time (a server that syncs its config overrides it, as with any of its settings)
+        private static bool _ruleLater;
+        internal static void Later() { if (_ruleLater && Player.m_localPlayer != null && InventoryGui.instance != null && InventoryGui.instance.m_playerGrid != null && InventoryGui.instance.m_playerGrid.GetInventory() != null) UtilityRule(); }
         internal static void UtilityRule()
         {
             if (_on != true || _oneUtility == null) return;
+            // not before a character is in the world: AzuEPI redraws the inventory grid on any change of its settings, and with no
+            // grid yet that threw three errors into the log on the first start with it (Later does it then)
+            if (Player.m_localPlayer == null || InventoryGui.instance == null) { _ruleLater = true; return; }
+            _ruleLater = false;
             try { var want = Enum.Parse(_oneUtility.SettingType, Cfg.UtilityTogether.Value ? "Off" : "On"); if (!Equals(_oneUtility.BoxedValue, want)) _oneUtility.BoxedValue = want; }
             catch (Exception e) { Log.Warn("AzuEPI One Utility Item At A Time: " + e.Message); }
         }
