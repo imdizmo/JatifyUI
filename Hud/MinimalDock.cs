@@ -75,9 +75,9 @@ namespace Jatify.UI
 
             _vit = new Vitals(Root, t, HotX, VitDown);
             // the food you have eaten: its own block over the bars, so Layout mode can move it and switch it off by itself (user)
-            Layout.Options("food-pips", PieceOption.Slide("size", "Icon size", 24f, 16f, 48f)); _pipK = Layout.Opt("food-pips", "size") / 24f;
+            Layout.Options("food-pips", PieceOption.Slide("size", "Icon size", 24f, 16f, 48f), PieceOption.Switch("time", "Time left as a number", false)); _pipK = Layout.Opt("food-pips", "size") / 24f;
             _pipsRoot = Kit.Node(Root, "FoodPips").At(HotX, VitDown - PipsUp, 96f * _pipK, 30f * _pipK);
-            for (int i = 0; i < 3; i++) _pips[i] = new Pip(_pipsRoot, i * 32f * _pipK, _pipK);
+            for (int i = 0; i < 3; i++) _pips[i] = new Pip(_pipsRoot, i * 32f * _pipK, _pipK, Layout.On("food-pips", "time"));
             // the held item's name over the bars (the Classic HUD's), its own piece; off unless switched on
             Layout.Options("held", PieceOption.Switch("show", "Show", false), PieceOption.Slide("text", "Text size", 13f, 9f, 24f));
             _heldRoot = Kit.Node(Root, "Held").At(HotX, VitDown - 24f, 400f, 20f);
@@ -338,24 +338,37 @@ namespace Jatify.UI
         private sealed class Pip
         {
             private readonly RectTransform _rt; private readonly Image _icon, _left;
+            private readonly TMPro.TextMeshProUGUI _time; private int _secs = -1;   // "Time left as a number": the minutes (seconds in the last one) in the bar's place
             private ItemDrop.ItemData _item; private int _pct = -1;
-            internal Pip(Transform parent, float x, float k)
+            internal Pip(Transform parent, float x, float k, bool time)
             {
                 _rt = Kit.Node(parent, "Food").At(x, 0f, 26f * k, 30f * k);
                 _icon = Kit.Img(_rt, "Icon", null, Color.white, false); _icon.rectTransform.At(k, 0f, 24f * k, 24f * k); _icon.preserveAspect = true;
                 var track = Kit.Panel(_rt, "Track", new Color(0f, 0f, 0f, 0.4f), 1f); track.rectTransform.At(2f * k, 27f * k, 22f * k, 2f * k);
                 _left = Kit.Panel(track.rectTransform, "Left", new Color(0.949f, 0.949f, 0.941f, 0.8f), 1f); var r = _left.rectTransform; r.anchorMin = Vector2.zero; r.anchorMax = new Vector2(1f, 1f); r.offsetMin = r.offsetMax = Vector2.zero;
+                if (time)
+                {
+                    track.gameObject.SetActive(false);
+                    _time = Kit.Text(_rt, "Time", "", Fonts.Mono, Mathf.Max(7f, 8.5f * k), Color.white); _time.alignment = TMPro.TextAlignmentOptions.Top; _time.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                    _time.rectTransform.At(-6f * k, 23f * k, 38f * k, 10f * k);
+                }
                 _rt.gameObject.SetActive(false);
             }
             internal void Set(Player.Food f)
             {
                 var it = f?.m_item;
-                if (it != _item) { _item = it; _rt.gameObject.SetActive(it != null); if (it != null) _icon.sprite = it.GetIcon(); _pct = -1; }
+                if (it != _item) { _item = it; _rt.gameObject.SetActive(it != null); if (it != null) _icon.sprite = it.GetIcon(); _pct = -1; _secs = -1; }
                 if (it == null) return;
+                if (_time != null)
+                {
+                    int secs = Mathf.CeilToInt(f.m_time), shown = secs >= 60 ? secs / 60 * 60 : secs;   // a new text once a minute, then once a second
+                    if (shown != _secs) { _secs = shown; _time.text = secs >= 60 ? (secs / 60) + "m" : secs + "s"; }
+                }
                 float burn = it.m_shared.m_foodBurnTime; int pct = burn > 0f ? Mathf.RoundToInt(100f * Mathf.Clamp01(f.m_time / burn)) : 100;
                 if (pct == _pct) return; _pct = pct;
                 _left.rectTransform.anchorMax = new Vector2(pct / 100f, 1f);
                 _left.color = pct < 30 ? new Color(0.949f, 0.439f, 0.227f) : new Color(0.949f, 0.949f, 0.941f, 0.8f);
+                if (_time != null) _time.color = pct < 30 ? new Color(0.949f, 0.439f, 0.227f) : Color.white;
             }
         }
     }

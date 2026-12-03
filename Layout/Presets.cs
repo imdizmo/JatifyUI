@@ -19,7 +19,7 @@ namespace Jatify.UI
             + "|hotbar,-1,0,0,1,1,0,0,hideempty=0|tools,-1,0,0,1,1,0,0,heldonly=0,hideempty=0,tile=1|food,-1,0,0,1,1,0,0,tile=1,hideempty=0|meads,-1,0,0,1,1,0,0,tile=1,hideempty=0"
             + "|quiver,-1,0,0,1,1,0,0,tile=1,hideempty=0|pov-arrows,-1,0,0,1,1,0,0,tile=1,hideempty=0"
             + "|minimap,-1,0,0,1,1,0,0,size=174,coords=1,clock=1,wind=1|nameplates,-1,0,0,1,1,0,0,framed=1"
-            + "|vitals,-1,0,0,1,1,0,0,labels=1|held,-1,0,0,1,1,0,0,show=1|hints-left,-1,0,0,1,1,0,0,show=1|hints-right,-1,0,0,1,1,0,0,show=1|key-bar,-1,0,0,1,1,0,0,show=1";
+            + "|vitals,-1,0,0,1,1,0,0,labels=1|food-pips,-1,0,0,1,1,0,0,time=1|held,-1,0,0,1,1,0,0,show=1|hints-left,-1,0,0,1,1,0,0,show=1|hints-right,-1,0,0,1,1,0,0,show=1|key-bar,-1,0,0,1,1,0,0,show=1";
         // The default layout (the user's own arrangement, 2026-12-03): the health block just over the hotbar, the held item's
         // name over it, the food icons at its left. A new character starts with it; Reset all and a piece's Reset go back to it.
         internal const string Default = "v2|1|16|1|style:0"
