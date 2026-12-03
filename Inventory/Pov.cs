@@ -771,13 +771,23 @@ namespace Jatify.UI
             if (d.sqrMagnitude > 0.0001f) l.position += d;
         }
 
+        private static readonly System.Collections.Generic.List<UnityEngine.CanvasGroup> _groups = new System.Collections.Generic.List<UnityEngine.CanvasGroup>();
+        private static float Seen(UnityEngine.Transform t)
+        {
+            float a = 1f; t.GetComponentsInParent(true, _groups);
+            for (int i = 0; i < _groups.Count; i++) { a *= _groups[i].alpha; if (_groups[i].ignoreParentGroups) break; }
+            return a;
+        }
         // one of PoV's cells exactly over one of our slots (same centre, same width); hidden while that slot is not showing
         private static void Over(UnityEngine.RectTransform cell, UnityEngine.RectTransform target, int radius = 10)
         {
             if (cell == null) return;
             var cg = cell.GetComponent<UnityEngine.CanvasGroup>() ?? cell.gameObject.AddComponent<UnityEngine.CanvasGroup>();
             bool show = target != null;
-            cg.alpha = show ? 1f : 0f; cg.blocksRaycasts = show;
+            // as faint as the window its place is in: PoV's cells are not children of our windows, so a window faded or hidden
+            // (Layout mode's switches, its opacity) left them standing (user)
+            float seen = show ? Seen(target) : 0f; show = seen > 0.01f;
+            if (cg.alpha != seen) cg.alpha = seen; cg.blocksRaycasts = show;
             if (!show) return;
             target.GetWorldCorners(_a); cell.GetWorldCorners(_b);
             float tw = _a[2].x - _a[0].x, cw = _b[2].x - _b[0].x; if (cw < 0.01f || tw < 0.01f) return;
