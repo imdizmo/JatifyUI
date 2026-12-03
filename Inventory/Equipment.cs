@@ -415,6 +415,7 @@ namespace Jatify.UI
                     if (!show || c00 == null) continue;
                     s = _meadSlots[i] = new EqSlot(c00.parent, "Mead", null, 0, 0, _t, _tipPrefab, size, i, ModSlots.MeadRow);
                     var r = s.Rect; r.anchorMin = c00.anchorMin; r.anchorMax = c00.anchorMax; r.pivot = c00.pivot;
+                    var ring = r.GetComponent<Image>(); if (ring != null) ring.color = new Color(0f, 0f, 0f, 0f);   // no outline: its food and tool cells beside these have none (user)
                     var k = _meadKeys[i] = Kit.Text(r, "jatify-esname", "", Fonts.Mono, 8.5f, new Color(1f, 1f, 1f, 0.5f)); k.raycastTarget = false;   // the key on top, as on its food cells
                     k.alignment = TextAlignmentOptions.Top; k.textWrappingMode = TextWrappingModes.NoWrap; k.rectTransform.At(4, -15, size - 8, 12);   // over the slot, as the keys of the other rows
                 }

@@ -1176,7 +1176,7 @@ namespace Jatify.UI
             // Layout mode moves and scales these after we place them: back to their own scale first, so we place them true
             foreach (var m in new[] { _for.m_player, _for.m_crafting, _for.m_info, Pages.Host }) if (m != null && m.localScale.x != 1f) m.localScale = Vector3.one;
             {
-                bool wantChar = Cfg.CharacterWindow.Value || LayoutMode.On;   // Layout mode: every window is up, to be placed (user)
+                bool wantChar = Cfg.CharacterWindow.Value || LayoutMode.On || _eq != null && _eq.OnMods;   // Layout mode: every window is up, to be placed (user); the More slots tab shows that page, so the window is up while it is open (user)
                 if (_charShown != wantChar && open) _charShown = wantChar;   // switched in the settings page too
                 ShowCharacter(_charShown); ShowBag(_bagShown);
                 if (_charBtn != null) { var lc = Theme.C(_charShown ? Plugin.Instance.ThemeData.accent : Plugin.Instance.ThemeData.glassLine); if (_charBtn.color != lc) _charBtn.color = lc; }   // the toggle's outline says which
