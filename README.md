@@ -21,7 +21,7 @@ a lot of small conveniences you stop noticing after an hour.
   [Path of Valheiman](https://thunderstore.io/c/valheim/p/treextr/PathOfValheiman/) [6.0.11] (its slots, skill gems, character sheet, Salvage and
   Enchant inside Jatify UI's windows).
 - **Language:** English only for now.
-- **Version:** 0.5.0, made for Valheim 1.0.21.
+- **Version:** 0.5.1, made for Valheim 1.0.21.
 - **Controls:** mouse and keyboard; there's no gamepad support yet.
 
 Most parts can be switched off on their own, and taking the mod out keeps your character and items (see *Taking it
@@ -481,6 +481,7 @@ Without the mod:
 
 ## Changes
 
+- **0.5.1:** the Food, Tools and Meads slots are rows in the Bag window again, with a tab to hide them.
 - **0.5.0:** Layout mode (move, resize and set up every HUD part and window), Minimal and Classic as presets, one
   settings window, Path of Valheiman support, one arrangement for slot mods.
 - **0.4.0:** a colour picker with a live preview, Fate Woven and Advanced_Backpacks support, version 2 of the API for

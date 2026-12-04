@@ -6,6 +6,7 @@ namespace Jatify.UI
     // Jatify UI's own options (shown on the Jatify UI page; saved by BepInEx in jatify.ui.cfg).
     internal static class Cfg
     {
+        internal static ConfigEntry<bool> SlotRows;
         internal static ConfigEntry<bool> PowerPanel, GearCollapsed, BarsCollapsed, Hints, FoodAsBuffs, BuffFrames, MinimapPanel, CompassMinimal, SlotBackdrops, Tracker, TrackerCollapsed, Banners, CompassPins, CharacterView, CharacterWindow, InstantEquip, SkillBanner, PickupFloat, Messages, ConfirmDelete, CharacterIdle, CraftFromChests, BuildFromChests, JatifyCursor, Knotwork, CompUndiscovered, CompDevInfo, GraveReequip, GraveCompass, GraveTouch, UtilityTogether;
         internal enum Regear { Everything, ArmourOnly, ArmourAndWeapons }
         internal static ConfigEntry<Regear> GraveReequipWhat;
@@ -84,6 +85,7 @@ namespace Jatify.UI
             CharacterView = c.Bind("Inventory", "CharacterView", true, "Your character, rendered in the equipment column.");
             CharacterWindow = c.Bind("Inventory", "CharacterWindow", false, "Minimal look: the Character window opens and closes with the inventory. The helmet button in the Bag's header and the Character key switch it.");
             CharacterIdle = c.Bind("Inventory", "CharacterIdle", true, "The character in the equipment column breathes and idles; off: a still pose.");
+            SlotRows = c.Bind("Inventory", "SlotRows", true, "The Food, Tools and Meads slots show as rows at the foot of the Bag window. The Slots tab on the Bag's edge switches them; the HUD's bars show them either way.");
             ConfirmDelete = c.Bind("Inventory", "ConfirmDelete", true, "Ask before the trash or the Delete key destroys an item. Turned off by 'Don't ask again' in that prompt.");
             CraftFromChests = c.Bind("Inventory", "CraftFromChests", true, "Crafting counts and takes materials from nearby chests (Chest Range) unless a chest is switched to Excluded from crafting.");
             BuildFromChests = c.Bind("Inventory", "BuildFromChests", true, "Building counts and takes materials from nearby chests too.");
