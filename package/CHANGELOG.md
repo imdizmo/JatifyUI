@@ -1,3 +1,8 @@
+## 0.5.1
+
+- The Food, Tools and Meads slots are rows at the foot of the Bag window again. In 0.5.0 they only showed on the HUD's bars, so there was nothing in the inventory to drag a tool or a food from or to. Each slot has its key above it.
+- A Slots tab on the Bag's edge hides those rows and shows them again.
+
 ## 0.5.0
 
 ### One UI that you arrange yourself

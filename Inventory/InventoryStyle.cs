@@ -149,6 +149,8 @@ namespace Jatify.UI
             }
             // other mods' slots (a backpack's, a mount's): their page of the Character window opens from a tab on the Bag's edge, between
             // Fate Woven's and the key pouch's (user); it was a small tab after Stats
+            // our own Food / Tools / Meads rows at the Bag's foot: shown or folded away (user: a way to hide them)
+            _rowsTab = EdgeTab("jatify-rows-tab", false, "belt", "Slots", "Shows or hides your Food, Tools and Meads slots at the foot of the Bag.", () => { Cfg.SlotRows.Value = !Cfg.SlotRows.Value; }, t, g); _rowsLit = false;
             _modsTab = EdgeTab("jatify-mods-tab", false, "box", "More slots", "Slots other mods add. They show in the Character window.", () => { if (_eq != null) _eq.OnMods = !_eq.OnMods; }, t, g); _modsLit = false;
             // the trash sits under the grid (design position); the item detail box beside it was removed (user)
             StyleInfo(g.m_info, t);
@@ -400,7 +402,10 @@ namespace Jatify.UI
             if (y == 0) return new Vector2(x * Pitch, 0f);
             if (y < SpecialRows.Start) return new Vector2(x * Pitch, HotH + (y - 1) * Pitch);   // the bag rows, under the hotbar row
             int band = y - SpecialRows.Start;
-            if (!SpecialRows.On && Es.Drives)   // ExtraSlots: the two rows Path of Valheiman's cells take (PovCell): food and meads, then the tools
+            // our own Food / Tools / Meads rows, and ExtraSlots': the two rows Path of Valheiman's cells take (PovCell), food and meads,
+            // then the tools. Ours were only on the HUD's bars: nothing in the Bag window showed them, and players could not find
+            // where to drag a tool from or to (reported on Discord the day 0.5.0 came out)
+            if (SpecialRows.On || Es.Drives)
                 return new Vector2((band == 2 ? 8 - SpecialRows.ShortWidth + x : x) * Pitch, GridBottom + 12f + PovLabel + (band == 1 ? 1 : 0) * (PovLabel + Slot) - 123f);
             if (!SpecialRows.On && !Es.Drives)   // AzuEPI's quick slots: rows of the same kind (bag-sized, a line for the key over each)
                 return new Vector2(x * Pitch, GridBottom + 12f + PovLabel + band * (PovLabel + Slot) - 123f);
@@ -431,7 +436,7 @@ namespace Jatify.UI
         private const float UbSlot = 60f, UbPitch = 67f, UbLabel = 30f;   // full size again (user)
         private static float RowPitch => UnderBag ? UbPitch : Pitch;
         private static float RowLabel => UnderBag ? UbLabel : BeltLabel;
-        internal static float BeltSlot => UnderBag ? UbSlot : Slot;   // not via BeltRows: that asks BeltH, which asks this
+        internal static float BeltSlot => Slot;   // bag-sized, in the rows under the grid
         private const float StripPitch = 64f, StripGap = 15f;
         private static float StripX(int band, int x) => (band == 1 ? 0f : band == 0 ? 6f * StripPitch + StripGap : 9f * StripPitch + 2f * StripGap) + x * StripPitch;
         private static float CharBottom => 67f + 420f + 32f - Equipment.Lift + Equipment.ExtraRowsBelow(ExtraCount) + EsBelow;   // the Character page's end (the Stats tab's card fits above it)                              // screen y of the first belt row
@@ -454,7 +459,8 @@ namespace Jatify.UI
 
         private static RectTransform _panel, _head, _headLine;
         private static readonly List<(RectTransform rt, TMPro.TextMeshProUGUI tx, float w)> _acts = new List<(RectTransform, TMPro.TextMeshProUGUI, float)>();
-        private static RectTransform _keyTab, _fwTab, _modsTab; private static bool _fwLit, _modsLit;
+        private static RectTransform _keyTab, _fwTab, _modsTab, _rowsTab; private static bool _fwLit, _modsLit, _rowsLit;
+        private static bool OwnRows => SpecialRows.On && Cfg.SlotRows.Value;   // our rows, shown in the Bag
 
         // worn bags (Backpacks, AdventureBackpacks, RustyBags): a tab each above the key pouch's, the bag's own icon, lit while open; a
         // click opens it as its own key does, or switches to it (user: their keys work, this shows them cleanly); on a lit tab it closes
@@ -589,10 +595,10 @@ namespace Jatify.UI
         // window's bottom row (key pouch, trash) and its end move down by that much
         // ... and the trash and the key pouch are tabs on the Bag's edge with PoV's own (user), so that bottom row is gone
         internal static bool MinTabs => true;
-        private static int EdgeFirst => (Pov.Drives ? 3 : 0) + (FateWoven.On ? 1 : 0) + (Equipment.ModsCount > 0 ? 1 : 0);   // the first free place down the Bag's right edge: under PoV's three tabs and Fate Woven's
+        private static int EdgeFirst => (Pov.Drives ? 3 : 0) + (FateWoven.On ? 1 : 0) + (Equipment.ModsCount > 0 ? 1 : 0) + (SpecialRows.On ? 1 : 0);   // the first free place down the Bag's right edge: under PoV's three tabs and Fate Woven's
         // two labelled rows under the grid, the same for Path of Valheiman's cells and ExtraSlots' (user: one look for both):
         // food left and potions right, then the tools, each slot the bag's size under its key
-        private static int ModRowCount => Pov.Drives || Es.Drives && !SpecialRows.On ? 2 : Azu.Drives && !SpecialRows.On ? Mathf.Max(1, (_azuQuick.Count + 7) / 8) : 0;
+        private static int ModRowCount => Pov.Drives || Es.Drives || OwnRows ? 2 : SpecialRows.On ? 0 : Azu.Drives && !SpecialRows.On ? Mathf.Max(1, (_azuQuick.Count + 7) / 8) : 0;
         private static float MinPov => (ModRowCount > 0 ? ModRowCount * (PovLabel + Slot) + 10f : 0f) - 72f;   // - 72: no bottom row in the window (its buttons are edge tabs); it ends 18 px under its last row
         // another mod's quick and food slots (ExtraSlots, AzuEPI) are rows under the grid: they belong inside the Bag window, so
         // its bottom row (key pouch, trash) and its end move down under them (user: the rows floated below the window)
@@ -852,10 +858,15 @@ namespace Jatify.UI
         {
             Legible();
             TickBagTabs();
+            if (_rowsTab != null)
+            {
+                bool on = SpecialRows.On; if (_rowsTab.gameObject.activeSelf != on) _rowsTab.gameObject.SetActive(on);
+                if (on) { _rowsTab.At(BagX + BagW - 1f, 46f + 66f * (EdgeFirst - 1), 52, 60); bool lit = Cfg.SlotRows.Value; if (lit != _rowsLit) { _rowsLit = lit; Tint(_rowsTab, lit); } }
+            }
             if (_modsTab != null)
             {
                 bool on = Equipment.ModsCount > 0; if (_modsTab.gameObject.activeSelf != on) _modsTab.gameObject.SetActive(on);
-                if (on) { _modsTab.At(BagX + BagW - 1f, 46f + 66f * (EdgeFirst - 1), 52, 60); bool lit = _eq != null && _eq.OnMods; if (lit != _modsLit) { _modsLit = lit; Tint(_modsTab, lit); } }
+                if (on) { _modsTab.At(BagX + BagW - 1f, 46f + 66f * (EdgeFirst - 1 - (SpecialRows.On ? 1 : 0)), 52, 60); bool lit = _eq != null && _eq.OnMods; if (lit != _modsLit) { _modsLit = lit; Tint(_modsTab, lit); } }
             }
             if (_fwTab != null)
             {
@@ -865,7 +876,7 @@ namespace Jatify.UI
                 bool open = FateWoven.Open; if (open != _fwLit) { _fwLit = open; Tint(_fwTab, open); }
             }
             if (Pov.Drives) PovCellsTidy();
-            int key = SpecialRows.Start * 4 + (Folded ? 1 : 0) + (Narrow ? 2 : 0) + Mathf.RoundToInt(EsBelow) * 1000 + (UnderBag ? 1 << 24 : 0) + EdgeFirst * (1 << 25);   // ExtraSlots adding a row under the doll moves the strip; a tab more on the Bag's edge moves the ones under it
+            int key = SpecialRows.Start * 4 + (Folded ? 1 : 0) + (Narrow ? 2 : 0) + Mathf.RoundToInt(EsBelow) * 1000 + (UnderBag ? 1 << 24 : 0) + EdgeFirst * (1 << 25) + (Cfg.SlotRows.Value ? 1 << 29 : 0);   // ExtraSlots adding a row under the doll moves the strip; a tab more on the Bag's edge moves the ones under it
             if (_beltLine == null || _beltsLaid == key) return;
             _beltsLaid = key;
             for (int i = 0; i < _beltLabels.Count; i++) { var l = _beltLabels[i]; const bool on = false; if (l != null && l.gameObject.activeSelf != on) l.gameObject.SetActive(on); }   // ExtraSlots: its quick and food slots under Tools and Food, our meads beside them   // AzuEPI: its cells carry their own names
@@ -1112,9 +1123,10 @@ namespace Jatify.UI
             {
                 var el = c.GetComponent<InventoryElement>(); var lk = c.Find("jatify-lock")?.GetComponent<Image>();
                 if (el != null && !azu && el.Position.y >= SpecialRows.Start && el.Position.y < SpecialRows.Start + SpecialRows.Count)
-                {   // Food / Tools / Meads are the HUD's bars (they take drops while the window is open)
-                    if (c.gameObject.activeSelf) c.gameObject.SetActive(false);
-                    continue;
+                {   // Food / Tools / Meads: the slots this character has are rows in the Bag window (and the HUD's bars); the rest are off
+                    bool open = Cfg.SlotRows.Value && SpecialRows.Open(el.Position.y - SpecialRows.Start, el.Position.x);
+                    if (c.gameObject.activeSelf != open) c.gameObject.SetActive(open);
+                    if (!open) continue;
                 }
                 if (el != null && azu && el.Position.y >= SpecialRows.Start && lk == null) { if (Es.Drives) EsCell(c, el, inv, origin); else AzuCell(c, el, inv, origin); continue; }   // cells it added later (more slots), never styled: still ours to hide
                 if (el == null || lk == null) continue;
@@ -1335,7 +1347,7 @@ namespace Jatify.UI
             _trash?.Destroy(); _trash = null; _stats?.Destroy(); _stats = null;
             _charPanel = _bagPanel = _bounds = _charGroup = _charBounds = null; _charTitle = null; _charLine = null;
             foreach (var cg in _bagGroups) if (cg != null) Object.Destroy(cg); _bagGroups.Clear(); _bagApplied = true;
-            _off.Clear(); _ours.Clear(); _frame = null; _beltLine = null; _keyTab = null; _fwTab = null; _modsTab = null; _fwLit = false; FateWoven.Unhide(); _bagTabs.Clear(); _bagFor.Clear(); _bagLit.Clear(); _link = _linkLine = _linkDot = null; _bagsAt = 0f; _legibleCount = -1; _panel = _head = _headLine = null; _acts.Clear(); _icons.Clear(); _modBtns.Clear(); _beltLabels.Clear(); _for = null; _armor = _weight = null; _weightFill = null;
+            _off.Clear(); _ours.Clear(); _frame = null; _beltLine = null; _keyTab = null; _fwTab = null; _modsTab = null; _rowsTab = null; _fwLit = false; FateWoven.Unhide(); _bagTabs.Clear(); _bagFor.Clear(); _bagLit.Clear(); _link = _linkLine = _linkDot = null; _bagsAt = 0f; _legibleCount = -1; _panel = _head = _headLine = null; _acts.Clear(); _icons.Clear(); _modBtns.Clear(); _beltLabels.Clear(); _for = null; _armor = _weight = null; _weightFill = null;
         }
     }
 
@@ -1353,7 +1365,10 @@ namespace Jatify.UI
                 foreach (var e in Elements(__instance))
                 {
                     int r = e.Position.y - SpecialRows.Start, x = e.Position.x;
-                    if (SpecialRows.On && r >= 0 && r < SpecialRows.Count && x < SpecialRows.Width) HudView.CapOn((RectTransform)e.transform, HudView.Short(SpecialRows.Keys[r, x].Value), t);
+                    if (!(SpecialRows.On && r >= 0 && r < SpecialRows.Count && x < SpecialRows.Width)) continue;
+                    HudView.CapOn((RectTransform)e.transform, HudView.Short(SpecialRows.Keys[r, x].Value), t);
+                    // over its slot, as the other mods' rows have their keys
+                    var cap = e.transform.Find("jatify-kc") as RectTransform; if (cap != null && cap.anchoredPosition.y != 20f) cap.anchoredPosition = new Vector2(0f, 20f);
                 }
             // design: just the count ("50"), not vanilla's "38/50"
             foreach (var e in Elements(__instance))
